@@ -1,0 +1,577 @@
+#version 450
+
+#ifdef USE_TX2
+#define USE_TX1
+#endif
+
+#ifdef USE_CL2
+#define USE_CL1
+#endif
+
+#if defined (USE_FOG) || defined (USE_ENT_COLOR)
+layout(set = 0, binding = 0) uniform UBO {
+	vec4 eyePos;
+#ifdef USE_ENT_COLOR
+	vec4 ent_color0;
+	vec4 ent_color1;
+	vec4 ent_color2;
+#else
+	vec4 lightPos;
+	vec4 lightColor;
+	vec4 lightVector;
+#endif
+	vec4 fogDistanceVector;
+	vec4 fogDepthVector;
+	vec4 fogEyeT;
+	vec4 fogColor;
+};
+#endif
+
+layout(set = 1, binding = 0) uniform sampler2D texture0;
+#ifdef USE_TX1
+layout(set = 2, binding = 0) uniform sampler2D texture1;
+#endif
+#ifdef USE_TX2
+layout(set = 3, binding = 0) uniform sampler2D texture2;
+#endif
+#ifdef USE_FOG
+layout(set = 4, binding = 0) uniform sampler2D fog_texture;
+#endif
+
+#if defined (USE_CLX_IDENT)
+#else
+#if defined (USE_FIXED_COLOR) || defined(USE_ENT_COLOR)
+#else
+layout(location = 0) in vec4 frag_color0;
+#endif
+
+#ifdef USE_CL1
+layout(location = 5) in vec4 frag_color1;
+#endif
+#ifdef USE_CL2
+layout(location = 6) in vec4 frag_color2;
+#endif
+#endif
+
+layout(location = 1) centroid in vec2 frag_tex_coord0;
+#ifdef USE_TX1
+layout(location = 2) centroid in vec2 frag_tex_coord1;
+#endif
+#ifdef USE_TX2
+layout(location = 3) centroid in vec2 frag_tex_coord2;
+#endif
+#ifdef USE_FOG
+layout(location = 4) in vec2 fog_tex_coord;
+#endif
+
+#ifdef USE_DF
+layout(depth_less) out float gl_FragDepth;
+#else
+layout(location = 0) out vec4 out_color;
+#endif
+
+#ifdef USE_ATEST
+layout (constant_id = 0) const int alpha_test_func = 0;
+layout (constant_id = 1) const float alpha_test_value = 0.0;
+#ifdef USE_DF
+layout (constant_id = 2) const float depth_fragment = 0.85;
+#endif
+#endif
+
+layout (constant_id = 3) const int alpha_to_coverage = 0;
+#if defined (USE_TX1) || defined(USE_TX2)
+layout (constant_id = 6) const int tex_mode = 0;
+#endif
+layout (constant_id = 7) const int discard_mode = 0;
+
+#ifdef USE_FIXED_COLOR
+layout (constant_id = 8) const float identity_color = 1.0;
+layout (constant_id = 9) const float identity_alpha = 1.0;
+#endif
+
+#ifdef USE_FOG
+layout (constant_id = 10) const int acff = 0;
+#endif
+
+#ifdef USE_ATEST
+#if 0
+float CorrectAlpha(float threshold, float alpha, vec2 tc)
+{
+	ivec2 ts = textureSize(texture0, 0);
+	float dx = max(abs(dFdx(tc.x * float(ts.x))), 0.001);
+	float dy = max(abs(dFdy(tc.y * float(ts.y))), 0.001);
+	float dxy = max(dx, dy);
+	float scale = max(1.0 / dxy, 1.0);
+	float ac = threshold + (alpha - threshold) * scale;
+	return ac;
+}
+#endif
+#endif
+
+#ifdef USE_FINISH
+layout(location=9) in vec3 finishEye;
+#ifdef MUZZLE_FINISH
+layout(location=10) in vec3 sprayPosition;
+// Longitudinal coordinates on two oblique planes. Carry a broken film
+// around the rim, then let isolated droplets follow the barrel. Avoid
+// dependence on UV seams, angle wraparound or camera movement.
+vec2 sprayCoord() {
+    return vec2(.78,.5) + vec2(-.0625*sprayPosition.x+.009*sprayPosition.z,
+                                 .059*sprayPosition.y+.031*sprayPosition.z);
+}
+vec2 spraySide() {
+    return vec2(.775,.47) + vec2(-.0625*sprayPosition.x-.009*sprayPosition.y,
+                                   .058*sprayPosition.z-.034*sprayPosition.y);
+}
+float deposition() {
+    vec3 face = cross(dFdx(finishEye),dFdy(finishEye));
+    face *= inversesqrt(max(1.e-18,dot(face,face)));
+    if(dot(face,finishEye)<0.) face = -face;
+    // Side walls catch secondary spray. Rear-facing steps stay shielded.
+    float exposed = smoothstep(-.56,-.04,face.x);
+    float behind = max(0.,sprayPosition.x);
+    float film = 1. - smoothstep(.0,2.35,behind);
+    float tail = (1. - smoothstep(2.,11.,behind)) / (1. + .065*behind);
+    return exposed * mix(.82*tail,1.,film);
+}
+#endif
+#ifdef MODEL_FINISH
+layout(location=10) in vec3 finishAxis;
+#else
+layout(set=2,binding=0) uniform sampler2D deposit;
+#endif
+// A tangent basis from actual UV gradients also supports mirrored islands.
+// Degenerate UVs and edge-on triangles fade to the undisturbed base.
+vec3 finishSurface(vec3 colour, vec2 uv) {
+    vec3 v = normalize(finishEye);
+    vec3 px=-dFdx(finishEye), py=-dFdy(finishEye);
+    vec2 dx=dFdx(uv), dy=dFdy(uv);
+#ifdef MODEL_FINISH
+    vec3 n=normalize(finishAxis);
+    const vec3 luma=vec3(.2126,.7152,.0722);
+    vec3 albedo=texture(texture0,uv).rgb;
+    vec2 slope=vec2(dot(luma,textureOffset(texture0,uv,ivec2(-1,0)).rgb-textureOffset(texture0,uv,ivec2(1,0)).rgb),
+                    dot(luma,textureOffset(texture0,uv,ivec2(0,-1)).rgb-textureOffset(texture0,uv,ivec2(0,1)).rgb));
+    float grain=abs(slope.x)+abs(slope.y);
+    slope*=.76*(1.0-smoothstep(.28,.78,grain));
+    float chroma=max(albedo.r,max(albedo.g,albedo.b))-min(albedo.r,min(albedo.g,albedo.b));
+    float alloy=smoothstep(.16,.60,dot(luma,albedo))*(1.0-smoothstep(.09,.27,chroma));
+    // Retain midtone contrast without lifting the whole skin under overbright.
+    float peak=max(colour.r,max(colour.g,colour.b));
+    colour*=.96/(1.+.21*peak);
+    float gloss=mix(.008,.078,alloy);
+    float rough=mix(.72,.31,alloy);
+#else
+    vec3 geometric=cross(px,py);
+    vec3 n=geometric*inversesqrt(max(1e-18,dot(geometric,geometric)));
+    if(dot(v,n)<0)n=-n;
+    vec4 coat=texture(deposit,uv);
+#ifdef MUZZLE_FINISH
+    vec2 alt=spraySide();
+    vec4 second=texture(deposit,alt);
+    float selectSide=smoothstep(-.015,.015,second.z-coat.z);
+    dx=mix(dx,dFdx(alt),selectSide);
+    dy=mix(dy,dFdy(alt),selectSide);
+    coat=mix(coat,second,selectSide);
+#endif
+    vec2 slope=2.0*coat.xy-1.0;
+    float gloss=coat.z;
+    float rough=coat.w;
+#endif
+    vec3 u=cross(py,n)*dx.x+cross(n,px)*dy.x;
+    vec3 t=cross(py,n)*dx.y+cross(n,px)*dy.y;
+    vec3 perturb=(u*slope.x+t*slope.y)*inversesqrt(max(1e-16,max(dot(u,u),dot(t,t))));
+    vec3 surface=normalize(n+perturb);
+    vec3 key=normalize(vec3(.38,-.42,.82));
+    float change=dot(surface-n,key);
+    float intensity=smoothstep(.018,.22,max(colour.r,max(colour.g,colour.b)));
+    float nv=clamp(dot(v,surface),0.,1.);
+    float sparkle=pow(max(0.,dot(reflect(-v,surface),key)),mix(99.,7.,rough));
+    float fresnel=pow(1.0-nv,4.);
+    float shine=gloss*(.034+.18*fresnel+1.14*sparkle)*(1.-.53*rough);
+#ifndef MODEL_FINISH
+    // The unlit deposit still needs to read the bevel under it. Shape the
+    // diffuse term with the receiving surface, never a constant red fill.
+    float face=clamp(.5+.5*dot(surface,key),0.,1.);
+    colour*=.53+.38*face+.08*nv;
+    shine*=.8;
+#endif
+    return colour*(1.+clamp(change*.84,-.24,.24))+vec3(1.,.94,.89)*shine*intensity;
+}
+#endif
+void main() {
+#ifdef USE_FOG
+	vec4 fog = texture(fog_texture, fog_tex_coord);
+#endif
+
+#if defined (USE_CLX_IDENT)
+	vec4 color0 = texture(texture0, frag_tex_coord0);
+#elif defined (USE_FIXED_COLOR)
+	const vec4 frag_color = vec4(identity_color, identity_color,identity_color, identity_alpha);
+	vec4 color0 = texture(texture0, frag_tex_coord0) * frag_color;
+#elif defined (USE_ENT_COLOR)
+	vec4 color0 = texture(texture0, frag_tex_coord0) * ent_color0;
+#else
+#ifdef MUZZLE_FINISH
+    vec4 front = texture(texture0, sprayCoord());
+    vec4 side = texture(texture0, spraySide());
+    vec4 color0 = mix(front,side,step(front.a,side.a)) * frag_color0;
+    color0.a = (1.-(1.-front.a)*(1.-side.a))*frag_color0.a*deposition();
+#else
+	vec4 color0 = texture(texture0, frag_tex_coord0) * frag_color0;
+#endif
+#endif
+	vec4 base;
+
+#if defined (USE_TX2)
+#ifdef USE_CL2
+	if ( tex_mode == 1 || tex_mode == 2 )
+	{
+#if defined (USE_CLX_IDENT)
+		vec4 color1 = texture(texture1, frag_tex_coord1);
+		vec4 color2 = texture(texture2, frag_tex_coord2);
+#elif defined (USE_FIXED_COLOR)
+		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color;
+		vec4 color2 = texture(texture2, frag_tex_coord2) * frag_color;
+#elif defined (USE_ENT_COLOR)
+		vec4 color1 = texture(texture1, frag_tex_coord1) * ent_color1;
+		vec4 color2 = texture(texture2, frag_tex_coord2) * ent_color2;
+#else
+		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color1;
+		vec4 color2 = texture(texture2, frag_tex_coord2) * frag_color2;
+#endif
+
+		base = vec4( color0.rgb + color1.rgb + color2.rgb, color0.a * color1.a * color2.a );
+	}
+	else if ( tex_mode == 3 )
+	{
+#if defined (USE_CLX_IDENT)
+		vec4 color1 = texture(texture1, frag_tex_coord1);
+		vec4 color2 = texture(texture2, frag_tex_coord2);
+#elif defined (USE_FIXED_COLOR)
+		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color;
+		vec4 color2 = texture(texture2, frag_tex_coord2) * frag_color;
+#elif defined (USE_ENT_COLOR)
+		vec4 color1 = texture(texture1, frag_tex_coord1) * ent_color1;
+		vec4 color2 = texture(texture2, frag_tex_coord2) * ent_color2;
+#else
+		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color1;
+		vec4 color2 = texture(texture2, frag_tex_coord2) * frag_color2;
+#endif
+		color0 *= color0.a;
+		color1 *= color1.a;
+		color2 *= color2.a;
+		base = vec4( color0.rgb + color1.rgb + color2.rgb, color0.a * color1.a * color2.a );
+	}
+	else if ( tex_mode == 4 )
+	{
+#if defined (USE_CLX_IDENT)
+		vec4 color1 = texture(texture1, frag_tex_coord1);
+		vec4 color2 = texture(texture2, frag_tex_coord2);
+#elif defined (USE_FIXED_COLOR)
+		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color;
+		vec4 color2 = texture(texture2, frag_tex_coord2) * frag_color;
+#elif defined (USE_ENT_COLOR)
+		vec4 color1 = texture(texture1, frag_tex_coord1) * ent_color1;
+		vec4 color2 = texture(texture2, frag_tex_coord2) * ent_color2;
+#else
+		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color1;
+		vec4 color2 = texture(texture2, frag_tex_coord2) * frag_color2;
+#endif
+		color0 *= 1.0-color0.a;
+		color1 *= 1.0-color1.a;
+		color2 *= 1.0-color2.a;
+		base = vec4( color0.rgb + color1.rgb + color2.rgb, color0.a * color1.a * color2.a );
+	}
+	else if ( tex_mode == 5 )
+	{
+#if defined (USE_CLX_IDENT)
+		vec4 color1 = texture(texture1, frag_tex_coord1);
+		vec4 color2 = texture(texture2, frag_tex_coord2);
+#elif defined (USE_FIXED_COLOR)
+		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color;
+		vec4 color2 = texture(texture2, frag_tex_coord2) * frag_color;
+#elif defined (USE_ENT_COLOR)
+		vec4 color1 = texture(texture1, frag_tex_coord1) * ent_color1;
+		vec4 color2 = texture(texture2, frag_tex_coord2) * ent_color2;
+#else
+		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color1;
+		vec4 color2 = texture(texture2, frag_tex_coord2) * frag_color2;
+#endif
+		base = mix( mix( color0, color1, color1.a ), color2, color2.a );
+	}
+	else if ( tex_mode == 6 )
+	{
+#if defined (USE_CLX_IDENT)
+		vec4 color1 = texture(texture1, frag_tex_coord1);
+		vec4 color2 = texture(texture2, frag_tex_coord2);
+#elif defined (USE_FIXED_COLOR)
+		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color;
+		vec4 color2 = texture(texture2, frag_tex_coord2) * frag_color;
+#elif defined (USE_ENT_COLOR)
+		vec4 color1 = texture(texture1, frag_tex_coord1) * ent_color1;
+		vec4 color2 = texture(texture2, frag_tex_coord2) * ent_color2;
+#else
+		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color1;
+		vec4 color2 = texture(texture2, frag_tex_coord2) * frag_color2;
+#endif
+		base = mix( color2, mix( color1, color0, color1.a ), color2.a );
+	}
+	else if ( tex_mode == 7 )
+	{
+#if defined (USE_CLX_IDENT)
+		vec4 color1 = texture(texture1, frag_tex_coord1);
+		vec4 color2 = texture(texture2, frag_tex_coord2);
+#elif defined (USE_FIXED_COLOR)
+		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color;
+		vec4 color2 = texture(texture2, frag_tex_coord2) * frag_color;
+#elif defined (USE_ENT_COLOR)
+		vec4 color1 = texture(texture1, frag_tex_coord1) * ent_color1;
+		vec4 color2 = texture(texture2, frag_tex_coord2) * ent_color2;
+#else
+		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color1;
+		vec4 color2 = texture(texture2, frag_tex_coord2) * frag_color2;
+#endif
+		base = (color2 + color2.a) * (color1 + color1.a) * color0;
+	}
+	else
+	{
+#if defined (USE_CLX_IDENT)
+		vec4 color1 = texture(texture1, frag_tex_coord1);
+		vec4 color2 = texture(texture2, frag_tex_coord2);
+#elif defined (USE_FIXED_COLOR)
+		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color;
+		vec4 color2 = texture(texture2, frag_tex_coord2) * frag_color;
+#elif defined (USE_ENT_COLOR)
+		vec4 color1 = texture(texture1, frag_tex_coord1) * ent_color1;
+		vec4 color2 = texture(texture2, frag_tex_coord2) * ent_color2;
+#else
+		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color1;
+		vec4 color2 = texture(texture2, frag_tex_coord2) * frag_color2;
+#endif
+		base = color0 * color1 * color2;
+	}
+#else
+	if ( tex_mode == 1 )
+	{
+		vec4 color1 = texture(texture1, frag_tex_coord1);
+		vec4 color2 = texture(texture2, frag_tex_coord2);
+		base = vec4(color0.rgb + color1.rgb + color2.rgb, color0.a * color1.a * color2.a);
+	}
+	else if ( tex_mode == 2 )
+	{
+#if defined (USE_CLX_IDENT)
+		vec4 color1 = texture(texture1, frag_tex_coord1);
+		vec4 color2 = texture(texture2, frag_tex_coord2);
+#elif defined (USE_FIXED_COLOR)
+		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color;
+		vec4 color2 = texture(texture2, frag_tex_coord2) * frag_color;
+#elif defined (USE_ENT_COLOR)
+		vec4 color1 = texture(texture1, frag_tex_coord1) * ent_color1;
+		vec4 color2 = texture(texture2, frag_tex_coord2) * ent_color2;
+#else
+		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color0;
+		vec4 color2 = texture(texture2, frag_tex_coord2) * frag_color0;
+#endif
+		base = vec4(color0.rgb + color1.rgb + color2.rgb, color0.a * color1.a * color2.a);
+	}
+	else 
+	{
+		vec4 color1 = texture(texture1, frag_tex_coord1);
+		vec4 color2 = texture(texture2, frag_tex_coord2);
+		base = color0 * color1 * color2;
+	}
+#endif
+#elif defined(USE_TX1)
+#ifdef USE_CL1
+	if ( tex_mode == 1 || tex_mode == 2 )
+	{
+#if defined (USE_CLX_IDENT)
+		vec4 color1 = texture(texture1, frag_tex_coord1);
+#elif defined (USE_FIXED_COLOR)
+		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color;
+#elif defined (USE_ENT_COLOR)
+		vec4 color1 = texture(texture1, frag_tex_coord1) * ent_color1;
+#else
+		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color1;
+#endif
+		base = vec4( color0.rgb + color1.rgb, color0.a * color1.a );
+	}
+	else if ( tex_mode == 3 )
+	{
+#if defined (USE_CLX_IDENT)
+		vec4 color1 = texture(texture1, frag_tex_coord1);
+#elif defined (USE_FIXED_COLOR)
+		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color;
+#elif defined (USE_ENT_COLOR)
+		vec4 color1 = texture(texture1, frag_tex_coord1) * ent_color1;
+#else
+		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color1;
+#endif
+		color0 *= color0.a;
+		color1 *= color1.a;
+		base = vec4( color0.rgb + color1.rgb, color0.a * color1.a );
+	}
+	else if ( tex_mode == 4 )
+	{
+#if defined (USE_CLX_IDENT)
+		vec4 color1 = texture(texture1, frag_tex_coord1);
+#elif defined (USE_FIXED_COLOR)
+		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color;
+#elif defined (USE_ENT_COLOR)
+		vec4 color1 = texture(texture1, frag_tex_coord1) * ent_color1;
+#else
+		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color1;
+#endif
+		color0 *= 1.0-color0.a;
+		color1 *= 1.0-color1.a;
+		base = vec4( color0.rgb + color1.rgb, color0.a * color1.a );
+	}
+	else if ( tex_mode == 5 )
+	{
+#if defined (USE_CLX_IDENT)
+		vec4 color1 = texture(texture1, frag_tex_coord1);
+#elif defined (USE_FIXED_COLOR)
+		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color;
+#elif defined (USE_ENT_COLOR)
+		vec4 color1 = texture(texture1, frag_tex_coord1) * ent_color1;
+#else
+		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color1;
+#endif
+		base = mix( color0, color1, color1.a );
+	}
+	else if ( tex_mode == 6 )
+	{
+#if defined (USE_CLX_IDENT)
+		vec4 color1 = texture(texture1, frag_tex_coord1);
+#elif defined (USE_FIXED_COLOR)
+		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color;
+#elif defined (USE_ENT_COLOR)
+		vec4 color1 = texture(texture1, frag_tex_coord1) * ent_color1;
+#else
+		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color1;
+#endif
+		base = mix( color1, color0, color1.a );
+	}
+	else if ( tex_mode == 7 )
+	{
+#if defined (USE_CLX_IDENT)
+		vec4 color1 = texture(texture1, frag_tex_coord1);
+#elif defined (USE_FIXED_COLOR)
+		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color;
+#elif defined (USE_ENT_COLOR)
+		vec4 color1 = texture(texture1, frag_tex_coord1) * ent_color1;
+#else
+		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color1;
+#endif
+		base = (color1 + color1.a) * color0;
+	}
+	else
+	{
+#if defined (USE_CLX_IDENT)
+		vec4 color1 = texture(texture1, frag_tex_coord1);
+#elif defined (USE_FIXED_COLOR)
+		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color;
+#elif defined (USE_ENT_COLOR)
+		vec4 color1 = texture(texture1, frag_tex_coord1) * ent_color1;
+#else
+		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color1;
+#endif
+		base = color0 * color1;
+	}
+#else
+	if ( tex_mode == 1 )
+	{
+		vec4 color1 = texture(texture1, frag_tex_coord1);
+		base = vec4(color0.rgb + color1.rgb, color0.a * color1.a);
+	}
+	else if ( tex_mode == 2 )
+	{
+#if defined (USE_CLX_IDENT)
+		vec4 color1 = texture(texture1, frag_tex_coord1);
+#elif defined (USE_FIXED_COLOR)
+		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color;
+#elif defined (USE_ENT_COLOR)
+		vec4 color1 = texture(texture1, frag_tex_coord1) * ent_color1;
+#else
+		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color0;
+#endif
+		base = vec4(color0.rgb + color1.rgb, color0.a * color1.a);
+	}
+	else
+	{
+#if defined (USE_FIXED_COLOR)
+		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color;
+#elif defined (USE_ENT_COLOR)
+		vec4 color1 = texture(texture1, frag_tex_coord1) * ent_color1;
+#else
+		vec4 color1 = texture(texture1, frag_tex_coord1);
+#endif
+		base = color0 * color1;
+	}
+#endif
+#endif
+
+#ifdef USE_ATEST
+#if 0
+	if (alpha_to_coverage != 0) {
+		if (alpha_test_func == 1) {
+			base.a =  base.a > 0.0 ? 1.0 : 0.0;
+		} else if (alpha_test_func == 2) {
+			base.a = CorrectAlpha(alpha_test_value, 1.0 - base.a, frag_tex_coord0);
+		} else if (alpha_test_func == 3) {
+			base.a = CorrectAlpha(alpha_test_value, base.a, frag_tex_coord0);
+		}
+	} else
+#endif
+	if (alpha_test_func == 1) {
+		if (color0.a == alpha_test_value) discard;
+	} else if (alpha_test_func == 2) {
+		if (color0.a >= alpha_test_value) discard;
+	} else if (alpha_test_func == 3) {
+		if (color0.a < alpha_test_value) discard;
+	}
+#endif
+
+#if !defined(USE_TX1) && !defined(USE_TX2)
+	base = color0;
+#ifdef USE_FINISH
+#ifdef MUZZLE_FINISH
+    base.rgb=finishSurface(base.rgb,sprayCoord());
+#else
+    base.rgb=finishSurface(base.rgb,frag_tex_coord0);
+#endif
+#endif
+#endif
+
+#ifdef USE_FOG
+	if ( acff == 1 ) {
+		base.rgb = base.rgb * (1.0 - fog.w);
+	} else if ( acff == 2 ) {
+		base = base * (1.0 - fog.w);
+	} else if ( acff == 3 ) {
+		base.a = base.a * (1.0 - fog.w);
+	} else {
+		base = mix( base, fog * fogColor, fog.a );
+	}
+#endif
+
+	if ( discard_mode == 1 ) {
+		if ( base.a == 0.0 ) {
+			discard;
+		}
+	} else if ( discard_mode == 2 ) {
+		if ( dot( base.rgb, base.rgb ) == 0.0 ) {
+			discard;
+		}
+	}
+
+#ifdef USE_DF
+	if ( base.a < depth_fragment )
+		discard;
+
+	gl_FragDepth = gl_FragCoord.z;
+#else
+	out_color = base;
+#endif
+}

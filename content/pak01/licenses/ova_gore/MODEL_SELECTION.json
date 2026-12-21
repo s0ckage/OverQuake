@@ -1,0 +1,56 @@
+{
+  "version": 1,
+  "status": "CANDIDATE - engine visual acceptance required",
+  "source": "gibs3d",
+  "diffuse": "gibs_1/textures/gibs_001_d.png",
+  "material_resolution": "Upstream OBJ refers to absent MTL files. Explicit shared atlas mapping based on supplied diffuse atlas and source previews; engine UV acceptance remains open.",
+  "axis_transform": "OBJ Y up to MD3 Z up: (x,-z,y), proper rotation applied to normals too",
+  "models": [
+    {
+      "obj": "gibs_1/export_obj/gibs_1_001.obj",
+      "name": "heart",
+      "target_max_dimension": 11,
+      "role": "organ"
+    },
+    {
+      "obj": "gibs_1/export_obj/gibs_1_002.obj",
+      "name": "lungs",
+      "target_max_dimension": 16,
+      "role": "organ alternative"
+    },
+    {
+      "obj": "gibs_1/export_obj/gibs_1_003.obj",
+      "name": "hand",
+      "target_max_dimension": 12,
+      "role": "small limb"
+    },
+    {
+      "obj": "gibs_1/export_obj/gibs_1_004.obj",
+      "name": "arm",
+      "target_max_dimension": 24,
+      "role": "limb"
+    },
+    {
+      "obj": "gibs_1/export_obj/gibs_1_005.obj",
+      "name": "leg",
+      "target_max_dimension": 30,
+      "role": "limb"
+    },
+    {
+      "obj": "gibs_1/export_obj/gibs_1_006.obj",
+      "name": "head",
+      "target_max_dimension": 17,
+      "role": "head"
+    },
+    {
+      "obj": "gibs_1/export_obj/gibs_1_008.obj",
+      "name": "torso",
+      "target_max_dimension": 30,
+      "role": "torso"
+    }
+  ],
+  "excluded": {
+    "gibs_1_007.obj": "headed torso overlaps selected separate head/torso",
+    "gibs_1_009.obj": "whole body, not a gib part"
+  }
+}

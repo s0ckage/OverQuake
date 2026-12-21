@@ -1,0 +1,157 @@
+{
+  "version": 1,
+  "license": "CC0-1.0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "author": "OpenVampArena project; original procedural synthesis for the authorized development task",
+  "source": "tools/assets/gore_cc0/generate_wet_sounds.py",
+  "sourceSha256": "407b2575c0394a78ca40b83fb7269711d0d7fb919755c15cf282b7b4b46262f2",
+  "declaration": "Original synthesized waveforms with no recordings, copyrighted samples or external audio. Dedicated to the public domain under CC0-1.0.",
+  "format": "mono PCM16 WAV22050Hz; eighteen variants across six pools",
+  "files": [
+    {
+      "path": "sound/ova_gore/explode_01.wav",
+      "bytes": 28708,
+      "sha256": "bc1b50c292d714c4d0430ae0bfb15b4555174892df9e887248dc04d090c383c4",
+      "pool": "explode",
+      "variant": 0,
+      "durationSeconds": 0.6499773242630386
+    },
+    {
+      "path": "sound/ova_gore/explode_02.wav",
+      "bytes": 28708,
+      "sha256": "ae542fdf94dadb95e8489c280909036433ce1689596b7acde3e1693bf69ae0f4",
+      "pool": "explode",
+      "variant": 1,
+      "durationSeconds": 0.6499773242630386
+    },
+    {
+      "path": "sound/ova_gore/explode_03.wav",
+      "bytes": 28708,
+      "sha256": "979d977539b92bee63df3720aec68e2622639ab45be0502e2a9ee06056bacdac",
+      "pool": "explode",
+      "variant": 2,
+      "durationSeconds": 0.6499773242630386
+    },
+    {
+      "path": "sound/ova_gore/secondary_01.wav",
+      "bytes": 14156,
+      "sha256": "9e934773db831acca985b8833b01d7c3746b79fdb52681d5e0d2a7a30ff0d26b",
+      "pool": "secondary",
+      "variant": 0,
+      "durationSeconds": 0.32
+    },
+    {
+      "path": "sound/ova_gore/secondary_02.wav",
+      "bytes": 14156,
+      "sha256": "26d5aa49cb6853001180a99df88430d346ab63aa88825cd0b0cf4f8db52d3c99",
+      "pool": "secondary",
+      "variant": 1,
+      "durationSeconds": 0.32
+    },
+    {
+      "path": "sound/ova_gore/secondary_03.wav",
+      "bytes": 14156,
+      "sha256": "97588c480ca77aca081bef891ef7c6d05dd5ae6318d9e1b1b4f5667ac9809d76",
+      "pool": "secondary",
+      "variant": 2,
+      "durationSeconds": 0.32
+    },
+    {
+      "path": "sound/ova_gore/heavy_01.wav",
+      "bytes": 18566,
+      "sha256": "4d1e11f025936d213d7a73614db734766c165d3d7d53af525f7f4bb737e19af8",
+      "pool": "heavy",
+      "variant": 0,
+      "durationSeconds": 0.42
+    },
+    {
+      "path": "sound/ova_gore/heavy_02.wav",
+      "bytes": 18566,
+      "sha256": "ac57578dec6356bbf16c23e3a86522c9be228b5e5605541a6ea6d5a7d2eddd9d",
+      "pool": "heavy",
+      "variant": 1,
+      "durationSeconds": 0.42
+    },
+    {
+      "path": "sound/ova_gore/heavy_03.wav",
+      "bytes": 18566,
+      "sha256": "5a684a4bf74c7b9c98ae3303b3ef23a183db758c83ce49f1ca34430f1d778505",
+      "pool": "heavy",
+      "variant": 2,
+      "durationSeconds": 0.42
+    },
+    {
+      "path": "sound/ova_gore/light_01.wav",
+      "bytes": 9746,
+      "sha256": "2ba91b799bc348cb378ea9475302768fc18a6bd3b7794809d52b36b04b2b3d73",
+      "pool": "light",
+      "variant": 0,
+      "durationSeconds": 0.22
+    },
+    {
+      "path": "sound/ova_gore/light_02.wav",
+      "bytes": 9746,
+      "sha256": "99c8ca0cba57574c94e6d75cf5f6370943490e68e78de432cea3067cc97c02cf",
+      "pool": "light",
+      "variant": 1,
+      "durationSeconds": 0.22
+    },
+    {
+      "path": "sound/ova_gore/light_03.wav",
+      "bytes": 9746,
+      "sha256": "f16fd23f261a6aff7ca11930fd9e9cde95f209ff7e9c36e00070278475e226da",
+      "pool": "light",
+      "variant": 2,
+      "durationSeconds": 0.22
+    },
+    {
+      "path": "sound/ova_gore/stick_01.wav",
+      "bytes": 12832,
+      "sha256": "1782135160242981862c5c893d13803775bf05aa5105cf65a3565b2c1a821a4b",
+      "pool": "stick",
+      "variant": 0,
+      "durationSeconds": 0.28997732426303857
+    },
+    {
+      "path": "sound/ova_gore/stick_02.wav",
+      "bytes": 12832,
+      "sha256": "98eebce9854db48680053f915af851cdc5bc750938b21257f833e39b12a55aad",
+      "pool": "stick",
+      "variant": 1,
+      "durationSeconds": 0.28997732426303857
+    },
+    {
+      "path": "sound/ova_gore/stick_03.wav",
+      "bytes": 12832,
+      "sha256": "aac87f505d81eae516aa2a754e1555ed82580b06659caadf92d9debc85d6bb39",
+      "pool": "stick",
+      "variant": 2,
+      "durationSeconds": 0.28997732426303857
+    },
+    {
+      "path": "sound/ova_gore/detach_01.wav",
+      "bytes": 16802,
+      "sha256": "6fbcef148954deca57f0efdecfd39bd03802fd34d704b1fadc0b989176bead3f",
+      "pool": "detach",
+      "variant": 0,
+      "durationSeconds": 0.38
+    },
+    {
+      "path": "sound/ova_gore/detach_02.wav",
+      "bytes": 16802,
+      "sha256": "d6001c8f136a7b43c3bfba55ffcd49cb55e6db87e296f9547e8e41b3ebaf8ac0",
+      "pool": "detach",
+      "variant": 1,
+      "durationSeconds": 0.38
+    },
+    {
+      "path": "sound/ova_gore/detach_03.wav",
+      "bytes": 16802,
+      "sha256": "928668987bbd8aea8da77f8fa34d7ae7ae5c5465db67e0a3a87190bca4fb54f1",
+      "pool": "detach",
+      "variant": 2,
+      "durationSeconds": 0.38
+    }
+  ],
+  "acceptance": "Structural/reproducibility checks only. Hardware/audio-quality/human acceptance NOT TESTED."
+}

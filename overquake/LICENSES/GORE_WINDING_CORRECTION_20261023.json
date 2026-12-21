@@ -1,0 +1,111 @@
+{
+  "cause": "Procedural triangles serialized CCW, opposite engine clockwise exterior. GL2 lightall uses !gl_FrontFacing to retain outward normal; wrong winding inverted diffuse lighting despite cull disable.",
+  "scope": "Triangle index order only; all vertex positions/normals/UVs/frames/bounds and textures unchanged.",
+  "models": [
+    {
+      "path": "models/ova_gore/animated/head.md3",
+      "before": "c534760c33521ae411eb6b788e6209af8add986f2f094ce4d60c92cf96bef42c",
+      "after": "ea3f956ee89891ae7b4d3f0f23d46f18a90f7042a770c6715ba3263291944744",
+      "triangles": 64,
+      "unchangedNonIndexBytes": "6bdf40808ba0ad468849c5e36efb3de44a0a65e3add265557f7205a31725bfa3"
+    },
+    {
+      "path": "models/ova_gore/animated/torso.md3",
+      "before": "92ca37d6c8d54d4b1c18c33dd44b9b75a85dbcfa6445b10b2e44dd9cb38d21e2",
+      "after": "454f78e8e1332544124a7fc5974d7484a84d68196cae510ffd620b1004091b69",
+      "triangles": 64,
+      "unchangedNonIndexBytes": "abd2c4edd1323e80ce49ccc5b83537eb8b35f97aaf86401d9a1c07e2b2af7869"
+    },
+    {
+      "path": "models/ova_gore/animated/arm.md3",
+      "before": "6af5ab468a47e67e6c507d0994daf4e3c053c07298da64f758dbc9fc0b5aa821",
+      "after": "553cbe64f33a7dd6c5c2adde62e6e569a142ff294954b06e210aed2630f79629",
+      "triangles": 64,
+      "unchangedNonIndexBytes": "91151527e7babe40c0c42b33c4fd2f67f3ff8bc5fc40944bf6763f28e8246ac6"
+    },
+    {
+      "path": "models/ova_gore/animated/hand.md3",
+      "before": "107a30e61b290ff1d9c8e5f28d825c7a799ea691f53f6b78e0fce167636acf20",
+      "after": "0d189467e8e2ae34beada1e78fc73b25e6e90958c1978d6dcee96a640fd90f7d",
+      "triangles": 64,
+      "unchangedNonIndexBytes": "e3399f2d5944000c9923d43384f9605d8274d1d516a7c3a1f0f19c6ecbebee25"
+    },
+    {
+      "path": "models/ova_gore/animated/lungs.md3",
+      "before": "6c9104424eef851f4297e5520d620417196383d8d5d1cec3e3b60ac39ead8093",
+      "after": "d9acf86556acf624dd8f17ba94b0c2f38e0b6349059c1fc2f0ef543152a08bc6",
+      "triangles": 64,
+      "unchangedNonIndexBytes": "9232cdf06eb22ea2479ca389583f3ee00ffddff799902b143227b357c3092054"
+    },
+    {
+      "path": "models/ova_gore/animated/leg.md3",
+      "before": "5e45ecfe6787d53877282e514ffc5a35ad66c7323c7239ff395dc78c614f7f0c",
+      "after": "e662f89185be3d31cae770106f03a532d8639421d832708d9562dbfeb65cfb73",
+      "triangles": 64,
+      "unchangedNonIndexBytes": "1b759966d37329167b25726b84834fe107feb75e6a6a68fcaa872efdb47fe605"
+    },
+    {
+      "path": "models/ova_gore/animated/heart.md3",
+      "before": "710c0b19486640a0ddbe29de8dd898efe6b73abc1155c50ea22aad88ceee458c",
+      "after": "8f27e06efeab12cc04c3bb97f07080c95f72858a0b8e69982a3fad7a3eb6f340",
+      "triangles": 64,
+      "unchangedNonIndexBytes": "b6351d0bd9f34212ed6293c9308f5709eecc2afa479e513ac64dfbde90c21ff8"
+    },
+    {
+      "path": "models/ova_gore/animated/skull.md3",
+      "before": "f4c028db6b312abfb877f11593e7b139a518291b7c7711880d136a1028e06b4a",
+      "after": "1c774f138f30ad4d6e1fbe1073bcf285121cae978a1d7e08d9bcbd17ec22e6ec",
+      "triangles": 64,
+      "unchangedNonIndexBytes": "177bf5e3c4a8595a82932128f959d0439c99ea764f8758ba4e2656f92cf74f59"
+    },
+    {
+      "path": "models/ova_gore/animated/foot.md3",
+      "before": "149f93658b1df80bf5f37c62c2dc8595c2e0ebaf2060845a04f140a7a32458c0",
+      "after": "cc79694ed0ef3c05f6ee29f2a271e0bfd10939f1ab651c66d158bd668f29da5e",
+      "triangles": 64,
+      "unchangedNonIndexBytes": "c286990bb4019532add291454761d06d755ad40bf268371386950e85fa38b80d"
+    },
+    {
+      "path": "models/ova_gore/mini/meat_chunk_01.md3",
+      "before": "3e944832000673eb570efab5580d92c52f82dd1115aac969dbbb86c3ba80a992",
+      "after": "de0435910a9e11e14a1f6c66718e31a97243a43b8c8a609226694d225c75c47a",
+      "triangles": 64,
+      "unchangedNonIndexBytes": "f8db50cccbd4bcfdf31551123cebdfd7baa4153b267bd4c7b358baee49fbee52"
+    },
+    {
+      "path": "models/ova_gore/mini/meat_chunk_02.md3",
+      "before": "797ea452604864ed4f1c14b19f7f6f7af7d05b683a8c1428817554b8ccbe2d05",
+      "after": "0fbd85cadcfc0162aac65ca7220e0febd4ee2487a1f4c0619e81d315f48a6c8c",
+      "triangles": 64,
+      "unchangedNonIndexBytes": "23f8167fc38ae7d2bba0e7452aa07c85d99dc212165bff18efad4e92761abbff"
+    },
+    {
+      "path": "models/ova_gore/mini/meat_chunk_03.md3",
+      "before": "511b66d03c991bfe49550def8428965d915fad100334224aec7461200543264c",
+      "after": "6838d289a5130ea8200512f84e2bad03380024aadb7140959edbfeb73b06df6d",
+      "triangles": 64,
+      "unchangedNonIndexBytes": "79ee6b8394bf3ea7c6df2833c16b6bd431e7163dac7c86836978ced5623d429d"
+    },
+    {
+      "path": "models/ova_gore/mini/small_organ.md3",
+      "before": "f3f318204dc4eb9bb4142a538a3acc0d62e29688553eb7c98e024dc174502572",
+      "after": "f8ac62dd164d9106b74c8ddd83a1a1d8e1390dc339844251b004e69ea5f198e5",
+      "triangles": 64,
+      "unchangedNonIndexBytes": "acbf9df02f34675708ae044f48882ce0d686037a9f6ce14335343a3af6a327f2"
+    },
+    {
+      "path": "models/ova_gore/mini/bone.md3",
+      "before": "0e9e79c8dbca71c8f95016e4c96accf4fa8aa9390659c10637ec33d4cfdf8632",
+      "after": "6961e4624d37b53e6b10651f06bd441dd0a2c8adb293d41615395f34cbe90f76",
+      "triangles": 64,
+      "unchangedNonIndexBytes": "a9800749b2cf482377870840027ed6fdac6b786ac6cb941f3e6e9714ea22a060"
+    },
+    {
+      "path": "models/ova_gore/mini/skull_fragment.md3",
+      "before": "feebb8cf40e5834de85c6d5e448363c4ccf99abb0ad1500a316d5ffd29e4eaba",
+      "after": "33fce1b0df3ec13bba255a93a877c068aee7b33684e5e6d1b01ae42c9e099df4",
+      "triangles": 64,
+      "unchangedNonIndexBytes": "0a193c9710127d87847d757f24841bc9116e9c10d7f6858f9f61704f9d6f66f3"
+    }
+  ]
+}

@@ -1,0 +1,83 @@
+# OverQuake release operations
+
+## Authority and recovery
+
+The project owner is the only publisher. The offline Ed25519 root authenticates narrowly delegated keys, policy updates and the one-time compatibility envelope. The launcher embeds the public key. Each platform release generates a temporary signing key in memory. The root certificate binds project, repository, version, platform and public key. Discard the signing key after packaging. Never sign a key supplied by a build job.
+
+Keep two verified encrypted age backups on independent offline media. Store each recovery code separately in an owner-controlled password manager and keep an independent recovery copy. Keep the decryption tool and a trusted fingerprint offline too. Never send recovery codes in chat or pass secrets on the command line. Do not put signing material in source, artifacts, logs, CI variables or shared build storage.
+
+On a clean computer install Python 3.12 and create an isolated environment. Install cryptography and pyrage from verified distributions using requirements-release.txt. Check the recovery tool against the separately recorded digest. Run the following command from a local interactive terminal. Use a different empty destination per project.
+
+    python -I restore.py BACKUP.age NEW-DIRECTORY
+
+The helper validates the encrypted archive, proves key possession with a fresh challenge, checks the launcher public key and extracts the tools only. Compare the public fingerprint to an independently recorded copy. Keep the encrypted vault for each signing session. The Windows account, old development paths and development services are unnecessary. Check out the matching reviewed source on the new computer. Use the release tools from that revision in overquake for future versions. The vault contains a bootstrap copy for this release.
+
+If a subordinate key is compromised, suspend publication. Revoke the full public key on every affected platform with the command below. Use the key from the signed delegation, never a private key. Always replace a compromised version with a higher version and a fresh key. A client checks the root-signed policy at installation. It rejects revoked keys, rollback, missing policy, expired records and changes to authorized bytes. Clients that have never observed a new policy may see an older valid authorization until expiry. A signed hash binds the exact bytes during this interval. Existing legacy clients cannot enforce new policy until migrated.
+
+    python -B release.py revoke --vault BACKUP.age --platform Windows --key-id PUBLIC_HEX
+
+Loss of the root requires recovery from an authenticated offline copy. A compromised root invalidates the trust chain. Freeze delivery and distribute a newly pinned launcher over an independently authenticated channel. A lost root without backup cannot authorize an in-place replacement. Restore tests should be repeated after each change in tools, platform or storage.
+
+## Preparing 1.0.1 and later releases
+
+1. Work from a reviewed clean commit. Read ARCHITECTURE.md. Increment the product version, launchers, helper VERSION, platform resources and docs together. Verify the HUD version in both packaged cgame modules against the launcher and release tag. Build unsigned x64 Windows and Linux applications and modules. Keep build jobs separate from authorization. Check all origin records, editable sources, external dependencies, license notices, nested archives and history. Block any private information or unclear rights.
+2. Stage complete client files in STAGE/Windows/Client and STAGE/Linux/Client. For Linux use Client/app plus Client/install.sh and Client/README.md. Do not include previous inventories, test keys or runtime state. Make Linux packages on a filesystem preserving file mode bits. Use a fresh output path.
+3. Run the following commands from overquake. Enter the recovery code only at the hidden interactive prompt.
+
+    python -B test_update_client.py
+    python -B test_release.py
+    python -B release.py prepare --stage STAGE --out OUT --vault BACKUP.age
+    python -B release.py verify --out OUT
+
+4. Test the signed archives with loopback delivery, temporary profiles, old to bridge, bridge to a separately delegated update and rollback. Compare all personal files, run actual binaries and test compatibility on both operating systems. Keep test releases out of GitHub. The initial Client package supports a clean install and migration from the previous launcher. Subsequent versions use Update so legacy clients can still find the bridge. Never overwrite an earlier release. If an old client cannot authenticate a package, reject it.
+5. Only after final owner approval, install GitHub CLI, authenticate interactively as the repository owner, confirm repository visibility, require immutable releases and protect branches, tags and workflow permissions. Verify the exact commit is present and the entire history is ready for its intended audience. The following command asks for explicit confirmation and publishes a release. It does not change repository visibility.
+
+    python -B release.py publish --revision REVIEWED_COMMIT --out OUT --vault BACKUP.age
+
+6. Verify every draft asset digest before publishing. Check immutable status and re-download from GitHub. Verify all archive hashes, metadata and clean launches. A failed draft stays private. Never edit published assets. If policy activation fails, publish fresh signed approval for the exact immutable bytes. Keep an independent operator copy of the latest signed policy and its sequence. No CI or build identity may change authority.
+
+## Rolling authorization
+
+After migration, updates use immutable signed inventories and release records plus root-signed per-platform approval in updates/Windows.json and updates/Linux.json. Use the renewal command before 30 days elapse and verify its result. The release record itself is valid for at most 90 days. Deliver a higher release before it expires if an upgrade path is required. Expiry blocks updates, not ordinary play. Keep a correct system clock.
+
+    python -B release.py renew --out OUT --vault BACKUP.age --platform Linux
+
+Use the same procedure for Windows. Check the precise signed record and the current policy before issuing any newer approval. Never drop a revoked key. Versioned packages, fingerprints and metadata are project specific.
+
+## Client regression checks
+
+Run the offline tests from the source root with the release dependencies and a C compiler on PATH.
+
+    python -B -m unittest discover -s overquake
+    python -B overquake/test_update_client.py
+
+Rebuild the matched game modules, UI, engine and all three renderers. Regenerate the contact texture with overquake/contact_falloff.py if its kernel changes. Check the packed shader and texture and the generated Vulkan shader data. Exclude local measurement builds, recordings, logs, Steam files and imported configurations.
+
+1. Import a fresh settings file with a disposable profile, then select Competitive, Visibility and Custom again. Check active and saved values on restart. Verify the input preferences separately.
+2. Compare the same recording on all renderers. Check blast contact, beam styles, item visibility, default weapon and player previews, crosshair and ammo. Repeat in ordinary live play with restricted options set via a config. Demo playback alone cannot verify the live policy.
+3. Verify a steady full round, a round end, disconnect and quit. Check that the profile stays untouched during teleport, death and respawn. Compare pre-transition and post-transition input response separately from the snapshot changeover.
+4. Keep timings and captures in private QA storage. State whether each test observed command generation, submitted view, compositor output or physical display. Do not infer end-to-end latency from a single interval.
+
+After an intro edit follow overquake/INTRO.md. Check both impact and base tracks, confirm frame count and compare the base track byte for byte. Put the same rebuilt intro PK3 in both platform packages before signing.
+
+## Download check
+
+Check the loose and embedded audio provenance before signing. A nonportable recipe stops packaging. Prepare fresh inputs from the reviewed sources, then rerun the release tests. Never patch a signed archive in place.
+
+Upload one Client archive per operating system for the initial migration. Keep a single SHA256SUMS.txt in the same release. Every digest line is followed by a signature-v2 comment. Never reformat these lines. Download the complete draft to an empty directory and run the matching release.py verify procedure before publication. Compare it with the exact source revision, verify that the repository contains only reviewed public history, and test the extracted clients. Publication and policy changes require explicit owner authorization.
+
+## Independent desktop
+
+Stage the independent Desktop entry point with its own notices, isolated runtime and emblem. Build runtime/commands.json using overquake/build_reference.py. Install overquake/import_cfg.py and the release updater as separate programs. Compare all engine and game module hashes with the approved build. Reject old launcher executables, libraries, resources, caches or source trees. Validate --normal, --pql, --vanilla, --hud, setting persistence, Steam detection and the signed updater before approval.
+
+## Initial release renewal
+
+For the initial release, renew with the verified Client archives and SHA256SUMS.txt in OUT. Run the renewal command once per platform. This increments the signed sequence without authorizing an Update package. After the first subsequent release, use the current version of the tool with its matching Update files. Never run a baseline renewal against a newer authorization.
+
+## Menu, player and headphone checks
+
+Before signing either client, build pak01 from the current content tree. Check its filter, credit and player mask against the versioned sources. Verify HRTF initialization in an isolated profile. Check Classic and Custom at actual size, effect samples, preset changes, role colours and outlines. In a local match switch the own skin between Original and Two-tone and back. Compare the result with the model viewer on all three renderers. Remove test harnesses from staging and verify the shipping module hashes.
+
+## Checks for spectator input and curved walls
+
+Compare first-person next, next, previous with two eligible targets. Check held buttons, team changes, gameplay bindings, menus and replays. On a curved wall compare marks with the same camera and impact coordinates. Check flat faces, inside corners, thin partitions and surfaces marked NOMARKS or NODRAW. Exclude diagnostic modules and test configs from distribution.

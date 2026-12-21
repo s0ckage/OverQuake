@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "origin": "Generated procedurally from seeded mathematical shapes without image inputs. Legacy path names retained for compatibility.",
+  "generator": "overquake/procedural_blood.py",
+  "generatorSha256": "cc0cc83dcd8c440e49fc01929cec83e7ce110d9e3902bfacc4867907f4779eb6",
+  "files": {
+    "gfx/ova_gore/user_blood/neutral_01.tga": "328604b67194d52b4cc41f8d67dc8ab3f7f374862fe9b94567dd3ce69e072f9c",
+    "gfx/ova_gore/user_blood/neutral_02.tga": "7efa9d2a4c69357ee78055727de861c75afa1201d579ba98bdacf66f2347cbfa",
+    "gfx/ova_gore/user_blood/neutral_03.tga": "c3eb66784badefda9bea9846a658cfaa5e88409173cea87d2c68196828fb608a",
+    "gfx/ova_gore/user_blood/neutral_04.tga": "37182fb008996adf873efe1af4db9d25fcf8e7de19f8497eeab924b55aa91442",
+    "gfx/ova_gore/user_blood/neutral_05.tga": "bbf05f0b661bb7b37a998b0ade5a665405dc8c974b200484bb47061abe7a676b",
+    "gfx/ova_gore/user_blood/neutral_06.tga": "43dfa1132dc5ef41dc90c7d2c18a7921509389a7ee3aec0bb838f0c7f8cda56f",
+    "gfx/ova_gore/user_blood/neutral_07.tga": "7bbb3587ee6c6febb57163cc577457912dc338fef507aa8068dc3198ceef43b3",
+    "gfx/ova_gore/user_blood/neutral_08.tga": "d5dfbfb56062543d3fa3814a7d8cbb4ff5b8d2acc5f9889bdde0d327ba0e3512",
+    "gfx/ova_gore/user_blood/blade0.tga": "f6bb59a50247cbecda90355218e511c83687f02ac4cccb15094e29b9663fa52f",
+    "gfx/ova_gore/user_blood/blade1.tga": "a95191915483d7a2ee5611ad57071db490e9a3f6a4f6361b0512728968a2f6d6",
+    "gfx/ova_gore/user_blood/blade2.tga": "b024ad3dc7357e37aa8f3ef7494074f7c0b55f472debf7655c8d49a223e7f37b",
+    "gfx/ova_gore/user_blood/muzzle0.tga": "5804711e5930c1415ba6c53a5f81fd59ea89bf8ca0d2fb7c50fd5a1a9f42bcbf",
+    "gfx/ova_gore/user_blood/muzzle1.tga": "5b0855d2793f582e935bea05af13fdb6f471b289f887a4e6befaf70bf6ce7271",
+    "gfx/ova_gore/user_blood/muzzle2.tga": "bdd637aab6a700021b35acb2569687dcd4a55b60eb632cba7565a1691871374a",
+    "gfx/ova_gore/user_blood/wet_01.tga": "3f1d1910bbd836c0092f009643ec1c9fe460920b3327950aff9a265f6cd59dff",
+    "gfx/ova_gore/user_blood/wet_02.tga": "f436815d77271c1bdd4f785c0d8b6d0fa97ac4706f920d020f3901825772d653",
+    "gfx/ova_gore/user_blood/wet_03.tga": "4f76b1574cb3259bda5af997c0c274b7355b18d0c8caf0542d855bf61d1cc689",
+    "gfx/ova_gore/user_blood/wet_04.tga": "9e926defddf01b059ce57b5bb121f38a5a2305322a5daabd579742e5e067305a",
+    "gfx/ova_gore/user_blood/wet_05.tga": "dd0458370ea1b00167af45f816955050edf3c31b4914f863a66a1718930b397e",
+    "gfx/ova_gore/user_blood/wet_06.tga": "48e64736040180f4d9e323b1e81c1a255f458623d7e1a912055410b6517a874f",
+    "gfx/ova_gore/user_blood/wet_07.tga": "8e447cc641fe5a966b8189f4dafac15d2a1795e695f30cf38fa2bd1e44ea9211",
+    "gfx/ova_gore/user_blood/wet_08.tga": "47a25bd3826cbeeb80f34a6d27d800d4e6cde9385f8187afb94c59b38f844a45",
+    "scripts/weapon_blood.shader": "b4a7eaa54e6886bcb7311c3177120207334c37b47c8bb9108f9536c8a9d61f68",
+    "gfx/ova_gore/user_blood/wet_blade0.tga": "a9bd357506303b8b7f93c3b9918a69d442c20aecae9978f9064d667cffc27bee",
+    "gfx/ova_gore/user_blood/wet_blade1.tga": "20c788c5d76a1619fb8823e7324442bf45cca466e5cbb2567f3e251a0bb5a6bc",
+    "gfx/ova_gore/user_blood/wet_blade2.tga": "e8602f8e70cc0e49e5550c80d265a8cdf339c55a9178198f71c2a1222ea4a309",
+    "gfx/ova_gore/user_blood/wet_muzzle0.tga": "be5f85455aeddbba88dcbe988354bdd12470ba7e11a93104f7d4f2f3a7722e85",
+    "gfx/ova_gore/user_blood/wet_muzzle1.tga": "1dfc9769362aed13842ab6a904a8ba6ecd77f299a4c7fe8be093d09d223ad3c9",
+    "gfx/ova_gore/user_blood/wet_muzzle2.tga": "6911a334c58bb459e5e0da442b5210e01a52abf8ef22bb262cbbaee8ba97b852"
+  },
+  "introImpact": {
+    "maskSourceCommit": "f513ccb03f360eaeb05d2d2f6250e64481109dba",
+    "renderSourceCommit": "306d718093ba038abd1e9df4a9d329742278baa0",
+    "archiveSha256": "00841f26c3c68c7187843a14e6bf690793de82070c75bb3ecef9c59c1718ce04"
+  }
+}

@@ -1,0 +1,308 @@
+// OverQuake compact HUD. Hidden owner draws are available through Show.
+{
+menuDef {
+    name "OverQuake"
+    rect 0 0 640 480
+    visible 1
+    fullscreen 0
+    itemDef {
+        name "Ammo"
+        rect 226 431 94 42
+        widescreen 2
+        visible 1
+        align 2
+        forecolor 1 1 1 1
+        textscale 0.68
+        textstyle 3
+        ownerdraw 806
+    }
+    itemDef {
+        name "PlayerHead"
+        rect 239 420 53 53
+        widescreen 2
+        visible 1
+        align 0
+        forecolor 1 1 1 1
+        textscale 0.26
+        textstyle 3
+        ownerdraw 800
+    }
+    itemDef {
+        name "Avatar"
+        rect 87 438 32 32
+        widescreen 2
+        visible 1
+        align 0
+        forecolor 1 1 1 1
+        textscale 0.26
+        textstyle 3
+        ownerdraw 801
+    }
+    itemDef {
+        name "HealthValue"
+        rect 305 431 94 42
+        widescreen 2
+        visible 1
+        align 0
+        forecolor 1 1 1 1
+        textscale 0.68
+        textstyle 3
+        ownerdraw 44
+    }
+    itemDef {
+        name "ArmorValue"
+        rect 424 431 96 42
+        widescreen 2
+        visible 1
+        align 0
+        forecolor 0.85 0.93 1 1
+        textscale 0.68
+        textstyle 3
+        ownerdraw 40
+    }
+    itemDef {
+        name "Clock"
+        rect 320 21 74 20
+        widescreen 2
+        visible 1
+        align 1
+        forecolor 1 1 1 1
+        textscale 0.31
+        textstyle 3
+        ownerdraw 12
+    }
+    itemDef {
+        name "ScoreLeft"
+        rect 245 26 54 30
+        widescreen 2
+        visible 1
+        align 1
+        forecolor 1 0.31 0.24 1
+        textscale 0.44
+        textstyle 3
+        ownerdraw 802
+    }
+    itemDef {
+        name "ScoreRight"
+        rect 395 26 54 30
+        widescreen 2
+        visible 1
+        align 1
+        forecolor 0.32 0.68 1 1
+        textscale 0.44
+        textstyle 3
+        ownerdraw 803
+    }
+    itemDef {
+        name "RedAlive"
+        rect 184 22 34 18
+        widescreen 2
+        visible 1
+        align 0
+        forecolor 1 0.31 0.24 1
+        textscale 0.25
+        textstyle 3
+        ownerdraw 290
+    }
+    itemDef {
+        name "BlueAlive"
+        rect 442 22 34 18
+        widescreen 2
+        visible 1
+        align 0
+        forecolor 0.32 0.68 1 1
+        textscale 0.25
+        textstyle 3
+        ownerdraw 317
+    }
+    itemDef {
+        name "RedFlag"
+        rect 181 6 22 22
+        widescreen 2
+        visible 1
+        align 0
+        forecolor 1 1 1 1
+        textscale 0.26
+        textstyle 3
+        ownerdraw 283
+        ownerdrawflag 16
+    }
+    itemDef {
+        name "BlueFlag"
+        rect 437 6 22 22
+        widescreen 2
+        visible 1
+        align 0
+        forecolor 1 1 1 1
+        textscale 0.26
+        textstyle 3
+        ownerdraw 310
+        ownerdrawflag 16
+    }
+    itemDef {
+        name "NeutralFlag"
+        rect 310 31 20 20
+        widescreen 2
+        visible 1
+        align 0
+        forecolor 1 1 1 1
+        textscale 0.26
+        textstyle 3
+        ownerdraw 805
+    }
+    itemDef {
+        name "RaceTime"
+        rect 270 48 120 19
+        widescreen 2
+        visible 1
+        align 0
+        forecolor 1 1 1 1
+        textscale 0.28
+        textstyle 3
+        ownerdraw 804
+    }
+    itemDef {
+        name "Killfeed"
+        rect 10 56 214 105
+        widescreen 1
+        visible 1
+        align 0
+        forecolor 1 1 1 1
+        textscale 0.22
+        textstyle 3
+        ownerdraw 88
+    }
+    itemDef {
+        name "Chat"
+        rect 10 297 410 105
+        widescreen 1
+        visible 1
+        align 0
+        forecolor 1 1 1 1
+        textscale 0.22
+        textstyle 3
+        ownerdraw 89
+    }
+    itemDef {
+        name "WeaponIcon"
+        rect 62 433 34 34
+        widescreen 2
+        visible 0
+        align 0
+        forecolor 1 1 1 1
+        textscale 0.26
+        textstyle 3
+        ownerdraw 48
+    }
+    itemDef {
+        name "HealthBar"
+        rect 302 473 90 5
+        widescreen 2
+        visible 0
+        align 0
+        forecolor 1 1 1 1
+        textscale 0.26
+        textstyle 3
+        ownerdraw 46
+    }
+    itemDef {
+        name "ArmorBar"
+        rect 423 473 90 5
+        widescreen 2
+        visible 0
+        align 0
+        forecolor 1 1 1 1
+        textscale 0.26
+        textstyle 3
+        ownerdraw 42
+    }
+    itemDef {
+        name "Powerups"
+        rect 581 180 48 128
+        widescreen 2
+        visible 0
+        align 0
+        forecolor 1 1 1 1
+        textscale 0.26
+        textstyle 3
+        ownerdraw 61
+    }
+    itemDef {
+        name "HeldItem"
+        rect 537 434 32 32
+        widescreen 2
+        visible 0
+        align 0
+        forecolor 1 1 1 1
+        textscale 0.26
+        textstyle 3
+        ownerdraw 50
+    }
+    itemDef {
+        name "CarriedFlag"
+        rect 561 374 42 42
+        widescreen 2
+        visible 0
+        align 0
+        forecolor 1 1 1 1
+        textscale 0.26
+        textstyle 3
+        ownerdraw 55
+    }
+    itemDef {
+        name "Round"
+        rect 211 56 80 16
+        widescreen 2
+        visible 0
+        align 0
+        forecolor 1 1 1 1
+        textscale 0.26
+        textstyle 3
+        ownerdraw 13
+    }
+    itemDef {
+        name "RoundTimer"
+        rect 320 56 76 18
+        widescreen 2
+        visible 0
+        align 0
+        forecolor 1 1 1 1
+        textscale 0.26
+        textstyle 3
+        ownerdraw 14
+    }
+    itemDef {
+        name "Overtime"
+        rect 350 58 70 18
+        widescreen 2
+        visible 0
+        align 0
+        forecolor 1 1 1 1
+        textscale 0.26
+        textstyle 3
+        ownerdraw 15
+    }
+    itemDef {
+        name "GameType"
+        rect 292 66 26 26
+        widescreen 2
+        visible 0
+        align 0
+        forecolor 1 1 1 1
+        textscale 0.26
+        textstyle 3
+        ownerdraw 5
+    }
+    itemDef {
+        name "Limit"
+        rect 365 74 42 18
+        widescreen 2
+        visible 0
+        align 0
+        forecolor 1 1 1 1
+        textscale 0.26
+        textstyle 3
+        ownerdraw 11
+    }
+}
+}

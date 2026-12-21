@@ -1,0 +1,1288 @@
+/*
+===========================================================================
+Copyright (C) 1999-2005 Id Software, Inc.
+
+This file is part of Quake III Arena source code.
+
+Quake III Arena source code is free software; you can redistribute it
+and/or modify it under the terms of the GNU General Public License as
+published by the Free Software Foundation; either version 2 of the License,
+or (at your option) any later version.
+
+Quake III Arena source code is distributed in the hope that it will be
+useful, but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with Quake III Arena source code; if not, write to the Free Software
+Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
+===========================================================================
+*/
+#include "client.h"
+
+unsigned frame_msec;
+int old_com_frameTime;
+
+kbutton_t in_left, in_right, in_forward, in_back;
+kbutton_t in_lookup, in_lookdown, in_moveleft, in_moveright;
+kbutton_t in_strafe, in_speed;
+kbutton_t in_up, in_down;
+
+kbutton_t in_buttons[16];
+
+qboolean in_mlooking;
+
+void IN_MLookDown(void) {
+    in_mlooking = qtrue;
+}
+
+void IN_MLookUp(void) {
+    in_mlooking = qfalse;
+    if (!cl_freelook->integer) {
+        IN_CenterView();
+    }
+}
+
+void IN_KeyDown(kbutton_t* b) {
+    int k;
+    char* c;
+
+    c = Cmd_Argv(1);
+    if (c[0]) {
+        k = atoi(c);
+    } else {
+        k = -1;
+    }
+
+    if (k == b->down[0] || k == b->down[1]) {
+        return;
+    }
+
+    if (!b->down[0]) {
+        b->down[0] = k;
+    } else if (!b->down[1]) {
+        b->down[1] = k;
+    } else {
+        Com_Printf("Three keys down for a button!\n");
+        return;
+    }
+
+    if (b->active) {
+        return;
+    }
+
+    c = Cmd_Argv(2);
+    b->downtime = atoi(c);
+
+    b->active = qtrue;
+    b->wasPressed = qtrue;
+}
+
+void IN_KeyUp(kbutton_t* b) {
+    int k;
+    char* c;
+    unsigned uptime;
+
+    c = Cmd_Argv(1);
+    if (c[0]) {
+        k = atoi(c);
+    } else {
+        b->down[0] = b->down[1] = 0;
+        b->active = qfalse;
+        return;
+    }
+
+    if (b->down[0] == k) {
+        b->down[0] = 0;
+    } else if (b->down[1] == k) {
+        b->down[1] = 0;
+    } else {
+        return;
+    }
+    if (b->down[0] || b->down[1]) {
+        return;
+    }
+
+    b->active = qfalse;
+
+    c = Cmd_Argv(2);
+    uptime = atoi(c);
+    if (uptime) {
+        b->msec += uptime - b->downtime;
+    } else {
+        b->msec += frame_msec / 2;
+    }
+
+    b->active = qfalse;
+}
+
+static void IN_ReleaseStaleKeys(kbutton_t* b) {
+    int i;
+
+    for (i = 0; i < 2; i++) {
+        int k = b->down[i];
+        if (k > 0 && k < MAX_KEYS && !keys[k].down) {
+            b->down[i] = 0;
+        }
+    }
+    if (b->active && !b->down[0] && !b->down[1]) {
+        b->active = qfalse;
+    }
+}
+
+static void IN_ReleaseStaleButtons(void) {
+    static kbutton_t* const named[] = {
+        &in_left, &in_right, &in_forward, &in_back, &in_lookup, &in_lookdown,
+        &in_moveleft, &in_moveright, &in_strafe, &in_speed, &in_up, &in_down,
+    };
+    int i;
+
+    for (i = 0; i < ARRAY_LEN(named); i++) {
+        IN_ReleaseStaleKeys(named[i]);
+    }
+    for (i = 0; i < ARRAY_LEN(in_buttons); i++) {
+        IN_ReleaseStaleKeys(&in_buttons[i]);
+    }
+}
+
+float CL_KeyState(kbutton_t* key) {
+    float val;
+    int msec;
+
+    msec = key->msec;
+    key->msec = 0;
+
+    if (key->active) {
+        if (!key->downtime) {
+            msec = com_frameTime;
+        } else {
+            msec += com_frameTime - key->downtime;
+        }
+        key->downtime = com_frameTime;
+    }
+
+    if (key->active && msec == 0) {
+        return 1.0f;
+    }
+
+#if 0
+	if (msec) {
+		Com_Printf ("%i ", msec);
+	}
+#endif
+
+    val = (float)msec / frame_msec;
+    if (val < 0) {
+        val = 0;
+    }
+    if (val > 1) {
+        val = 1;
+    }
+
+    return val;
+}
+
+void IN_UpDown(void) {
+    IN_KeyDown(&in_up);
+}
+void IN_UpUp(void) {
+    IN_KeyUp(&in_up);
+}
+void IN_DownDown(void) {
+    IN_KeyDown(&in_down);
+}
+void IN_DownUp(void) {
+    IN_KeyUp(&in_down);
+}
+void IN_LeftDown(void) {
+    IN_KeyDown(&in_left);
+}
+void IN_LeftUp(void) {
+    IN_KeyUp(&in_left);
+}
+void IN_RightDown(void) {
+    IN_KeyDown(&in_right);
+}
+void IN_RightUp(void) {
+    IN_KeyUp(&in_right);
+}
+void IN_ForwardDown(void) {
+    IN_KeyDown(&in_forward);
+}
+void IN_ForwardUp(void) {
+    IN_KeyUp(&in_forward);
+}
+void IN_BackDown(void) {
+    IN_KeyDown(&in_back);
+}
+void IN_BackUp(void) {
+    IN_KeyUp(&in_back);
+}
+void IN_LookupDown(void) {
+    IN_KeyDown(&in_lookup);
+}
+void IN_LookupUp(void) {
+    IN_KeyUp(&in_lookup);
+}
+void IN_LookdownDown(void) {
+    IN_KeyDown(&in_lookdown);
+}
+void IN_LookdownUp(void) {
+    IN_KeyUp(&in_lookdown);
+}
+void IN_MoveleftDown(void) {
+    IN_KeyDown(&in_moveleft);
+}
+void IN_MoveleftUp(void) {
+    IN_KeyUp(&in_moveleft);
+}
+void IN_MoverightDown(void) {
+    IN_KeyDown(&in_moveright);
+}
+void IN_MoverightUp(void) {
+    IN_KeyUp(&in_moveright);
+}
+
+void IN_SpeedDown(void) {
+    IN_KeyDown(&in_speed);
+}
+void IN_SpeedUp(void) {
+    IN_KeyUp(&in_speed);
+}
+void IN_StrafeDown(void) {
+    IN_KeyDown(&in_strafe);
+}
+void IN_StrafeUp(void) {
+    IN_KeyUp(&in_strafe);
+}
+
+void IN_Button0Down(void) {
+    IN_KeyDown(&in_buttons[0]);
+}
+void IN_Button0Up(void) {
+    IN_KeyUp(&in_buttons[0]);
+}
+void IN_Button1Down(void) {
+    IN_KeyDown(&in_buttons[1]);
+}
+void IN_Button1Up(void) {
+    IN_KeyUp(&in_buttons[1]);
+}
+void IN_Button2Down(void) {
+    IN_KeyDown(&in_buttons[2]);
+}
+void IN_Button2Up(void) {
+    IN_KeyUp(&in_buttons[2]);
+}
+void IN_Button3Down(void) {
+    IN_KeyDown(&in_buttons[3]);
+}
+void IN_Button3Up(void) {
+    IN_KeyUp(&in_buttons[3]);
+}
+void IN_Button4Down(void) {
+    IN_KeyDown(&in_buttons[4]);
+}
+void IN_Button4Up(void) {
+    IN_KeyUp(&in_buttons[4]);
+}
+void IN_Button5Down(void) {
+    IN_KeyDown(&in_buttons[5]);
+}
+void IN_Button5Up(void) {
+    IN_KeyUp(&in_buttons[5]);
+}
+void IN_Button6Down(void) {
+    IN_KeyDown(&in_buttons[6]);
+}
+void IN_Button6Up(void) {
+    IN_KeyUp(&in_buttons[6]);
+}
+void IN_Button7Down(void) {
+    IN_KeyDown(&in_buttons[7]);
+}
+void IN_Button7Up(void) {
+    IN_KeyUp(&in_buttons[7]);
+}
+void IN_Button8Down(void) {
+    IN_KeyDown(&in_buttons[8]);
+}
+void IN_Button8Up(void) {
+    IN_KeyUp(&in_buttons[8]);
+}
+void IN_Button9Down(void) {
+    IN_KeyDown(&in_buttons[9]);
+}
+void IN_Button9Up(void) {
+    IN_KeyUp(&in_buttons[9]);
+}
+void IN_Button10Down(void) {
+    IN_KeyDown(&in_buttons[10]);
+}
+void IN_Button10Up(void) {
+    IN_KeyUp(&in_buttons[10]);
+}
+void IN_Button11Down(void) {
+    IN_KeyDown(&in_buttons[11]);
+}
+void IN_Button11Up(void) {
+    IN_KeyUp(&in_buttons[11]);
+}
+void IN_Button12Down(void) {
+    IN_KeyDown(&in_buttons[12]);
+}
+void IN_Button12Up(void) {
+    IN_KeyUp(&in_buttons[12]);
+}
+void IN_Button13Down(void) {
+    IN_KeyDown(&in_buttons[13]);
+}
+void IN_Button13Up(void) {
+    IN_KeyUp(&in_buttons[13]);
+}
+void IN_Button14Down(void) {
+    IN_KeyDown(&in_buttons[14]);
+}
+void IN_Button14Up(void) {
+    IN_KeyUp(&in_buttons[14]);
+}
+void IN_Button15Down(void) {
+    IN_KeyDown(&in_buttons[15]);
+}
+void IN_Button15Up(void) {
+    IN_KeyUp(&in_buttons[15]);
+}
+
+void IN_CenterView(void) {
+    cl.viewangles[PITCH] = -SHORT2ANGLE(cl.snap.ps.delta_angles[PITCH]);
+}
+
+cvar_t* cl_yawspeed;
+cvar_t* cl_pitchspeed;
+
+cvar_t* cl_run;
+
+cvar_t* cl_anglespeedkey;
+
+void CL_AdjustAngles(void) {
+    float speed;
+
+    if (in_speed.active) {
+        speed = 0.001 * cls.frametime * cl_anglespeedkey->value;
+    } else {
+        speed = 0.001 * cls.frametime;
+    }
+
+    if (!in_strafe.active) {
+        cl.viewangles[YAW] -= speed * cl_yawspeed->value * CL_KeyState(&in_right);
+        cl.viewangles[YAW] += speed * cl_yawspeed->value * CL_KeyState(&in_left);
+    }
+
+    cl.viewangles[PITCH] -= speed * cl_pitchspeed->value * CL_KeyState(&in_lookup);
+    cl.viewangles[PITCH] += speed * cl_pitchspeed->value * CL_KeyState(&in_lookdown);
+}
+
+void CL_KeyMove(usercmd_t* cmd) {
+    int movespeed;
+    int forward, side, up;
+
+    if (in_speed.active ^ cl_run->integer) {
+        movespeed = 127;
+        cmd->buttons &= ~BUTTON_WALKING;
+    } else {
+        cmd->buttons |= BUTTON_WALKING;
+        movespeed = 64;
+    }
+
+    forward = 0;
+    side = 0;
+    up = 0;
+    if (in_strafe.active) {
+        side += movespeed * CL_KeyState(&in_right);
+        side -= movespeed * CL_KeyState(&in_left);
+    }
+
+    side += movespeed * CL_KeyState(&in_moveright);
+    side -= movespeed * CL_KeyState(&in_moveleft);
+
+    if (in_up.active) {
+        cmd->buttons |= BUTTON_JUMP;
+    } else {
+        cmd->buttons &= ~BUTTON_JUMP;
+    }
+
+    up += movespeed * CL_KeyState(&in_up);
+    up -= movespeed * CL_KeyState(&in_down);
+
+    forward += movespeed * CL_KeyState(&in_forward);
+    forward -= movespeed * CL_KeyState(&in_back);
+
+    cmd->forwardmove = ClampChar(forward);
+    cmd->rightmove = ClampChar(side);
+    cmd->upmove = ClampChar(up);
+}
+
+void CL_MouseAbsEvent(int x, int y) {
+    if (CL_DemoWindowMouse(x, y)) {
+        return;
+    }
+
+    if (cg_ignoreMouseInput->integer) {
+        return;
+    }
+    if (Key_GetCatcher() & KEYCATCH_CONSOLE) {
+        Con_MousePosition(x, y);
+    } else if (Key_GetCatcher() & KEYCATCH_UI) {
+        VM_Call(uivm, UI_MOUSE_POSITION, x, y);
+    } else if (Key_GetCatcher() & KEYCATCH_CGAME) {
+        VM_Call(cgvm, CG_MOUSE_EVENT, x, y);
+    }
+}
+
+void CL_MouseEvent(int dx, int dy, int time) {
+    if (cg_ignoreMouseInput->integer) {
+        return;
+    }
+
+    if (Key_GetCatcher() & KEYCATCH_UI) {
+        VM_Call(uivm, UI_MOUSE_EVENT, dx, dy);
+    } else if (Key_GetCatcher() & KEYCATCH_CGAME) {
+    } else if (!(Key_GetCatcher() & ~0x10)) {
+        if (clc.state != CA_ACTIVE) {
+            return;
+        }
+        cl.mouseDx[0] += dx;
+        cl.mouseDy[0] += dy;
+    }
+}
+
+void CL_JoystickEvent(int axis, int value, int time) {
+    if (axis < 0 || axis >= MAX_JOYSTICK_AXIS) {
+        Com_Error(ERR_DROP, "CL_JoystickEvent: bad axis %i", axis);
+    }
+    cl.joystickAxis[axis] = value;
+}
+
+void CL_JoystickMove(usercmd_t* cmd) {
+    float anglespeed;
+
+    float yaw = j_yaw->value * cl.joystickAxis[j_yaw_axis->integer];
+    float right = j_side->value * cl.joystickAxis[j_side_axis->integer];
+    float forward = j_forward->value * cl.joystickAxis[j_forward_axis->integer];
+    float pitch = j_pitch->value * cl.joystickAxis[j_pitch_axis->integer];
+    float up = j_up->value * cl.joystickAxis[j_up_axis->integer];
+
+    if (!(in_speed.active ^ cl_run->integer)) {
+        cmd->buttons |= BUTTON_WALKING;
+    }
+
+    if (in_speed.active) {
+        anglespeed = 0.001 * cls.frametime * cl_anglespeedkey->value;
+    } else {
+        anglespeed = 0.001 * cls.frametime;
+    }
+
+    if (!in_strafe.active) {
+        cl.viewangles[YAW] += anglespeed * yaw;
+        cmd->rightmove = ClampChar(cmd->rightmove + (int)right);
+    } else {
+        cl.viewangles[YAW] += anglespeed * right;
+        cmd->rightmove = ClampChar(cmd->rightmove + (int)yaw);
+    }
+
+    if (in_mlooking) {
+        cl.viewangles[PITCH] += anglespeed * forward;
+        cmd->forwardmove = ClampChar(cmd->forwardmove + (int)pitch);
+    } else {
+        cl.viewangles[PITCH] += anglespeed * pitch;
+        cmd->forwardmove = ClampChar(cmd->forwardmove + (int)forward);
+    }
+
+    cmd->upmove = ClampChar(cmd->upmove + (int)up);
+}
+
+#define MOUSE_FILTER_SIZE 32
+
+static float mouseFilterYaw[MOUSE_FILTER_SIZE];
+static float mouseFilterPitch[MOUSE_FILTER_SIZE];
+static int mouseFilterCount;
+static int mouseFilterIndex;
+static float mouseFilterAimYaw;
+static float mouseFilterAimPitch;
+
+// Carry only arithmetic rounding error. The current input is applied now.
+// Discard the carry if prediction, keys or a pitch clamp replaced the angle.
+static void CL_AddMouseAngle(int axis, double delta) {
+    const float angle = cl.viewangles[axis];
+    double next;
+    if (delta == 0.0)
+        return;
+    next = (double)angle + delta;
+    if (angle == cl.mouseAngle[axis].last)
+        next += cl.mouseAngle[axis].remainder;
+    cl.viewangles[axis] = (float)next;
+    cl.mouseAngle[axis].last = cl.viewangles[axis];
+    cl.mouseAngle[axis].remainder = next - (double)cl.viewangles[axis];
+}
+
+void CL_ResetMouseDeltas(void) {
+    cl.mouseDx[0] = cl.mouseDy[0] = 0;
+    Com_Memset(cl.mouseAngle, 0, sizeof(cl.mouseAngle));
+    mouseFilterCount = 0;
+}
+
+static void CL_MouseFilterBegin(void) {
+    if (!m_filter->integer) {
+        return;
+    }
+
+    if (m_filter->integer < 0) {
+        Cvar_Set("m_filter", "0");
+        return;
+    }
+
+    if (m_filter->integer >= MOUSE_FILTER_SIZE) {
+        Cvar_Set("m_filter", va("%d", MOUSE_FILTER_SIZE - 1));
+    }
+
+    if (m_filter->modified || !mouseFilterCount) {
+        mouseFilterAimYaw = cl.viewangles[YAW];
+        mouseFilterAimPitch = cl.viewangles[PITCH];
+        Com_Memset(mouseFilterYaw, 0, sizeof(mouseFilterYaw));
+        Com_Memset(mouseFilterPitch, 0, sizeof(mouseFilterPitch));
+        mouseFilterCount = 0;
+        mouseFilterIndex = 0;
+        m_filter->modified = qfalse;
+    }
+
+    cl.viewangles[YAW] = mouseFilterAimYaw;
+    cl.viewangles[PITCH] = mouseFilterAimPitch;
+}
+
+static void CL_MouseFilterEnd(void) {
+    float yaw, pitch;
+    int i, j;
+
+    if (!m_filter->integer) {
+        return;
+    }
+
+    mouseFilterYaw[mouseFilterIndex] = cl.viewangles[YAW];
+    mouseFilterPitch[mouseFilterIndex] = cl.viewangles[PITCH];
+
+    mouseFilterCount++;
+    if (mouseFilterCount > m_filter->integer) {
+        mouseFilterCount = m_filter->integer;
+    }
+
+    yaw = 0.0f;
+    pitch = 0.0f;
+    for (i = 0, j = mouseFilterIndex; i < mouseFilterCount; i++, j--) {
+        int k = j < 0 ? j + MOUSE_FILTER_SIZE : j;
+
+        yaw += mouseFilterYaw[k];
+        pitch += mouseFilterPitch[k];
+    }
+
+    mouseFilterAimYaw = cl.viewangles[YAW];
+    mouseFilterAimPitch = cl.viewangles[PITCH];
+    cl.viewangles[YAW] = yaw / mouseFilterCount;
+    cl.viewangles[PITCH] = pitch / mouseFilterCount;
+
+    mouseFilterIndex = (mouseFilterIndex + 1) % MOUSE_FILTER_SIZE;
+}
+
+static FILE* mouseAccelLog;
+static qboolean cl_stillFrame;
+
+void CL_MouseMove(usercmd_t* cmd) {
+    qboolean debug = cl_mouseAccelDebug->integer != 0;
+    float mx, my;
+    float sensitivity;
+    float rate, power;
+    float angle;
+
+    if (debug) {
+        if (!mouseAccelLog) {
+            mouseAccelLog = Sys_FOpen(FS_BuildOSPath(Cvar_VariableString("fs_homepath"), "", "mouse.log"), "w");
+            if (mouseAccelLog) {
+                fprintf(mouseAccelLog, "mx my frame_msec rate power\n");
+            }
+        }
+    } else if (mouseAccelLog) {
+        fclose(mouseAccelLog);
+        mouseAccelLog = NULL;
+    }
+    if (!mouseAccelLog) {
+        debug = qfalse;
+    }
+
+    if (cl_stillFrame && cl_mouseAccel->value != 0.0f) {
+        return;
+    }
+
+    mx = cl.mouseDx[0];
+    my = cl.mouseDy[0];
+    cl.mouseDx[0] = 0;
+    cl.mouseDy[0] = 0;
+
+    if (m_cpi->value != 0.0f) {
+        float countsPerCm = m_cpi->value / 2.54f;
+
+        mx /= countsPerCm;
+        my /= countsPerCm;
+    }
+
+    sensitivity = cl_sensitivity->value;
+
+    if (debug) {
+        fprintf(mouseAccelLog, "%g %g %d ", mx, my, frame_msec);
+    }
+
+    if (cl_mouseAccel->value != 0.0f) {
+        rate = sqrt(mx * mx + my * my) / (float)frame_msec;
+        if (m_cpi->value != 0.0f) {
+            rate *= 1000.0f;
+        }
+        rate -= cl_mouseAccelOffset->value;
+
+        power = 0.0f;
+        if (rate > 0.0f) {
+            rate *= fabs(cl_mouseAccel->value);
+
+            power = cl_mouseAccelPower->value - 1.0f;
+            if (power < 0.0f) {
+                power = 0.0f;
+            }
+
+            if (cl_mouseAccel->value > 0.0f) {
+                sensitivity += pow(rate, power);
+            } else {
+                sensitivity -= pow(rate, power);
+            }
+        }
+
+        if (cl_mouseSensCap->value > 0.0f && sensitivity > cl_mouseSensCap->value) {
+            sensitivity = cl_mouseSensCap->value;
+        }
+
+        if (debug) {
+            fprintf(mouseAccelLog, "%g %g ", rate, power);
+        }
+    }
+
+    sensitivity *= cl.cgameSensitivity;
+
+    if (debug) {
+        fprintf(mouseAccelLog, "\n");
+    }
+
+    mx *= sensitivity;
+    my *= sensitivity;
+
+    if (mx == 0.0f && my == 0.0f && !m_filter->integer) {
+        return;
+    }
+
+    CL_MouseFilterBegin();
+
+    if (in_strafe.active) {
+        cmd->rightmove = ClampChar(cmd->rightmove + m_side->value * mx);
+    } else {
+        angle = m_yaw->value;
+        if (m_cpi->value != 0.0f) {
+            angle *= 1.0f / 0.022f;
+        }
+        CL_AddMouseAngle(YAW, -(double)angle * mx);
+    }
+
+    if ((in_mlooking || cl_freelook->integer) && !in_strafe.active) {
+        angle = m_pitch->value;
+        if (m_cpi->value != 0.0f) {
+            angle *= 1.0f / 0.022f;
+        }
+        CL_AddMouseAngle(PITCH, (double)angle * my);
+    } else {
+        cmd->forwardmove = ClampChar(cmd->forwardmove - m_forward->value * my);
+    }
+
+    CL_MouseFilterEnd();
+}
+
+void CL_CmdButtons(usercmd_t* cmd) {
+    int i;
+
+    for (i = 0; i < 15; i++) {
+        if (in_buttons[i].active || in_buttons[i].wasPressed) {
+            cmd->buttons |= 1 << i;
+        }
+        in_buttons[i].wasPressed = qfalse;
+    }
+
+    if (Key_GetCatcher() & ~0x10) {
+        cmd->buttons |= BUTTON_TALK;
+    }
+
+    if (anykeydown && (Key_GetCatcher() & ~0x10) == 0) {
+        cmd->buttons |= BUTTON_ANY;
+    }
+}
+
+void CL_FinishMove(usercmd_t* cmd) {
+    int i;
+
+    cmd->weapon = cl.cgameUserCmdValue;
+    cmd->weaponPrimary = (byte)cl.cgameUserCmdWeaponPrimary;
+    cmd->fov = (byte)cl.cgameUserCmdFov;
+
+    cmd->serverTime = cl.serverTime;
+
+    for (i = 0; i < 3; i++) {
+        cmd->angles[i] = ANGLE2SHORT(cl.viewangles[i]);
+    }
+}
+
+usercmd_t CL_CreateCmd(void) {
+    usercmd_t cmd;
+    vec3_t oldAngles;
+
+    VectorCopy(cl.viewangles, oldAngles);
+
+    IN_ReleaseStaleButtons();
+
+    CL_AdjustAngles();
+
+    Com_Memset(&cmd, 0, sizeof(cmd));
+
+    CL_CmdButtons(&cmd);
+
+    CL_KeyMove(&cmd);
+
+    CL_MouseMove(&cmd);
+
+    CL_JoystickMove(&cmd);
+
+    if (cl.viewangles[PITCH] - oldAngles[PITCH] > 90) {
+        cl.viewangles[PITCH] = oldAngles[PITCH] + 90;
+    } else if (oldAngles[PITCH] - cl.viewangles[PITCH] > 90) {
+        cl.viewangles[PITCH] = oldAngles[PITCH] - 90;
+    }
+
+    CL_FinishMove(&cmd);
+
+    if (cl_debugMove->integer) {
+        if (cl_debugMove->integer == 1) {
+            SCR_DebugGraph(fabs(cl.viewangles[YAW] - oldAngles[YAW]));
+        }
+        if (cl_debugMove->integer == 2) {
+            SCR_DebugGraph(fabs(cl.viewangles[PITCH] - oldAngles[PITCH]));
+        }
+    }
+
+    return cmd;
+}
+
+static usercmd_t cl_pendingCmd;
+static qboolean cl_pendingValid;
+static int cl_pendingButtons;
+static int cl_pendingUp;
+static int cl_cmdCredit;
+static int cl_cmdRealtime;
+
+// A map restart keeps cmdNumber and the netchan, but invalidates the
+// unsent input accumulated between fixed command ticks as well as the ring.
+void CL_ResetCmdHistory(void) {
+    Com_Memset(cl.cmds, 0, sizeof(cl.cmds));
+    cl.cmdPacketFloor = cl.cmdNumber;
+    cl_pendingValid = qfalse;
+    cl_pendingButtons = 0;
+    cl_pendingUp = 0;
+    cl_cmdCredit = 0;
+    cl_cmdRealtime = cls.realtime;
+}
+
+qboolean CL_GetPendingCmd(usercmd_t* ucmd) {
+    if (!cl_pendingValid) {
+        return qfalse;
+    }
+    *ucmd = cl_pendingCmd;
+    return qtrue;
+}
+
+void CL_CreateNewCommands(void) {
+    usercmd_t cmd;
+    int cmdNum;
+    int credit;
+    int steps = 1;
+    int now;
+    int i;
+
+    if (clc.state < CA_PRIMED) {
+        cl_pendingValid = qfalse;
+        cl_pendingButtons = 0;
+        cl_pendingUp = 0;
+        return;
+    }
+
+    frame_msec = com_frameTime - old_com_frameTime;
+    cl_stillFrame = (qboolean)(frame_msec == 0);
+
+    if (frame_msec < 1) {
+        frame_msec = 1;
+    }
+
+    if (frame_msec > 200) {
+        frame_msec = 200;
+    }
+    old_com_frameTime = com_frameTime;
+
+    cmd = CL_CreateCmd();
+    now = cmd.serverTime;
+    credit = cl_cmdCredit + cls.realtime - cl_cmdRealtime;
+    cl_cmdRealtime = cls.realtime;
+    if (credit > CL_CMD_CREDIT_MAX || credit < -CL_CMD_CREDIT_MAX) {
+        credit = CL_CMD_CREDIT_MAX;
+    }
+    cl_cmdCredit = credit;
+    if (clc.state == CA_ACTIVE && cl.cmdNumber > 0) {
+        int last = cl.cmds[cl.cmdNumber & CMD_MASK].serverTime;
+        int maxfps = com_maxfps->integer;
+        qboolean fixed = (maxfps <= 0 || maxfps > 250) ? (qboolean)!cl_cmdPerFrame->integer : (qboolean)(maxfps < 30);
+
+        if (cmd.serverTime >= last &&
+            (cmd.serverTime == last || (fixed && (cmd.serverTime - last < CL_CMD_MSEC || credit < CL_CMD_MSEC_MIN)))) {
+            cl_pendingButtons |= cmd.buttons;
+            if (cmd.upmove) {
+                cl_pendingUp = cmd.upmove;
+            }
+            cl_pendingCmd = cmd;
+            cl_pendingCmd.buttons = cl_pendingButtons;
+            if (!cl_pendingCmd.upmove) {
+                cl_pendingCmd.upmove = (signed char)cl_pendingUp;
+            }
+            cl_pendingValid = qtrue;
+            return;
+        }
+        if (fixed && cmd.serverTime > last) {
+            steps = (cmd.serverTime - last) / CL_CMD_MSEC;
+            cmd.serverTime = last + steps * CL_CMD_MSEC;
+            if (steps > CL_CMD_SPLIT_MAX) {
+                steps = 1;
+            }
+        }
+    }
+    cmd.buttons |= cl_pendingButtons;
+    if (!cmd.upmove) {
+        cmd.upmove = (signed char)cl_pendingUp;
+    }
+    cl_pendingButtons = 0;
+    cl_pendingUp = 0;
+    cl_pendingValid = qfalse;
+    cl_cmdCredit = credit - CL_CMD_MSEC;
+
+    for (i = steps - 1; i >= 0; i--) {
+        cl.cmdNumber++;
+        cmdNum = cl.cmdNumber & CMD_MASK;
+        cl.cmds[cmdNum] = cmd;
+        cl.cmds[cmdNum].serverTime = cmd.serverTime - i * CL_CMD_MSEC;
+    }
+    if (now > cmd.serverTime) {
+        cl_pendingCmd = cmd;
+        cl_pendingCmd.serverTime = now;
+        cl_pendingValid = qtrue;
+    }
+}
+
+static qboolean CL_CommandChangedSinceSent(int oldPacketNum) {
+    const usercmd_t* sent;
+    int sentNum;
+    int i;
+
+    sentNum = cl.outPackets[oldPacketNum].p_cmdNumber;
+    if (clc.state != CA_ACTIVE || sentNum <= 0 || cl.cmdNumber - sentNum <= 0 || cl.cmdNumber - sentNum >= CMD_BACKUP) {
+        return qfalse;
+    }
+
+    sent = &cl.cmds[sentNum & CMD_MASK];
+    for (i = sentNum + 1; i <= cl.cmdNumber; i++) {
+        const usercmd_t* cmd = &cl.cmds[i & CMD_MASK];
+
+        if (cmd->buttons != sent->buttons || cmd->weapon != sent->weapon || cmd->weaponPrimary != sent->weaponPrimary) {
+            return qtrue;
+        }
+    }
+    return qfalse;
+}
+
+// Phase-lock normal packets to the packet clock, not to multiples of the
+// latest render frame. Preserve the existing immediate button/weapon path.
+enum { OQ_SEND_TOLERANCE_US = 250 };
+static int64_t oqSendDue;
+static int oqSendSequence,oqSendRate,oqSendServer;
+static qboolean oqPacedSend;
+static cvar_t *cl_oqPacedActions;
+qboolean CL_ReadyToSendPacket(void) {
+    int oldPacketNum;
+    int delta;
+
+    oqPacedSend=qfalse;
+    if (clc.demoplaying || clc.state == CA_CINEMATIC) {
+        return qfalse;
+    }
+
+    if (*clc.downloadTempName &&
+        cls.realtime - clc.lastPacketSentTime < 50) {
+        return qfalse;
+    }
+
+    if (clc.state != CA_ACTIVE &&
+        clc.state != CA_PRIMED &&
+        !*clc.downloadTempName &&
+        cls.realtime - clc.lastPacketSentTime < 1000) {
+        return qfalse;
+    }
+
+    if (clc.netchan.remoteAddress.type == NA_LOOPBACK) {
+        return qtrue;
+    }
+
+    if (cl_lanForcePackets->integer && Sys_IsLANAddress(clc.netchan.remoteAddress)) {
+        return qtrue;
+    }
+
+    if (cl_maxpackets->integer < 15) {
+        Cvar_Set("cl_maxpackets", "15");
+    } else if (cl_maxpackets->integer > 125) {
+        Cvar_Set("cl_maxpackets", "125");
+    }
+    oldPacketNum = (clc.netchan.outgoingSequence - 1) & PACKET_MASK;
+    // Opt in to one common packet schedule. Attack and weapon transitions
+    // stay in the command ring and do not restart the send budget.
+    if ((!cl_oqPacedActions || !cl_oqPacedActions->integer || !com_oqLatency->integer ||
+         *clc.downloadTempName) && CL_CommandChangedSinceSent(oldPacketNum)) {
+        return qtrue;
+    }
+    if (com_oqLatency->integer && clc.state==CA_ACTIVE && !*clc.downloadTempName) {
+        const int64_t now=Sys_Microseconds();
+        if (oqSendSequence!=clc.netchan.outgoingSequence || oqSendRate!=cl_maxpackets->integer ||
+            oqSendServer!=cl.serverId || oqSendDue-now>70000) oqSendDue=0;
+        // At 250 FPS a check a few microseconds early would miss the
+        // 8 ms send slot and delay movement for a whole extra frame.
+        // Keep the original deadline as the basis for the next slot.
+        if (now + OQ_SEND_TOLERANCE_US < oqSendDue) return qfalse;
+        oqPacedSend=qtrue;
+        return qtrue;
+    }
+    delta = cls.realtime - cl.outPackets[oldPacketNum].p_realtime;
+    if (delta < 1000 / cl_maxpackets->integer) {
+        return qfalse;
+    }
+
+    return qtrue;
+}
+
+static cvar_t *cl_attackBackup;
+
+// Move messages must carry a contiguous, chronological suffix. Extend it
+// only to a recent press, without sending a packet or synthesizing input.
+static int CL_AttackHistory(int count) {
+    int oldest, num;
+    const int depth = cl_attackBackup ? cl_attackBackup->integer : 0;
+    if (depth <= cl_packetdup->integer || depth > 3 || cl_packetdup->integer < 1 ||
+         count <= 0 || count >= MAX_PACKET_USERCMDS || clc.state != CA_ACTIVE ||
+         clc.demoplaying || clc.netchan.remoteAddress.type == NA_LOOPBACK)
+        return count;
+
+    oldest = cl.outPackets[(clc.netchan.outgoingSequence - 1 - depth) & PACKET_MASK].p_cmdNumber;
+    if (oldest < cl.cmdNumber - MAX_PACKET_USERCMDS)
+        oldest = cl.cmdNumber - MAX_PACKET_USERCMDS;
+    if (oldest < cl.cmdPacketFloor)
+        oldest = cl.cmdPacketFloor;
+    for (num = cl.cmdNumber - count; num > oldest; --num) {
+        if ((cl.cmds[num & CMD_MASK].buttons & BUTTON_ATTACK) &&
+             !(cl.cmds[(num - 1) & CMD_MASK].buttons & BUTTON_ATTACK))
+            count = cl.cmdNumber - num + 1;
+    }
+    return count;
+}
+
+void CL_WritePacket(void) {
+    msg_t buf;
+    byte data[MAX_MSGLEN];
+    int i, j;
+    usercmd_t *cmd, *oldcmd;
+    usercmd_t nullcmd;
+    int packetNum;
+    int oldPacketNum;
+    int count, key;
+
+    if (clc.demoplaying || clc.state == CA_CINEMATIC) {
+        return;
+    }
+
+    Com_Memset(&nullcmd, 0, sizeof(nullcmd));
+    oldcmd = &nullcmd;
+
+    MSG_Init(&buf, data, sizeof(data));
+
+    MSG_Bitstream(&buf);
+    MSG_WriteLong(&buf, cl.serverId);
+
+    MSG_WriteLong(&buf, clc.serverMessageSequence);
+
+    MSG_WriteLong(&buf, clc.serverCommandSequence);
+
+    MSG_WriteByte(&buf, 0);
+
+    for (i = clc.reliableAcknowledge + 1; i <= clc.reliableSequence; i++) {
+        MSG_WriteByte(&buf, clc_clientCommand);
+        MSG_WriteLong(&buf, i);
+        MSG_WriteString(&buf, clc.reliableCommands[i & (MAX_RELIABLE_COMMANDS - 1)]);
+    }
+
+    if (cl_packetdup->integer < 0) {
+        Cvar_Set("cl_packetdup", "0");
+    } else if (cl_packetdup->integer > 5) {
+        Cvar_Set("cl_packetdup", "5");
+    }
+    oldPacketNum = (clc.netchan.outgoingSequence - 1 - cl_packetdup->integer) & PACKET_MASK;
+    count = cl.cmdNumber - MAX(cl.cmdPacketFloor, cl.outPackets[oldPacketNum].p_cmdNumber);
+    count = CL_AttackHistory( count );
+    if (count > MAX_PACKET_USERCMDS) {
+        count = MAX_PACKET_USERCMDS;
+        Com_Printf("MAX_PACKET_USERCMDS\n");
+    }
+
+    if (count >= 1) {
+        if (cl_showSend->integer) {
+            Com_Printf("(%i)", count);
+        }
+
+        if (cl_nodelta->integer || !cl.snap.valid || clc.demowaiting || clc.serverMessageSequence != cl.snap.messageNum) {
+            MSG_WriteByte(&buf, clc_moveNoDelta);
+        } else {
+            MSG_WriteByte(&buf, clc_move);
+        }
+
+        MSG_WriteByte(&buf, count);
+
+        key = clc.checksumFeed;
+        key ^= clc.serverMessageSequence;
+        key ^= clc.serverCommandKeys[clc.serverCommandSequence & (MAX_RELIABLE_COMMANDS - 1)];
+
+        for (i = 0; i < count; i++) {
+            j = (cl.cmdNumber - count + i + 1) & CMD_MASK;
+            cmd = &cl.cmds[j];
+            MSG_WriteDeltaUsercmdKey(&buf, key, oldcmd, cmd);
+            oldcmd = cmd;
+        }
+    }
+
+    packetNum = clc.netchan.outgoingSequence & PACKET_MASK;
+    cl.outPackets[packetNum].p_realtime = cls.realtime;
+    cl.outPackets[packetNum].p_serverTime = oldcmd->serverTime;
+    cl.outPackets[packetNum].p_cmdNumber = cl.cmdNumber;
+    clc.lastPacketSentTime = cls.realtime;
+
+    if (cl_showSend->integer) {
+        Com_Printf("%i ", buf.cursize);
+    }
+
+    CL_Netchan_Transmit(&clc.netchan, &buf);
+    if (com_oqLatency->integer && clc.state==CA_ACTIVE && cl_maxpackets->integer>=15 &&
+        cl_maxpackets->integer<=125 && clc.netchan.remoteAddress.type!=NA_LOOPBACK) {
+        const int64_t now=Sys_Microseconds();
+        const int interval=(1000000+cl_maxpackets->integer-1)/cl_maxpackets->integer;
+        // At most 1/4 interval of overshoot credit. Never send backlogged bursts.
+        if (!oqPacedSend || !oqSendDue || now - oqSendDue > interval / 4) oqSendDue = now;
+        oqSendDue+=interval;
+        oqSendRate=cl_maxpackets->integer;
+        oqSendServer=cl.serverId;
+        oqSendSequence=clc.netchan.outgoingSequence;
+    } else oqSendDue=0;
+    oqPacedSend=qfalse;
+}
+
+void CL_SendCmd(void) {
+    if (clc.state < CA_CONNECTED) {
+        return;
+    }
+
+    if (com_sv_running->integer && sv_paused->integer && cl_paused->integer) {
+        return;
+    }
+
+    CL_CreateNewCommands();
+
+    if (!CL_ReadyToSendPacket()) {
+        if (cl_showSend->integer) {
+            Com_Printf(". ");
+        }
+        return;
+    }
+
+    CL_WritePacket();
+}
+
+/* Read the existing command history only when explicitly requested. */
+static void CL_OqUsercmdStats_f(void) {
+    int count = MIN(cl.cmdNumber, CMD_BACKUP);
+    int first = cl.cmdNumber - count + 1;
+    int intervals = 0;
+    int fixed = 0;
+    int maximum = 0;
+
+    if (clc.state == CA_ACTIVE && !clc.demoplaying) {
+        for (int i = first + 1; i <= cl.cmdNumber; ++i) {
+            int delta = cl.cmds[i & CMD_MASK].serverTime - cl.cmds[(i - 1) & CMD_MASK].serverTime;
+            intervals++;
+            if (delta == CL_CMD_MSEC)
+                fixed++;
+            if (delta > maximum)
+                maximum = delta;
+        }
+    }
+
+    Com_Printf("OQ usercmd: com_maxfps=%s numeric=%d focused=%d minimized=%d "
+               "intervals=%d equal_%d_ms=%d other=%d max_ms=%d\n",
+               com_maxfps->string, com_maxfps->integer, !com_unfocused->integer,
+               com_minimized->integer != 0, intervals, CL_CMD_MSEC, fixed,
+               intervals - fixed, maximum);
+}
+
+void CL_InitInput(void) {
+    cl_attackBackup = Cvar_Get("cl_attackBackup", "0", CVAR_TEMP);
+    cl_oqPacedActions = Cvar_Get("cl_oqPacedActions", "0", CVAR_TEMP);
+    Cvar_CheckRange(cl_oqPacedActions, 0, 1, qtrue);
+    Cmd_AddCommand("oq_usercmdStats", CL_OqUsercmdStats_f);
+    Cmd_AddCommand("centerview", IN_CenterView);
+
+    Cmd_AddCommand("+moveup", IN_UpDown);
+    Cmd_AddCommand("-moveup", IN_UpUp);
+    Cmd_AddCommand("+movedown", IN_DownDown);
+    Cmd_AddCommand("-movedown", IN_DownUp);
+    Cmd_AddCommand("+left", IN_LeftDown);
+    Cmd_AddCommand("-left", IN_LeftUp);
+    Cmd_AddCommand("+right", IN_RightDown);
+    Cmd_AddCommand("-right", IN_RightUp);
+    Cmd_AddCommand("+forward", IN_ForwardDown);
+    Cmd_AddCommand("-forward", IN_ForwardUp);
+    Cmd_AddCommand("+back", IN_BackDown);
+    Cmd_AddCommand("-back", IN_BackUp);
+    Cmd_AddCommand("+lookup", IN_LookupDown);
+    Cmd_AddCommand("-lookup", IN_LookupUp);
+    Cmd_AddCommand("+lookdown", IN_LookdownDown);
+    Cmd_AddCommand("-lookdown", IN_LookdownUp);
+    Cmd_AddCommand("+strafe", IN_StrafeDown);
+    Cmd_AddCommand("-strafe", IN_StrafeUp);
+    Cmd_AddCommand("+moveleft", IN_MoveleftDown);
+    Cmd_AddCommand("-moveleft", IN_MoveleftUp);
+    Cmd_AddCommand("+moveright", IN_MoverightDown);
+    Cmd_AddCommand("-moveright", IN_MoverightUp);
+    Cmd_AddCommand("+speed", IN_SpeedDown);
+    Cmd_AddCommand("-speed", IN_SpeedUp);
+    Cmd_AddCommand("+attack", IN_Button0Down);
+    Cmd_AddCommand("-attack", IN_Button0Up);
+    Cmd_AddCommand("+button0", IN_Button0Down);
+    Cmd_AddCommand("-button0", IN_Button0Up);
+    Cmd_AddCommand("+button1", IN_Button1Down);
+    Cmd_AddCommand("-button1", IN_Button1Up);
+    Cmd_AddCommand("+button2", IN_Button2Down);
+    Cmd_AddCommand("-button2", IN_Button2Up);
+    Cmd_AddCommand("+button3", IN_Button3Down);
+    Cmd_AddCommand("-button3", IN_Button3Up);
+    Cmd_AddCommand("+button4", IN_Button4Down);
+    Cmd_AddCommand("-button4", IN_Button4Up);
+    Cmd_AddCommand("+button5", IN_Button5Down);
+    Cmd_AddCommand("-button5", IN_Button5Up);
+    Cmd_AddCommand("+button6", IN_Button6Down);
+    Cmd_AddCommand("-button6", IN_Button6Up);
+    Cmd_AddCommand("+button7", IN_Button7Down);
+    Cmd_AddCommand("-button7", IN_Button7Up);
+    Cmd_AddCommand("+button8", IN_Button8Down);
+    Cmd_AddCommand("-button8", IN_Button8Up);
+    Cmd_AddCommand("+button9", IN_Button9Down);
+    Cmd_AddCommand("-button9", IN_Button9Up);
+    Cmd_AddCommand("+button10", IN_Button10Down);
+    Cmd_AddCommand("-button10", IN_Button10Up);
+    Cmd_AddCommand("+button11", IN_Button11Down);
+    Cmd_AddCommand("-button11", IN_Button11Up);
+    Cmd_AddCommand("+button12", IN_Button12Down);
+    Cmd_AddCommand("-button12", IN_Button12Up);
+    Cmd_AddCommand("+button13", IN_Button13Down);
+    Cmd_AddCommand("-button13", IN_Button13Up);
+    Cmd_AddCommand("+button14", IN_Button14Down);
+    Cmd_AddCommand("-button14", IN_Button14Up);
+    Cmd_AddCommand("+mlook", IN_MLookDown);
+    Cmd_AddCommand("-mlook", IN_MLookUp);
+    Cmd_AddCommand("ListInputDevices", IN_ListInputDevices);
+
+    cl_nodelta = Cvar_Get("cl_nodelta", "0", 0);
+    cl_debugMove = Cvar_Get("cl_debugMove", "0", 0);
+}
+
+void CL_ShutdownInput(void) {
+    Cmd_RemoveCommand("oq_usercmdStats");
+    Cmd_RemoveCommand("centerview");
+
+    Cmd_RemoveCommand("+moveup");
+    Cmd_RemoveCommand("-moveup");
+    Cmd_RemoveCommand("+movedown");
+    Cmd_RemoveCommand("-movedown");
+    Cmd_RemoveCommand("+left");
+    Cmd_RemoveCommand("-left");
+    Cmd_RemoveCommand("+right");
+    Cmd_RemoveCommand("-right");
+    Cmd_RemoveCommand("+forward");
+    Cmd_RemoveCommand("-forward");
+    Cmd_RemoveCommand("+back");
+    Cmd_RemoveCommand("-back");
+    Cmd_RemoveCommand("+lookup");
+    Cmd_RemoveCommand("-lookup");
+    Cmd_RemoveCommand("+lookdown");
+    Cmd_RemoveCommand("-lookdown");
+    Cmd_RemoveCommand("+strafe");
+    Cmd_RemoveCommand("-strafe");
+    Cmd_RemoveCommand("+moveleft");
+    Cmd_RemoveCommand("-moveleft");
+    Cmd_RemoveCommand("+moveright");
+    Cmd_RemoveCommand("-moveright");
+    Cmd_RemoveCommand("+speed");
+    Cmd_RemoveCommand("-speed");
+    Cmd_RemoveCommand("+attack");
+    Cmd_RemoveCommand("-attack");
+    Cmd_RemoveCommand("+button0");
+    Cmd_RemoveCommand("-button0");
+    Cmd_RemoveCommand("+button1");
+    Cmd_RemoveCommand("-button1");
+    Cmd_RemoveCommand("+button2");
+    Cmd_RemoveCommand("-button2");
+    Cmd_RemoveCommand("+button3");
+    Cmd_RemoveCommand("-button3");
+    Cmd_RemoveCommand("+button4");
+    Cmd_RemoveCommand("-button4");
+    Cmd_RemoveCommand("+button5");
+    Cmd_RemoveCommand("-button5");
+    Cmd_RemoveCommand("+button6");
+    Cmd_RemoveCommand("-button6");
+    Cmd_RemoveCommand("+button7");
+    Cmd_RemoveCommand("-button7");
+    Cmd_RemoveCommand("+button8");
+    Cmd_RemoveCommand("-button8");
+    Cmd_RemoveCommand("+button9");
+    Cmd_RemoveCommand("-button9");
+    Cmd_RemoveCommand("+button10");
+    Cmd_RemoveCommand("-button10");
+    Cmd_RemoveCommand("+button11");
+    Cmd_RemoveCommand("-button11");
+    Cmd_RemoveCommand("+button12");
+    Cmd_RemoveCommand("-button12");
+    Cmd_RemoveCommand("+button13");
+    Cmd_RemoveCommand("-button13");
+    Cmd_RemoveCommand("+button14");
+    Cmd_RemoveCommand("-button14");
+    Cmd_RemoveCommand("+mlook");
+    Cmd_RemoveCommand("-mlook");
+    Cmd_RemoveCommand("ListInputDevices");
+}

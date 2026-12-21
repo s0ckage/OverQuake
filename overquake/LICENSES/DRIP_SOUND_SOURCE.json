@@ -1,0 +1,148 @@
+{
+  "author": "rubberduck",
+  "license": "CC0-1.0",
+  "sourcePage": "https://opengameart.org/content/40-cc0-water-splash-slime-sfx",
+  "sourceArchive": "https://opengameart.org/sites/default/files/water-splash-slime-sfx.zip",
+  "archiveSha256": "7cd39abb49d4362a37ba18dc0e454c7dc1d08029d4e5b683149046bc237b2eba",
+  "licenseURL": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "purpose": "Quiet spatial floor impacts for real emitted ceiling blood drops only; no synthesized voice/music, no game-extracted source",
+  "sources": [
+    {
+      "member": "splash_09.ogg",
+      "sha256": "123f78e6bef82b5dfb24f0a93f759b309bd12b21d05905ab401756fc588a31dc",
+      "output": "sound/ova_gore/drip_01.wav",
+      "duration": 0.35959183673469386,
+      "conversion": [
+        "splash_09.ogg",
+        "-af",
+        "loudnorm=I=-24:TP=-2:LRA=5,volume=0.25,afade=t=in:st=0:d=0.005,areverse,afade=t=in:st=0:d=0.015,areverse",
+        "-ac",
+        "1",
+        "-ar",
+        "22050",
+        "-c:a",
+        "pcm_s16le",
+        "-map_metadata",
+        "-1",
+        "drip_01.wav"
+      ],
+      "mix097": {
+        "sourcePCMFileSHA256": "899f7292b2679105455f9880d44db3fb560635bb209d578c0aa57d6b2e8a377f",
+        "linearGain": 0.4,
+        "usage": "isolated impact"
+      }
+    },
+    {
+      "member": "splash_10.ogg",
+      "sha256": "69ec352dc6c0ea4691435e692063f903c98e5292579ba71297d4fbdb51c33649",
+      "output": "sound/ova_gore/drip_02.wav",
+      "duration": 0.3181859410430839,
+      "conversion": [
+        "splash_10.ogg",
+        "-af",
+        "loudnorm=I=-24:TP=-2:LRA=5,volume=0.25,afade=t=in:st=0:d=0.005,areverse,afade=t=in:st=0:d=0.015,areverse",
+        "-ac",
+        "1",
+        "-ar",
+        "22050",
+        "-c:a",
+        "pcm_s16le",
+        "-map_metadata",
+        "-1",
+        "drip_02.wav"
+      ],
+      "mix097": {
+        "sourcePCMFileSHA256": "c0ffd9e0f677f4dddcc3387c23dff2b841b01dc1d2cf37c18326fa7ec1c871de",
+        "linearGain": 0.25,
+        "usage": "dense localized impacts"
+      }
+    },
+    {
+      "member": "splash_15.ogg",
+      "sha256": "9b0ef483f0d8939199c10ecf26d952fda92637cb7e1f323decb9388a07a79b03",
+      "output": "sound/ova_gore/drip_03.wav",
+      "duration": 0.479546485260771,
+      "conversion": [
+        "splash_15.ogg",
+        "-af",
+        "loudnorm=I=-24:TP=-2:LRA=5,volume=0.25,afade=t=in:st=0:d=0.005,areverse,afade=t=in:st=0:d=0.015,areverse",
+        "-ac",
+        "1",
+        "-ar",
+        "22050",
+        "-c:a",
+        "pcm_s16le",
+        "-map_metadata",
+        "-1",
+        "drip_03.wav"
+      ],
+      "mix097": {
+        "sourcePCMFileSHA256": "cde89ebc8379e9c7e3e1a8d419d435cdebfd7b12948a9bac8cdde8248728ec17",
+        "linearGain": 0.25,
+        "usage": "dense localized impacts"
+      }
+    }
+  ],
+  "mix0976": {
+    "product": "94424a98909b3b5112850f4b702fedcecc1c8d1b",
+    "targetRMSAboveSingleDB": 1.5,
+    "single": {
+      "rms": 0.0047981874047512115,
+      "rmsDBFS": -46.37845587242465,
+      "peak": 0.075714111328125,
+      "headroomDB": 22.41646341375018
+    },
+    "files": [
+      {
+        "path": "sound/ova_gore/drip_02.wav",
+        "bytes": 14110,
+        "frames": 7016,
+        "originalSHA256": "fe3aaabdfdaf5fa8e60a8645b5aec4c2310809665e1b402116c6b3778f4f4d8e",
+        "newSHA256": "5b939e6de7891ddbfeeb3a7d762006023d278e356f9da3138ad45c729d31b81a",
+        "linearGain": 1.8659806798151894,
+        "gainDB": 5.418142855807796,
+        "before": {
+          "rms": 0.0030561176114491523,
+          "rmsDBFS": -50.296598728232446,
+          "peak": 0.049224853515625,
+          "headroomDB": 26.156311351415127
+        },
+        "after": {
+          "rms": 0.005702498601158071,
+          "rmsDBFS": -44.878696251703715,
+          "peak": 0.09185791015625,
+          "headroomDB": 20.737668787317492
+        },
+        "nonDataChunksIdentical": true,
+        "clippedSamples": 0
+      },
+      {
+        "path": "sound/ova_gore/drip_03.wav",
+        "bytes": 21226,
+        "frames": 10574,
+        "originalSHA256": "0962fb52ebdd2d910c26d52f7b04a142a9f960d84c4fd886a425c5c6d5872822",
+        "newSHA256": "ee9bbf846a5fc696a85050ebc7902ce466f8ced1c0de2971fbed50abbd241456",
+        "linearGain": 3.2106647823681773,
+        "gainDB": 10.131899286244634,
+        "before": {
+          "rms": 0.0017761606410996288,
+          "rmsDBFS": -55.01035515866928,
+          "peak": 0.034149169921875,
+          "headroomDB": 29.332396968627357
+        },
+        "after": {
+          "rms": 0.005702594062549627,
+          "rmsDBFS": -44.878550848744496,
+          "peak": 0.109649658203125,
+          "headroomDB": 19.19985435510137
+        },
+        "nonDataChunksIdentical": true,
+        "clippedSamples": 0
+      }
+    ],
+    "tool": "tools/prepare_dense_drip0976.py",
+    "immutableInputs": "tools/assets/gore_cc0/drip_revision0976/SOURCE.json",
+    "scope": "Only dense variant PCM gains; isolated drip, waveform length/headers, runtime routing, mixer/categories, rate limits and code unchanged",
+    "validation": "Quantized flat gain, zero clipping, >=19dB headroom and actual OpenAL1.25.2 loopback HRTF0/1 gain checks passed; in-game hearing/performance separate"
+  }
+}

@@ -1,0 +1,1 @@
+Support meshes derived from the OVA contact2 models by overquake/contact_models.py. See ASSET_SOURCES.md for the original credits.

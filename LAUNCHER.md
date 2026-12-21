@@ -1,0 +1,28 @@
+# OverQuake Desktop 1.0.1
+
+The optional desktop front end is an independent program supplied in the client archive. The engine, game modules and command-line tools in this repository are built without the desktop program. The two programs share neither a process nor linked code. The original platform launcher is not a build input.
+
+## Start and profiles
+
+Start OverQuake.exe on Windows or overquake on Linux. The identity shown on Windows comes from the local Steam ActiveUser indicator and matching display name. The Linux label describes the most recent account and cannot prove a live session. Steam and the installed game remain responsible for authentication and online access. The launcher never asks for a Steam password, API key or ticket.
+
+The game directory must be in a registered Steam library with a matching app manifest and baseq3/pak00.pk3. QL_PATH selects among detected installations. Local material preparation reads from that directory and writes to the user profile. Do not redistribute profiles, prepared data or recordings containing third-party content.
+
+Windows profiles live in profiles/quakezero. Linux profiles live under the XDG data directory in overquake/profile. The desktop preferences file is desktop.json. The engine owns baseqz. An import backs up any earlier oq-import.cfg and selects Custom. Named profiles take precedence over imported graphics options. The active renderer can be Vulkan, OpenGL 2 or OpenGL 1. The same engine binary supports all three.
+
+## Using the client
+
+- Play opens the main menu. Vanilla, PQL and HUD Editor start offline practice on Campgrounds.
+- Servers queries the public [Quake Club directory](https://quakeclub.com/docs/api). Direct connection and favorites work without that directory. The Steam buttons open the Steam client's server and friends windows. Joining is subject to server access rules.
+- Demos lists recordings in the local profile and, for an identified active Windows account, in the associated game folder. Open demo imports an external file using a safe local filename. The engine handles map lookup.
+- Commands searches the separately generated engine reference. Double-click copies a command name. It does not execute commands.
+- Settings controls the startup update check, server directory and language. Update client starts the same standalone signature-verifying program used at startup. Only stable published releases are available to the normal client.
+- Command line options include --competitive, --visibility, --normal, --cinema, --custom, --match, --balanced, --renderer vulkan, --opengl2, --opengl1, --hud, --vanilla, --pql, --connect HOST:PORT, --demo FILE and --update. Additional engine arguments follow the launcher options. The program manages installation and profile paths.
+
+## Component boundaries
+
+The Windows bootstrap starts the isolated Python desktop entry point. Linux uses a shell entry point and system Python. Tk draws the window. Desktop files are subject to LICENSES/DESKTOP.txt in the installed client. The emblem is the project's own icon, also used for the game. No earlier launcher banner or command database is used.
+
+The desktop starts independent executables for the game, the installer and the profile conversion tools. Files and ordinary command arguments form the interface. The desktop neither imports engine code nor loads a Steam library. The engine's existing compatibility environment flag avoids a second launcher handoff. A launcher exit signal on Windows allows the updater to wait before replacing files.
+
+The launcher does not own update authority. Never introduce a shortcut around the updater or a fallback to another project's releases. See [release operations](RELEASE-OPERATIONS.md).

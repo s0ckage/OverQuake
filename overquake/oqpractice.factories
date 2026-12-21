@@ -1,0 +1,18 @@
+[
+  {
+    "id": "oqpql",
+    "basegt": "ffa",
+    "title": "OverQuake PQL Practice",
+    "author": "OverQuake",
+    "description": "Campgrounds practice with pro movement, ramp jumps and fast weapon switching.",
+    "cvars": {
+      "pmove_AirControl": "1",
+      "pmove_RampJump": "1",
+      "pmove_JumpTimeDeltaMin": "50",
+      "pmove_WeaponRaiseTime": "10",
+      "pmove_WeaponDropTime": "10",
+      "timelimit": "15",
+      "g_overtime": "0"
+    }
+  }
+]

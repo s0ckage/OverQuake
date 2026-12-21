@@ -1,0 +1,11 @@
+kemar.hrtf is derived from the diffuse-field equalized KEMAR HRTF measurements by Bill Gardner and Keith Martin,
+MIT Media Lab (https://sound.media.mit.edu/resources/KEMAR.html, diffuse.zip).
+
+This HRTF data is Copyright 1994 by the MIT Media Lab. It is provided without any usage
+restrictions. We request that you cite the authors when using this data for research or
+commercial applications.
+
+The responses were resampled to 22050 Hz, converted to minimum phase (56 taps) with separate
+interaural delays, and held at their 400-700 Hz level below 400 Hz, where the measurement speaker
+was not equalized. Diffuse-field equalization keeps the ear-canal resonance from being applied a
+second time on headphones.

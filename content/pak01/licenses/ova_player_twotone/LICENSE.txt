@@ -1,0 +1,8 @@
+SPDX-License-Identifier: CC0-1.0
+
+Original mathematical Two-tone mask and associated OVA material,2026.
+Dedicated to the public domain under CC0 1.0 Universal.
+No original game/player textures, model geometry, fonts or QL content are included
+in these two newly authored files. Existing assets retain their own licenses.
+License reference: https://creativecommons.org/publicdomain/zero/1.0/legalcode
+See PROVENANCE.json for file identities and construction.

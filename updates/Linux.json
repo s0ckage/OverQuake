@@ -1,0 +1,18 @@
+{
+  "expires": 1800464938,
+  "issued": 1797872938,
+  "key": "",
+  "platform": "Linux",
+  "project": "OverQuake",
+  "release": "",
+  "repo": "s0ckage/OverQuake",
+  "revoked": [],
+  "sequence": 1,
+  "signature": "42b022f614dc5bdd3d180bc72909445450ae3970af4d1a56f1c915f184aa43801f06a8d8f0f89250434f179b95e554e9d45cf8e5ca6bf48ef6d7aebdadcc440a",
+  "type": "release-policy-v1",
+  "version": [
+    1,
+    0,
+    1
+  ]
+}

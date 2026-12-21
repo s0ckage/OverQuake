@@ -1,0 +1,534 @@
+{
+  "version": 3,
+  "geometryLicense": "CC0-1.0",
+  "source": "tools/assets/gore_cc0/generate_animated_gore.py",
+  "sourceSha256": "03ee06171c45e7f2e919d4aa84d6e11cfc70c1778aee78015526187cd6064aa0",
+  "originalGeometryDeclaration": "Original procedural mesh dedicated to public domain under CC0-1.0. Historical anatomical slot names retained solely for existing runtime binding; every slot now contains flesh, no bone/skull material. Original upstream source models remain unchanged.",
+  "textureProvenance": "Original built-in image_gen output commissioned for OVA; not attributed to upstream CC0 author. Original prompts and revised flesh prompt in tools/assets/gore_cc0/flesh_revision/GENERATION.json and GENERATION_V2.json; airborne textures in tools/assets/gore_cc0/airborne_revision_20261023/GENERATION.json. Public release license review remains a separate gate.",
+  "sizing": {
+    "primaryCount": 18,
+    "totalVolumeProxy": 26389.37829015426,
+    "reference": "ellipsoid with radii15,15,28 from standard standing player hull; approximate average visual mass, not exact player-model geometry",
+    "miniLinearScale": 0.65,
+    "twoChildVolumeRatio": 0.54925
+  },
+  "sequences": {
+    "impact": [
+      0,
+      7
+    ],
+    "stick": [
+      8,
+      15
+    ],
+    "release": [
+      16,
+      23
+    ],
+    "floorRest": [
+      24,
+      31
+    ]
+  },
+  "restingGeometry": "Fifteen simplified six-sided meshes plus thirty source contact variants. The owner requested lower rendering cost and calmer silhouettes in0.9.5. Same32 animation frames and volume proxy;36 vertices/48 triangles per model. Variant1 contracts one upper shoulder; variant2 forms a narrow waist. All share original flight vertices, lowest contact ring and full animation envelope. Fifteen irregular torn cross-section silhouettes. Lowest mesh ring becomes planar, blends to unchanged upper65 percent. Immediate floor/sticky pose; no whole-body flattening. Frames16-19 lift one edge,20-23 relax during release. Existing local physics only.",
+  "inputs": [
+    {
+      "path": "tools/assets/gore_cc0/flesh_revision/flesh_albedo_v2.png",
+      "sha256": "b20d76f0ba8ab5f374ddf8f506a5d3e37affc10b3b64f239bd1f2fe4be4fa2b0",
+      "conversion": "RGBA512px Lanczos/TGA, alpha retained, no creative retouch"
+    },
+    {
+      "path": "tools/assets/gore_cc0/flesh_revision/blood_spray.png",
+      "sha256": "ba45e88abf52275fbe07d84cb29f512c113293754f297350eec483162690a03b",
+      "conversion": "RGBA512px Lanczos/TGA, alpha retained, no creative retouch"
+    },
+    {
+      "path": "tools/assets/gore_cc0/airborne_revision_20261023/compact_drop.png",
+      "sha256": "acf6c5ce82e7def5255ed0dfb1ca8c0aaa4f4ae2a0e831241b6eb652d22684be",
+      "conversion": "RGBA128px Lanczos/TGA, alpha retained, no creative retouch"
+    }
+  ],
+  "models": [
+    {
+      "path": "models/ova_gore/animated/head.md3",
+      "frames": 32,
+      "vertices": 36,
+      "triangles": 48,
+      "shader": "models/ova_gore/flesh_fragment",
+      "fleshDeformation": true,
+      "source": "original torn cross-section flesh geometry",
+      "contactVariant": 0
+    },
+    {
+      "path": "models/ova_gore/animated/head_contact1.md3",
+      "frames": 32,
+      "vertices": 36,
+      "triangles": 48,
+      "shader": "models/ova_gore/flesh_fragment",
+      "fleshDeformation": true,
+      "source": "original torn cross-section flesh geometry",
+      "contactVariant": 1,
+      "baseModel": "models/ova_gore/animated/head.md3"
+    },
+    {
+      "path": "models/ova_gore/animated/head_contact2.md3",
+      "frames": 32,
+      "vertices": 36,
+      "triangles": 48,
+      "shader": "models/ova_gore/flesh_fragment",
+      "fleshDeformation": true,
+      "source": "original torn cross-section flesh geometry",
+      "contactVariant": 2,
+      "baseModel": "models/ova_gore/animated/head.md3"
+    },
+    {
+      "path": "models/ova_gore/animated/torso.md3",
+      "frames": 32,
+      "vertices": 36,
+      "triangles": 48,
+      "shader": "models/ova_gore/flesh_fragment",
+      "fleshDeformation": true,
+      "source": "original torn cross-section flesh geometry",
+      "contactVariant": 0
+    },
+    {
+      "path": "models/ova_gore/animated/torso_contact1.md3",
+      "frames": 32,
+      "vertices": 36,
+      "triangles": 48,
+      "shader": "models/ova_gore/flesh_fragment",
+      "fleshDeformation": true,
+      "source": "original torn cross-section flesh geometry",
+      "contactVariant": 1,
+      "baseModel": "models/ova_gore/animated/torso.md3"
+    },
+    {
+      "path": "models/ova_gore/animated/torso_contact2.md3",
+      "frames": 32,
+      "vertices": 36,
+      "triangles": 48,
+      "shader": "models/ova_gore/flesh_fragment",
+      "fleshDeformation": true,
+      "source": "original torn cross-section flesh geometry",
+      "contactVariant": 2,
+      "baseModel": "models/ova_gore/animated/torso.md3"
+    },
+    {
+      "path": "models/ova_gore/animated/arm.md3",
+      "frames": 32,
+      "vertices": 36,
+      "triangles": 48,
+      "shader": "models/ova_gore/flesh_fragment",
+      "fleshDeformation": true,
+      "source": "original torn cross-section flesh geometry",
+      "contactVariant": 0
+    },
+    {
+      "path": "models/ova_gore/animated/arm_contact1.md3",
+      "frames": 32,
+      "vertices": 36,
+      "triangles": 48,
+      "shader": "models/ova_gore/flesh_fragment",
+      "fleshDeformation": true,
+      "source": "original torn cross-section flesh geometry",
+      "contactVariant": 1,
+      "baseModel": "models/ova_gore/animated/arm.md3"
+    },
+    {
+      "path": "models/ova_gore/animated/arm_contact2.md3",
+      "frames": 32,
+      "vertices": 36,
+      "triangles": 48,
+      "shader": "models/ova_gore/flesh_fragment",
+      "fleshDeformation": true,
+      "source": "original torn cross-section flesh geometry",
+      "contactVariant": 2,
+      "baseModel": "models/ova_gore/animated/arm.md3"
+    },
+    {
+      "path": "models/ova_gore/animated/hand.md3",
+      "frames": 32,
+      "vertices": 36,
+      "triangles": 48,
+      "shader": "models/ova_gore/flesh_fragment",
+      "fleshDeformation": true,
+      "source": "original torn cross-section flesh geometry",
+      "contactVariant": 0
+    },
+    {
+      "path": "models/ova_gore/animated/hand_contact1.md3",
+      "frames": 32,
+      "vertices": 36,
+      "triangles": 48,
+      "shader": "models/ova_gore/flesh_fragment",
+      "fleshDeformation": true,
+      "source": "original torn cross-section flesh geometry",
+      "contactVariant": 1,
+      "baseModel": "models/ova_gore/animated/hand.md3"
+    },
+    {
+      "path": "models/ova_gore/animated/hand_contact2.md3",
+      "frames": 32,
+      "vertices": 36,
+      "triangles": 48,
+      "shader": "models/ova_gore/flesh_fragment",
+      "fleshDeformation": true,
+      "source": "original torn cross-section flesh geometry",
+      "contactVariant": 2,
+      "baseModel": "models/ova_gore/animated/hand.md3"
+    },
+    {
+      "path": "models/ova_gore/animated/lungs.md3",
+      "frames": 32,
+      "vertices": 36,
+      "triangles": 48,
+      "shader": "models/ova_gore/flesh_fragment",
+      "fleshDeformation": true,
+      "source": "original torn cross-section flesh geometry",
+      "contactVariant": 0
+    },
+    {
+      "path": "models/ova_gore/animated/lungs_contact1.md3",
+      "frames": 32,
+      "vertices": 36,
+      "triangles": 48,
+      "shader": "models/ova_gore/flesh_fragment",
+      "fleshDeformation": true,
+      "source": "original torn cross-section flesh geometry",
+      "contactVariant": 1,
+      "baseModel": "models/ova_gore/animated/lungs.md3"
+    },
+    {
+      "path": "models/ova_gore/animated/lungs_contact2.md3",
+      "frames": 32,
+      "vertices": 36,
+      "triangles": 48,
+      "shader": "models/ova_gore/flesh_fragment",
+      "fleshDeformation": true,
+      "source": "original torn cross-section flesh geometry",
+      "contactVariant": 2,
+      "baseModel": "models/ova_gore/animated/lungs.md3"
+    },
+    {
+      "path": "models/ova_gore/animated/leg.md3",
+      "frames": 32,
+      "vertices": 36,
+      "triangles": 48,
+      "shader": "models/ova_gore/flesh_fragment",
+      "fleshDeformation": true,
+      "source": "original torn cross-section flesh geometry",
+      "contactVariant": 0
+    },
+    {
+      "path": "models/ova_gore/animated/leg_contact1.md3",
+      "frames": 32,
+      "vertices": 36,
+      "triangles": 48,
+      "shader": "models/ova_gore/flesh_fragment",
+      "fleshDeformation": true,
+      "source": "original torn cross-section flesh geometry",
+      "contactVariant": 1,
+      "baseModel": "models/ova_gore/animated/leg.md3"
+    },
+    {
+      "path": "models/ova_gore/animated/leg_contact2.md3",
+      "frames": 32,
+      "vertices": 36,
+      "triangles": 48,
+      "shader": "models/ova_gore/flesh_fragment",
+      "fleshDeformation": true,
+      "source": "original torn cross-section flesh geometry",
+      "contactVariant": 2,
+      "baseModel": "models/ova_gore/animated/leg.md3"
+    },
+    {
+      "path": "models/ova_gore/animated/heart.md3",
+      "frames": 32,
+      "vertices": 36,
+      "triangles": 48,
+      "shader": "models/ova_gore/flesh_fragment",
+      "fleshDeformation": true,
+      "source": "original torn cross-section flesh geometry",
+      "contactVariant": 0
+    },
+    {
+      "path": "models/ova_gore/animated/heart_contact1.md3",
+      "frames": 32,
+      "vertices": 36,
+      "triangles": 48,
+      "shader": "models/ova_gore/flesh_fragment",
+      "fleshDeformation": true,
+      "source": "original torn cross-section flesh geometry",
+      "contactVariant": 1,
+      "baseModel": "models/ova_gore/animated/heart.md3"
+    },
+    {
+      "path": "models/ova_gore/animated/heart_contact2.md3",
+      "frames": 32,
+      "vertices": 36,
+      "triangles": 48,
+      "shader": "models/ova_gore/flesh_fragment",
+      "fleshDeformation": true,
+      "source": "original torn cross-section flesh geometry",
+      "contactVariant": 2,
+      "baseModel": "models/ova_gore/animated/heart.md3"
+    },
+    {
+      "path": "models/ova_gore/animated/skull.md3",
+      "frames": 32,
+      "vertices": 36,
+      "triangles": 48,
+      "shader": "models/ova_gore/flesh_fragment",
+      "fleshDeformation": true,
+      "source": "original torn cross-section flesh geometry",
+      "contactVariant": 0
+    },
+    {
+      "path": "models/ova_gore/animated/skull_contact1.md3",
+      "frames": 32,
+      "vertices": 36,
+      "triangles": 48,
+      "shader": "models/ova_gore/flesh_fragment",
+      "fleshDeformation": true,
+      "source": "original torn cross-section flesh geometry",
+      "contactVariant": 1,
+      "baseModel": "models/ova_gore/animated/skull.md3"
+    },
+    {
+      "path": "models/ova_gore/animated/skull_contact2.md3",
+      "frames": 32,
+      "vertices": 36,
+      "triangles": 48,
+      "shader": "models/ova_gore/flesh_fragment",
+      "fleshDeformation": true,
+      "source": "original torn cross-section flesh geometry",
+      "contactVariant": 2,
+      "baseModel": "models/ova_gore/animated/skull.md3"
+    },
+    {
+      "path": "models/ova_gore/animated/foot.md3",
+      "frames": 32,
+      "vertices": 36,
+      "triangles": 48,
+      "shader": "models/ova_gore/flesh_fragment",
+      "fleshDeformation": true,
+      "source": "original torn cross-section flesh geometry",
+      "contactVariant": 0
+    },
+    {
+      "path": "models/ova_gore/animated/foot_contact1.md3",
+      "frames": 32,
+      "vertices": 36,
+      "triangles": 48,
+      "shader": "models/ova_gore/flesh_fragment",
+      "fleshDeformation": true,
+      "source": "original torn cross-section flesh geometry",
+      "contactVariant": 1,
+      "baseModel": "models/ova_gore/animated/foot.md3"
+    },
+    {
+      "path": "models/ova_gore/animated/foot_contact2.md3",
+      "frames": 32,
+      "vertices": 36,
+      "triangles": 48,
+      "shader": "models/ova_gore/flesh_fragment",
+      "fleshDeformation": true,
+      "source": "original torn cross-section flesh geometry",
+      "contactVariant": 2,
+      "baseModel": "models/ova_gore/animated/foot.md3"
+    },
+    {
+      "path": "models/ova_gore/mini/meat_chunk_01.md3",
+      "frames": 32,
+      "vertices": 36,
+      "triangles": 48,
+      "shader": "models/ova_gore/flesh_fragment",
+      "fleshDeformation": true,
+      "source": "original torn cross-section flesh geometry",
+      "contactVariant": 0
+    },
+    {
+      "path": "models/ova_gore/mini/meat_chunk_01_contact1.md3",
+      "frames": 32,
+      "vertices": 36,
+      "triangles": 48,
+      "shader": "models/ova_gore/flesh_fragment",
+      "fleshDeformation": true,
+      "source": "original torn cross-section flesh geometry",
+      "contactVariant": 1,
+      "baseModel": "models/ova_gore/mini/meat_chunk_01.md3"
+    },
+    {
+      "path": "models/ova_gore/mini/meat_chunk_01_contact2.md3",
+      "frames": 32,
+      "vertices": 36,
+      "triangles": 48,
+      "shader": "models/ova_gore/flesh_fragment",
+      "fleshDeformation": true,
+      "source": "original torn cross-section flesh geometry",
+      "contactVariant": 2,
+      "baseModel": "models/ova_gore/mini/meat_chunk_01.md3"
+    },
+    {
+      "path": "models/ova_gore/mini/meat_chunk_02.md3",
+      "frames": 32,
+      "vertices": 36,
+      "triangles": 48,
+      "shader": "models/ova_gore/flesh_fragment",
+      "fleshDeformation": true,
+      "source": "original torn cross-section flesh geometry",
+      "contactVariant": 0
+    },
+    {
+      "path": "models/ova_gore/mini/meat_chunk_02_contact1.md3",
+      "frames": 32,
+      "vertices": 36,
+      "triangles": 48,
+      "shader": "models/ova_gore/flesh_fragment",
+      "fleshDeformation": true,
+      "source": "original torn cross-section flesh geometry",
+      "contactVariant": 1,
+      "baseModel": "models/ova_gore/mini/meat_chunk_02.md3"
+    },
+    {
+      "path": "models/ova_gore/mini/meat_chunk_02_contact2.md3",
+      "frames": 32,
+      "vertices": 36,
+      "triangles": 48,
+      "shader": "models/ova_gore/flesh_fragment",
+      "fleshDeformation": true,
+      "source": "original torn cross-section flesh geometry",
+      "contactVariant": 2,
+      "baseModel": "models/ova_gore/mini/meat_chunk_02.md3"
+    },
+    {
+      "path": "models/ova_gore/mini/meat_chunk_03.md3",
+      "frames": 32,
+      "vertices": 36,
+      "triangles": 48,
+      "shader": "models/ova_gore/flesh_fragment",
+      "fleshDeformation": true,
+      "source": "original torn cross-section flesh geometry",
+      "contactVariant": 0
+    },
+    {
+      "path": "models/ova_gore/mini/meat_chunk_03_contact1.md3",
+      "frames": 32,
+      "vertices": 36,
+      "triangles": 48,
+      "shader": "models/ova_gore/flesh_fragment",
+      "fleshDeformation": true,
+      "source": "original torn cross-section flesh geometry",
+      "contactVariant": 1,
+      "baseModel": "models/ova_gore/mini/meat_chunk_03.md3"
+    },
+    {
+      "path": "models/ova_gore/mini/meat_chunk_03_contact2.md3",
+      "frames": 32,
+      "vertices": 36,
+      "triangles": 48,
+      "shader": "models/ova_gore/flesh_fragment",
+      "fleshDeformation": true,
+      "source": "original torn cross-section flesh geometry",
+      "contactVariant": 2,
+      "baseModel": "models/ova_gore/mini/meat_chunk_03.md3"
+    },
+    {
+      "path": "models/ova_gore/mini/small_organ.md3",
+      "frames": 32,
+      "vertices": 36,
+      "triangles": 48,
+      "shader": "models/ova_gore/flesh_fragment",
+      "fleshDeformation": true,
+      "source": "original torn cross-section flesh geometry",
+      "contactVariant": 0
+    },
+    {
+      "path": "models/ova_gore/mini/small_organ_contact1.md3",
+      "frames": 32,
+      "vertices": 36,
+      "triangles": 48,
+      "shader": "models/ova_gore/flesh_fragment",
+      "fleshDeformation": true,
+      "source": "original torn cross-section flesh geometry",
+      "contactVariant": 1,
+      "baseModel": "models/ova_gore/mini/small_organ.md3"
+    },
+    {
+      "path": "models/ova_gore/mini/small_organ_contact2.md3",
+      "frames": 32,
+      "vertices": 36,
+      "triangles": 48,
+      "shader": "models/ova_gore/flesh_fragment",
+      "fleshDeformation": true,
+      "source": "original torn cross-section flesh geometry",
+      "contactVariant": 2,
+      "baseModel": "models/ova_gore/mini/small_organ.md3"
+    },
+    {
+      "path": "models/ova_gore/mini/bone.md3",
+      "frames": 32,
+      "vertices": 36,
+      "triangles": 48,
+      "shader": "models/ova_gore/flesh_fragment",
+      "fleshDeformation": true,
+      "source": "original torn cross-section flesh geometry",
+      "contactVariant": 0
+    },
+    {
+      "path": "models/ova_gore/mini/bone_contact1.md3",
+      "frames": 32,
+      "vertices": 36,
+      "triangles": 48,
+      "shader": "models/ova_gore/flesh_fragment",
+      "fleshDeformation": true,
+      "source": "original torn cross-section flesh geometry",
+      "contactVariant": 1,
+      "baseModel": "models/ova_gore/mini/bone.md3"
+    },
+    {
+      "path": "models/ova_gore/mini/bone_contact2.md3",
+      "frames": 32,
+      "vertices": 36,
+      "triangles": 48,
+      "shader": "models/ova_gore/flesh_fragment",
+      "fleshDeformation": true,
+      "source": "original torn cross-section flesh geometry",
+      "contactVariant": 2,
+      "baseModel": "models/ova_gore/mini/bone.md3"
+    },
+    {
+      "path": "models/ova_gore/mini/skull_fragment.md3",
+      "frames": 32,
+      "vertices": 36,
+      "triangles": 48,
+      "shader": "models/ova_gore/flesh_fragment",
+      "fleshDeformation": true,
+      "source": "original torn cross-section flesh geometry",
+      "contactVariant": 0
+    },
+    {
+      "path": "models/ova_gore/mini/skull_fragment_contact1.md3",
+      "frames": 32,
+      "vertices": 36,
+      "triangles": 48,
+      "shader": "models/ova_gore/flesh_fragment",
+      "fleshDeformation": true,
+      "source": "original torn cross-section flesh geometry",
+      "contactVariant": 1,
+      "baseModel": "models/ova_gore/mini/skull_fragment.md3"
+    },
+    {
+      "path": "models/ova_gore/mini/skull_fragment_contact2.md3",
+      "frames": 32,
+      "vertices": 36,
+      "triangles": 48,
+      "shader": "models/ova_gore/flesh_fragment",
+      "fleshDeformation": true,
+      "source": "original torn cross-section flesh geometry",
+      "contactVariant": 2,
+      "baseModel": "models/ova_gore/mini/skull_fragment.md3"
+    }
+  ],
+  "limits": "Requires actual runtime visual validation; no claim of human acceptance."
+}

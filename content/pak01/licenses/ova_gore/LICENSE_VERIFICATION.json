@@ -1,0 +1,59 @@
+{
+  "checked": "2026-10-04",
+  "scope": "Source pages explicitly list CC0; acquired file hashes pinned in SOURCE_MANIFEST.json",
+  "sources": [
+    {
+      "id": "gibs3d",
+      "page": "https://opengameart.org/content/3d-dungeon-debris-gibs",
+      "license": "CC0-1.0",
+      "author": "Paul Wortmann",
+      "download_sha256": "9068b82209304c101da7656b75a40f8fdb04ba00f5d409dbf67157a4b02f7577"
+    },
+    {
+      "id": "blood_decal_large",
+      "page": "https://opengameart.org/content/blood-splat",
+      "license": "CC0-1.0",
+      "author": "TobiasM",
+      "download_sha256": "7b9e4cfdd3c04ba8dca62a499a5a40de6d75983912999cedb6f32415d4e206b0"
+    },
+    {
+      "id": "blood_decal_base",
+      "page": "https://opengameart.org/content/miscblooddecalparticles-bloodsplatter01basepng",
+      "license": "CC0-1.0",
+      "author": "Anonymous",
+      "download_sha256": "26c8e652cdf086c03c87b7add41c95dfa054be08ec0bf126cb4512349ff1b2bb"
+    },
+    {
+      "id": "blood_drops",
+      "page": "https://opengameart.org/content/miscblooddecalparticles-blooddrops01png",
+      "license": "CC0-1.0",
+      "author": "Anonymous",
+      "download_sha256": "ade58a814950d9a05aa0018d3d7c4a3ddb11dff2bdb22caba269450bf6bfc09c"
+    },
+    {
+      "id": "blood_particle",
+      "page": "https://opengameart.org/content/miscblooddecalparticles-bloodparticle01png",
+      "license": "CC0-1.0",
+      "author": "Anonymous",
+      "download_sha256": "f64ab423e9aeeed221fa1f53a63832153ef4490a6c896c2d6786ee961cfc35cc"
+    }
+  ],
+  "derivatives": [
+    {
+      "page": "https://opengameart.org/content/human-heart",
+      "author": "Scribe / Daniel Stephens",
+      "license": "CC0"
+    },
+    {
+      "page": "https://opengameart.org/content/human-lungs",
+      "author": "Scribe / Daniel Stephens",
+      "license": "CC0"
+    },
+    {
+      "page": "https://3dtextures.me/2017/12/11/organic-matter-001/",
+      "author": "Katsukagi",
+      "license_evidence": "Gib author credits this derivative CC0 in upstream page and credits.txt; source texture page identifies asset."
+    }
+  ],
+  "optional_sprite": "Not acquired or generated; not required by core pipeline. Its optional mention remains in supplied documentation."
+}

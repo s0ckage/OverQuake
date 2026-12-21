@@ -1,0 +1,17 @@
+#include "ui/menudef.h"
+menu "ingame"
+itemDef {
+    name oqHudButton
+    type ITEM_TYPE_BUTTON
+    style WINDOW_STYLE_FILLED
+    rect 287 64 65 16
+    text "HUD Editor"
+    textalign ITEM_ALIGN_CENTER
+    textalignx 32.5
+    textaligny 13
+    textscale .18
+    backcolor 0 0 0 0
+    forecolor 1 1 1 1
+    visible 1
+    action { uiScript oqLiveHud }
+}

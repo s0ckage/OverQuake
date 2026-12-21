@@ -1,0 +1,347 @@
+{
+  "version": 2,
+  "status": "STATIC CANDIDATE; runtime and visual acceptance pending",
+  "models": [
+    {
+      "path": "models/ova_gore/gibs/heart.md3",
+      "sha256": "9fad2305423b53956810a64608496046820e635328d28fd8df03751c74068726",
+      "source_obj": "gibs_1/export_obj/gibs_1_001.obj",
+      "input_sha256": "d964c2a37736b168bb9c62bb9f0ea5377c3317f5f19c4566a282b4e14adcc77c",
+      "shader": "models/ova_gore/heart",
+      "vertices": 762,
+      "triangles": 1268,
+      "target_max_dimension_q3_units": 11,
+      "role": "organ",
+      "axis_transform": "OBJ Y up to MD3 Z up: (x,-z,y), proper rotation applied to normals too",
+      "original_materials": [
+        "Heart_flesh.001"
+      ],
+      "material_resolution": "Upstream OBJ refers to absent MTL files. Explicit shared atlas mapping based on supplied diffuse atlas and source previews; engine UV acceptance remains open.",
+      "source_id": "gibs3d",
+      "license": "CC0",
+      "author": "Paul Wortmann",
+      "source_url": "https://opengameart.org/content/3d-dungeon-debris-gibs",
+      "source_sha256": "9068b82209304c101da7656b75a40f8fdb04ba00f5d409dbf67157a4b02f7577"
+    },
+    {
+      "path": "models/ova_gore/gibs/lungs.md3",
+      "sha256": "d0fe98aed0ca2e80b0a2470c861e6302cca482d7f0ad62e270898c5765c6b72a",
+      "source_obj": "gibs_1/export_obj/gibs_1_002.obj",
+      "input_sha256": "96b3213b1f66134f14abc028456e25555693e8fc59350827142cad556f6c44e4",
+      "shader": "models/ova_gore/lungs",
+      "vertices": 533,
+      "triangles": 912,
+      "target_max_dimension_q3_units": 16,
+      "role": "organ alternative",
+      "axis_transform": "OBJ Y up to MD3 Z up: (x,-z,y), proper rotation applied to normals too",
+      "original_materials": [
+        "Heart_flesh",
+        "trachea"
+      ],
+      "material_resolution": "Upstream OBJ refers to absent MTL files. Explicit shared atlas mapping based on supplied diffuse atlas and source previews; engine UV acceptance remains open.",
+      "source_id": "gibs3d",
+      "license": "CC0",
+      "author": "Paul Wortmann",
+      "source_url": "https://opengameart.org/content/3d-dungeon-debris-gibs",
+      "source_sha256": "9068b82209304c101da7656b75a40f8fdb04ba00f5d409dbf67157a4b02f7577"
+    },
+    {
+      "path": "models/ova_gore/gibs/hand.md3",
+      "sha256": "211ea4de94d50205505ddef8b8b7f17c70ac7fc5aa398c15e99e7f1607e31dce",
+      "source_obj": "gibs_1/export_obj/gibs_1_003.obj",
+      "input_sha256": "3efacb999e95c8579d1d4670f0d018fb19f879b97b8acef995ac23fbbcc1c877",
+      "shader": "models/ova_gore/hand",
+      "vertices": 323,
+      "triangles": 343,
+      "target_max_dimension_q3_units": 12,
+      "role": "small limb",
+      "axis_transform": "OBJ Y up to MD3 Z up: (x,-z,y), proper rotation applied to normals too",
+      "original_materials": [
+        "DefaultSkin.005",
+        "DefaultSkin.005_gibs_001_d.png.002"
+      ],
+      "material_resolution": "Upstream OBJ refers to absent MTL files. Explicit shared atlas mapping based on supplied diffuse atlas and source previews; engine UV acceptance remains open.",
+      "source_id": "gibs3d",
+      "license": "CC0",
+      "author": "Paul Wortmann",
+      "source_url": "https://opengameart.org/content/3d-dungeon-debris-gibs",
+      "source_sha256": "9068b82209304c101da7656b75a40f8fdb04ba00f5d409dbf67157a4b02f7577"
+    },
+    {
+      "path": "models/ova_gore/gibs/arm.md3",
+      "sha256": "f728463d6ea610aa147f6193adf4c023b9fc6ae240a654d19797cffd8d091194",
+      "source_obj": "gibs_1/export_obj/gibs_1_004.obj",
+      "input_sha256": "86b25516463fd8ceae8f0f703955856af0b57b8eabffef2dd7f0df2f55c10ab5",
+      "shader": "models/ova_gore/arm",
+      "vertices": 274,
+      "triangles": 384,
+      "target_max_dimension_q3_units": 24,
+      "role": "limb",
+      "axis_transform": "OBJ Y up to MD3 Z up: (x,-z,y), proper rotation applied to normals too",
+      "original_materials": [
+        "DefaultSkin.001"
+      ],
+      "material_resolution": "Upstream OBJ refers to absent MTL files. Explicit shared atlas mapping based on supplied diffuse atlas and source previews; engine UV acceptance remains open.",
+      "source_id": "gibs3d",
+      "license": "CC0",
+      "author": "Paul Wortmann",
+      "source_url": "https://opengameart.org/content/3d-dungeon-debris-gibs",
+      "source_sha256": "9068b82209304c101da7656b75a40f8fdb04ba00f5d409dbf67157a4b02f7577"
+    },
+    {
+      "path": "models/ova_gore/gibs/leg.md3",
+      "sha256": "97b9a5b3fe43b95b4c749e566a68ed25a457c23c14d1ea2eeedf2f783b5c2485",
+      "source_obj": "gibs_1/export_obj/gibs_1_005.obj",
+      "input_sha256": "5b49374a03fdbfa89b1a0ceee02c83629479fe340fa2a1ed1278f6658afcd1c8",
+      "shader": "models/ova_gore/leg",
+      "vertices": 308,
+      "triangles": 464,
+      "target_max_dimension_q3_units": 30,
+      "role": "limb",
+      "axis_transform": "OBJ Y up to MD3 Z up: (x,-z,y), proper rotation applied to normals too",
+      "original_materials": [
+        "DefaultSkin.003"
+      ],
+      "material_resolution": "Upstream OBJ refers to absent MTL files. Explicit shared atlas mapping based on supplied diffuse atlas and source previews; engine UV acceptance remains open.",
+      "source_id": "gibs3d",
+      "license": "CC0",
+      "author": "Paul Wortmann",
+      "source_url": "https://opengameart.org/content/3d-dungeon-debris-gibs",
+      "source_sha256": "9068b82209304c101da7656b75a40f8fdb04ba00f5d409dbf67157a4b02f7577"
+    },
+    {
+      "path": "models/ova_gore/gibs/head.md3",
+      "sha256": "004d7ebc0284ba809ea4f403f398007ef90ed6f702ccb230923a9098e24c6dec",
+      "source_obj": "gibs_1/export_obj/gibs_1_006.obj",
+      "input_sha256": "81561d823fd75ee2d1788236f7444ff4350e7be52349b97be71787bb8ded9ca5",
+      "shader": "models/ova_gore/head",
+      "vertices": 479,
+      "triangles": 802,
+      "target_max_dimension_q3_units": 17,
+      "role": "head",
+      "axis_transform": "OBJ Y up to MD3 Z up: (x,-z,y), proper rotation applied to normals too",
+      "original_materials": [
+        "DefaultSkin.002"
+      ],
+      "material_resolution": "Upstream OBJ refers to absent MTL files. Explicit shared atlas mapping based on supplied diffuse atlas and source previews; engine UV acceptance remains open.",
+      "source_id": "gibs3d",
+      "license": "CC0",
+      "author": "Paul Wortmann",
+      "source_url": "https://opengameart.org/content/3d-dungeon-debris-gibs",
+      "source_sha256": "9068b82209304c101da7656b75a40f8fdb04ba00f5d409dbf67157a4b02f7577"
+    },
+    {
+      "path": "models/ova_gore/gibs/torso.md3",
+      "sha256": "c27b35f7ad8d34f6d3b6501b264febd93db3291cf835d988e0297cea0a8fe475",
+      "source_obj": "gibs_1/export_obj/gibs_1_008.obj",
+      "input_sha256": "15c964b7ddc2d668a78cb6c1fd06ee2b2579172ecad28545183d62de56c838af",
+      "shader": "models/ova_gore/torso",
+      "vertices": 818,
+      "triangles": 1316,
+      "target_max_dimension_q3_units": 30,
+      "role": "torso",
+      "axis_transform": "OBJ Y up to MD3 Z up: (x,-z,y), proper rotation applied to normals too",
+      "original_materials": [
+        "DefaultSkin.006",
+        "DefaultSkin.006_gibs_001_d.png.004"
+      ],
+      "material_resolution": "Upstream OBJ refers to absent MTL files. Explicit shared atlas mapping based on supplied diffuse atlas and source previews; engine UV acceptance remains open.",
+      "source_id": "gibs3d",
+      "license": "CC0",
+      "author": "Paul Wortmann",
+      "source_url": "https://opengameart.org/content/3d-dungeon-debris-gibs",
+      "source_sha256": "9068b82209304c101da7656b75a40f8fdb04ba00f5d409dbf67157a4b02f7577"
+    }
+  ],
+  "textures": [
+    {
+      "path": "textures/ova_gore/gibs/flesh_atlas.tga",
+      "sha256": "ad7eac8dab24c5eb7732d358b39aca9ca219fca92432aa575696451d8573088f",
+      "source_file": "gibs_1_unpacked/gibs_1/textures/gibs_001_d.png",
+      "input_sha256": "4b54ced53211313e362fd38e2c02bd9e031f092c59fb6ba8e8670b647ecbc369",
+      "size": [
+        1024,
+        1024
+      ],
+      "alpha_range": [
+        255,
+        255
+      ],
+      "source_id": "gibs3d",
+      "license": "CC0",
+      "author": "Paul Wortmann",
+      "source_url": "https://opengameart.org/content/3d-dungeon-debris-gibs",
+      "source_sha256": "9068b82209304c101da7656b75a40f8fdb04ba00f5d409dbf67157a4b02f7577"
+    },
+    {
+      "path": "gfx/ova_gore/blood/decal_01.tga",
+      "sha256": "5a53a65b5e37ec800de51a00619b1ce49da3e6b9f55663b26a4391ffcd18b53f",
+      "source_file": "blood_splat.png",
+      "input_sha256": "7b9e4cfdd3c04ba8dca62a499a5a40de6d75983912999cedb6f32415d4e206b0",
+      "size": [
+        256,
+        256
+      ],
+      "alpha_range": [
+        0,
+        255
+      ],
+      "source_id": "blood_decal_large",
+      "license": "CC0",
+      "author": "TobiasM",
+      "source_url": "https://opengameart.org/content/blood-splat",
+      "source_sha256": "7b9e4cfdd3c04ba8dca62a499a5a40de6d75983912999cedb6f32415d4e206b0"
+    },
+    {
+      "path": "gfx/ova_gore/blood/decal_02.tga",
+      "sha256": "1bbc49e41da3e0513398c3d78c2d55b015c63d8ff8c3c0ec7b6ce63a701ee0e1",
+      "source_file": "blood_splatter_01_base.png",
+      "input_sha256": "26c8e652cdf086c03c87b7add41c95dfa054be08ec0bf126cb4512349ff1b2bb",
+      "size": [
+        512,
+        512
+      ],
+      "alpha_range": [
+        0,
+        255
+      ],
+      "source_id": "blood_decal_base",
+      "license": "CC0",
+      "author": "Anonymous",
+      "source_url": "https://opengameart.org/content/miscblooddecalparticles-bloodsplatter01basepng",
+      "source_sha256": "26c8e652cdf086c03c87b7add41c95dfa054be08ec0bf126cb4512349ff1b2bb"
+    },
+    {
+      "path": "gfx/ova_gore/blood/decal_drops.tga",
+      "sha256": "f79e746eba21e7733affc89ff42201d94920e16c5076473fadcea372561abefd",
+      "source_file": "blood_drops_01.png",
+      "input_sha256": "ade58a814950d9a05aa0018d3d7c4a3ddb11dff2bdb22caba269450bf6bfc09c",
+      "size": [
+        256,
+        256
+      ],
+      "alpha_range": [
+        0,
+        234
+      ],
+      "source_id": "blood_drops",
+      "license": "CC0",
+      "author": "Anonymous",
+      "source_url": "https://opengameart.org/content/miscblooddecalparticles-blooddrops01png",
+      "source_sha256": "ade58a814950d9a05aa0018d3d7c4a3ddb11dff2bdb22caba269450bf6bfc09c"
+    },
+    {
+      "path": "gfx/ova_gore/blood/particle_01.tga",
+      "sha256": "df957e25816bfc81868774e944af516d3ef4e8f216daa0a119000976192539b4",
+      "source_file": "blood_particle_01.png",
+      "input_sha256": "f64ab423e9aeeed221fa1f53a63832153ef4490a6c896c2d6786ee961cfc35cc",
+      "size": [
+        256,
+        256
+      ],
+      "alpha_range": [
+        0,
+        255
+      ],
+      "source_id": "blood_particle",
+      "license": "CC0",
+      "author": "Anonymous",
+      "source_url": "https://opengameart.org/content/miscblooddecalparticles-bloodparticle01png",
+      "source_sha256": "f64ab423e9aeeed221fa1f53a63832153ef4490a6c896c2d6786ee961cfc35cc"
+    }
+  ],
+  "source_manifest_sha256": "5c7271b1d198ea0bd904810d6f98b570a088cb3fc6c45a827b630e6667e26365",
+  "selection_sha256": "642b0d15afd02e373596fb44186d2f252dc28b19746492073c514c4dfd6aadba",
+  "files": [
+    {
+      "path": "ASSET_SOURCES.md",
+      "sha256": "642592f2577bad6e39db894bd37211fb8edce9e4abda76d8646c848124ea6f66",
+      "bytes": 3527
+    },
+    {
+      "path": "gfx/ova_gore/blood/decal_01.tga",
+      "sha256": "5a53a65b5e37ec800de51a00619b1ce49da3e6b9f55663b26a4391ffcd18b53f",
+      "bytes": 262188
+    },
+    {
+      "path": "gfx/ova_gore/blood/decal_02.tga",
+      "sha256": "1bbc49e41da3e0513398c3d78c2d55b015c63d8ff8c3c0ec7b6ce63a701ee0e1",
+      "bytes": 1048620
+    },
+    {
+      "path": "gfx/ova_gore/blood/decal_drops.tga",
+      "sha256": "f79e746eba21e7733affc89ff42201d94920e16c5076473fadcea372561abefd",
+      "bytes": 262188
+    },
+    {
+      "path": "gfx/ova_gore/blood/particle_01.tga",
+      "sha256": "df957e25816bfc81868774e944af516d3ef4e8f216daa0a119000976192539b4",
+      "bytes": 262188
+    },
+    {
+      "path": "MODEL_SELECTION.json",
+      "sha256": "642b0d15afd02e373596fb44186d2f252dc28b19746492073c514c4dfd6aadba",
+      "bytes": 1647
+    },
+    {
+      "path": "models/ova_gore/gibs/arm.md3",
+      "sha256": "f728463d6ea610aa147f6193adf4c023b9fc6ae240a654d19797cffd8d091194",
+      "bytes": 9332
+    },
+    {
+      "path": "models/ova_gore/gibs/hand.md3",
+      "sha256": "211ea4de94d50205505ddef8b8b7f17c70ac7fc5aa398c15e99e7f1607e31dce",
+      "bytes": 9624
+    },
+    {
+      "path": "models/ova_gore/gibs/head.md3",
+      "sha256": "004d7ebc0284ba809ea4f403f398007ef90ed6f702ccb230923a9098e24c6dec",
+      "bytes": 17628
+    },
+    {
+      "path": "models/ova_gore/gibs/heart.md3",
+      "sha256": "9fad2305423b53956810a64608496046820e635328d28fd8df03751c74068726",
+      "bytes": 27748
+    },
+    {
+      "path": "models/ova_gore/gibs/leg.md3",
+      "sha256": "97b9a5b3fe43b95b4c749e566a68ed25a457c23c14d1ea2eeedf2f783b5c2485",
+      "bytes": 10836
+    },
+    {
+      "path": "models/ova_gore/gibs/lungs.md3",
+      "sha256": "d0fe98aed0ca2e80b0a2470c861e6302cca482d7f0ad62e270898c5765c6b72a",
+      "bytes": 19812
+    },
+    {
+      "path": "models/ova_gore/gibs/torso.md3",
+      "sha256": "c27b35f7ad8d34f6d3b6501b264febd93db3291cf835d988e0297cea0a8fe475",
+      "bytes": 29220
+    },
+    {
+      "path": "scripts/ova_gore.shader",
+      "sha256": "0ba3efb68d20d551d9da0264b7be0a4eb8b55ad2a1329b8aa33d9837239f804f",
+      "bytes": 2022
+    },
+    {
+      "path": "SOURCE_MANIFEST.json",
+      "sha256": "5c7271b1d198ea0bd904810d6f98b570a088cb3fc6c45a827b630e6667e26365",
+      "bytes": 3373
+    },
+    {
+      "path": "textures/ova_gore/gibs/flesh_atlas.tga",
+      "sha256": "ad7eac8dab24c5eb7732d358b39aca9ca219fca92432aa575696451d8573088f",
+      "bytes": 4194348
+    },
+    {
+      "path": "UPSTREAM_CREDITS.txt",
+      "sha256": "396a2d1a306785c7dd03a6d906e0acd3e81148a51fbd2ec0a0bb9fb4b5a50a09",
+      "bytes": 664
+    }
+  ],
+  "tool_sha256": {
+    "prepare_gore_assets.py": "2308332a7406b5fbf32679708e47e0db33fb7fb3f4ad96860fc7565a55d967af",
+    "obj_to_md3.py": "3fc2aac5fb9be8e0ebb6a580f8d2da3107b264753a851d027d972f900c210356",
+    "verify_gore_assets.py": "06dfa20810b1096af2e0c615c52d4e1401aa64df074ff8e142619d2c27586645"
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "scope": "Deterministic derived optional presentation; original flesh texture, geometry, physics and original licensing metadata unchanged.",
+  "source": "textures/ova_gore/gibs/flesh_red.tga",
+  "sourceSHA256": "1b6fa8bf4c850e9363e777a4fbdebd6e3ac70ed616671aa6f35d43837bffbe28",
+  "output": "textures/ova_gore/gibs/flesh_two_tone.tga",
+  "recipe": "builder_resources/runtime119-player-style-assets.ps1:Install-OvaGibStyleTexture",
+  "transformation": "Integer luminance (54R+183G+19B)/256, median threshold among visible pixels; retain original RGB at/above threshold, below threshold multiply each original channel by2/5 with integer truncation; preserve TGA header, alpha, dimensions, UVs and footer byte-identical.",
+  "material": "scripts/ova_gib_twotone.shader",
+  "renderPasses": 1,
+  "textureProvenance": "Inherits commissioned image_gen original described in ANIMATED_GORE_SOURCE.json; not claimed as upstream CC0 texture. Original public release review remains separate.",
+  "noChanges": [
+    "MD3",
+    "fragment count",
+    "physics",
+    "lifetimes",
+    "effects"
+  ]
+}

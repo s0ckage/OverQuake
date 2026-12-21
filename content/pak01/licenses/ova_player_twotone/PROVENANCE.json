@@ -1,0 +1,33 @@
+{
+  "origin": "Original mathematical two-level grayscale mask and OVA material authored for OpenVampArena; no input images/third-party/QL assets",
+  "license": "CC0-1.0",
+  "width": 128,
+  "height": 128,
+  "levels": [
+    90,
+    255
+  ],
+  "pixels": "Opaque bottom-up BGRA; hard diagonal division, existing renderer environment mapping",
+  "files": [
+    {
+      "path": "gfx/openvamparena/models/two_tone.tga",
+      "sha256": "56cc1fbac36c7a508ee144f2d1bdc7598c6e00905c6438b1cb90320273afd7f5"
+    },
+    {
+      "path": "scripts/ova_player_twotone.shader",
+      "sha256": "b0dc8ee4466c8f010b59b418d6509beacac4d2638ab1f606bb96f4704d427036"
+    }
+  ],
+  "derivedLookup": {
+    "path": "gfx/openvamparena/models/two_tone_mask.tga",
+    "generator": "builder_resources/runtime119-player-style-assets.ps1:Install-OvaTwoToneMask",
+    "sourceSha256": "56cc1fbac36c7a508ee144f2d1bdc7598c6e00905c6438b1cb90320273afd7f5",
+    "mapping": "Original90 region becomes0; original255 remains255; layout/header/alpha unchanged; one shared mask for both styles."
+  },
+  "overquake": {
+    "material": "oq/playerTwoTone",
+    "path": "gfx/overquake/two_tone_alpha.tga",
+    "sha256": "4b4637dcb0462d00e26890ec2e783f6ab641e080d50939aaf4c2bf8d2b071a3c",
+    "conversion": "OpenVampArena prepare_cr3_assets.py, binary mask converted to white RGB with mask intensity in alpha. All other paths above describe source provenance."
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "expires": 1800464938,
+  "issued": 1797872938,
+  "key": "",
+  "platform": "Windows",
+  "project": "OverQuake",
+  "release": "",
+  "repo": "s0ckage/OverQuake",
+  "revoked": [],
+  "sequence": 1,
+  "signature": "976796d4f665e78924694599069e6a9bfb21a674ce61c5c34e91f7a1465e077744412a240eaa792fc067a175841175bbcfc6d60b5ed9643bf6ec1a66589a2c0f",
+  "type": "release-policy-v1",
+  "version": [
+    1,
+    0,
+    1
+  ]
+}
