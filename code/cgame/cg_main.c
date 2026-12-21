@@ -378,8 +378,14 @@ vmCvar_t cg_fovAspect;
 vmCvar_t cg_cgazHeight;
 vmCvar_t cg_drawBrightWeapons;
 vmCvar_t cg_brightWeaponsBrightness;
+vmCvar_t cg_ownWeaponOutline;
+vmCvar_t cg_teamWeaponOutline;
 vmCvar_t cg_brightWeaponsOutline;
+vmCvar_t cg_ownWeaponOutlineColor;
+vmCvar_t cg_teamWeaponOutlineColor;
 vmCvar_t cg_brightWeaponsOutlineColor;
+vmCvar_t cg_ownWeaponOutlineEdge;
+vmCvar_t cg_teamWeaponOutlineEdge;
 vmCvar_t cg_brightWeaponsOutlineEdge;
 vmCvar_t ch_chatLines;
 vmCvar_t ch_drawLocalTime;
@@ -845,8 +851,14 @@ static cvarTable_t cvarTable[] = {
     {&cg_cgazHeight, "cg_cgazHeight", "8", CVAR_ARCHIVE, "1", "64"},
     {&cg_drawBrightWeapons, "cg_drawBrightWeapons", "0", CVAR_ARCHIVE},
     {&cg_brightWeaponsBrightness, "cg_brightWeaponsBrightness", "1.0", CVAR_ARCHIVE, "0.0", "1.0"},
+    {&cg_ownWeaponOutline, "cg_ownWeaponOutline", "0", CVAR_USERSAVE | CVAR_ARCHIVE, "0", "3"},
+    {&cg_teamWeaponOutline, "cg_teamWeaponOutline", "0", CVAR_USERSAVE | CVAR_ARCHIVE, "0", "3"},
     {&cg_brightWeaponsOutline, "cg_brightWeaponsOutline", "0", CVAR_USERSAVE | CVAR_ARCHIVE, "0", "3"},
+    {&cg_ownWeaponOutlineColor, "cg_ownWeaponOutlineColor", "0xFFFFFFFF", CVAR_USERSAVE | CVAR_ARCHIVE},
+    {&cg_teamWeaponOutlineColor, "cg_teamWeaponOutlineColor", "0xFFFFFFFF", CVAR_USERSAVE | CVAR_ARCHIVE},
     {&cg_brightWeaponsOutlineColor, "cg_brightWeaponsOutlineColor", "0xFFFFFFFF", CVAR_USERSAVE | CVAR_ARCHIVE},
+    {&cg_ownWeaponOutlineEdge, "cg_ownWeaponOutlineEdge", "0", CVAR_USERSAVE | CVAR_ARCHIVE, "0", "1"},
+    {&cg_teamWeaponOutlineEdge, "cg_teamWeaponOutlineEdge", "0", CVAR_USERSAVE | CVAR_ARCHIVE, "0", "1"},
     {&cg_brightWeaponsOutlineEdge, "cg_brightWeaponsOutlineEdge", "0", CVAR_USERSAVE | CVAR_ARCHIVE, "0", "1"},
     {&ch_chatLines, "ch_chatLines", "3", CVAR_ARCHIVE},
     {&ch_drawLocalTime, "ch_drawLocalTime", "0", CVAR_ARCHIVE},

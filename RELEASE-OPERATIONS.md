@@ -81,3 +81,7 @@ Before signing either client, build pak01 from the current content tree. Check i
 ## Checks for spectator input and curved walls
 
 Compare first-person next, next, previous with two eligible targets. Check held buttons, team changes, gameplay bindings, menus and replays. On a curved wall compare marks with the same camera and impact coordinates. Check flat faces, inside corners, thin partitions and surfaces marked NOMARKS or NODRAW. Exclude diagnostic modules and test configs from distribution.
+
+## 1.0.2
+
+Ship the local weapon mesh and material preparation scripts together. Never package generated local game content. Publish signed platform policies only after the immutable archives match their digests.

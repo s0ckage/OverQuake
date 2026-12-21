@@ -613,7 +613,7 @@ def shotgun_housing(data):
     return HEADER.pack(*head)+data[HEADER.size:head[10]]+b''.join(out)
 
 # Fixed-point MD3 units. Width is set by the narrowest usable vent lip.
-BEVEL_WIDTH = 3.0
+BEVEL_WIDTH = 5.0
 
 
 def repack_surface(h, buf, v, uv, tris):
@@ -735,7 +735,7 @@ def bevel_charts(charts, max_vertices=4095, max_faces=8191):
                 continue
             j,k = pair[0][0],pair[1][0]
             n,m = planes[j],planes[k]
-            if min(radii[j],radii[k]) < 2.5 or not -.44 < dot(n,m) < .76:
+            if min(radii[j],radii[k]) < 2.5 or not -.44 < dot(n,m) < .82:
                 continue
             if dot(n,difference(pair[1][3],edge[0])) > -2:
                 continue
@@ -744,11 +744,13 @@ def bevel_charts(charts, max_vertices=4095, max_faces=8191):
                 fans.setdefault(p,set()).update((j,k))
         bounds = [(min(v),max(v)) for v in zip(*pos)]
         crown, shading = {}, {}
+        border = {p for edge, pair in edges.items() if len(pair) != 2 for p in edge}
         for p,indices in fans.items():
+            if p in border: continue
             direction=unit(tuple(sum(planes[j][axis] for j in sorted(indices)) for axis in range(3)))
             if any(dot(direction,planes[j]) < .18 for j in indices):
                 continue
-            crown[p]=tuple(max(lo,min(hi,round(x-1.55*d))) for x,d,(lo,hi) in zip(p,direction,bounds))
+            crown[p]=tuple(max(lo,min(hi,round(x-2.15*d))) for x,d,(lo,hi) in zip(p,direction,bounds))
             shading[p]=direction
         # A tiny sliver can share a point with a broad face. Reject its
         # displacement for every incident chart corner, not just one side.
@@ -771,7 +773,7 @@ def bevel_charts(charts, max_vertices=4095, max_faces=8191):
             p=points[index]
             direction=shading.get(src[index][:3])
             n=normal(p[3])
-            if direction is None or dot(n,direction)<=.08:return index
+            if src[index][:3] not in crown or direction is None or dot(n,direction)<=.08:return index
             n=unit(tuple(.19*x+.81*y for x,y in zip(n,direction)))
             shoulders[index]=len(points)
             points.append((*p[:3],encode_normal(n)))
@@ -866,11 +868,41 @@ def lathe_normal(weapon, p, face):
     return n if dot(n, face) > .87 else None
 
 
+def rocket_crown(chart):
+    """Add one longitudinal support line on each side of the stock crest."""
+    h, buf, faces = chart
+    verts = list(VERTEX.iter_unpack(buf[h[10]:h[11]]))
+    uv = list(UV.iter_unpack(buf[h[9]:h[10]]))
+    cuts, result = {}, []
+    for face in faces:
+        parts = [face]
+        for i, a in enumerate(face):
+            b = face[i-1]
+            u, v = verts[a], verts[b]
+            if min(u[0], v[0]) < 530 or not (310 <= min(u[2],v[2]) <= 313 and 319 <= max(u[2],v[2]) <= 322):
+                continue
+            if not 17 <= abs(u[1]-v[1]) <= 30:
+                continue
+            key = tuple(sorted((a,b)))
+            if key not in cuts:
+                cuts[key] = len(verts)
+                x,y,z = (round((s+t)/2) for s,t in zip(u[:3],v[:3]))
+                verts.append((x,y,z+2,u[3]))
+                uv.append(tuple((s+t)/2 for s,t in zip(uv[a],uv[b])))
+            k = cuts[key]
+            tri = next(t for t in parts if a in t and b in t)
+            parts.remove(tri)
+            c = next(j for j in tri if j not in (a,b))
+            parts.extend(((b,k,c),(k,a,c)))
+        result.extend(parts)
+    return repack_surface(h,buf,verts,uv,result)
+
+
 def weapon_charts(model, weapon):
     """Build connected smoothing fans on the original (unsubdivided) shell.
     Never transfer a normal between two parts touching at only one point."""
     charts = []
-    source = repair_strip(model) if weapon=="rocketl" else model.surfaces
+    source = [rocket_crown(c) for c in repair_strip(model)] if weapon=="rocketl" else model.surfaces
     for h, buf, faces in source:
         v = list(VERTEX.iter_unpack(buf[h[10]:h[11]]))
         edges, planes, corners, weights = {}, [], {}, {}
@@ -898,7 +930,7 @@ def weapon_charts(model, weapon):
             i, j = pair
             # The hose has a pentagonal cross section. Its end caps and the
             # bracket end faces must still break at the hard shoulder.
-            limit = .92 if weapon=="panel" else .86
+            limit = .92 if weapon=="panel" else .78 if weapon=="rocketl" else .86
             if all(tube_region(weapon, p) for p in edge):
                 limit = .11
                 if all(508 <= p[0] <= 750 for p in edge) and any(abs(planes[k][0]) > .94 for k in pair):

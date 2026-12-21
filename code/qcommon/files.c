@@ -3826,7 +3826,7 @@ void FS_InitFilesystem(void) {
             }
             if(i==(int)(sizeof(required)/sizeof(required[0])))break;
         }
-        if(!sp)Com_Error(ERR_FATAL,"OverQuake v1.0.1 requires a local baseq3/pak00.pk3. Install or verify App 282440 in Steam.");
+        if(!sp)Com_Error(ERR_FATAL,"OverQuake v1.0.2 requires a local baseq3/pak00.pk3. Install or verify App 282440 in Steam.");
     }
 
 	if (FS_ReadFile("default.cfg", NULL) <= 0) {

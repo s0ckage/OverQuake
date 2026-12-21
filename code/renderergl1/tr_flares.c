@@ -31,7 +31,8 @@ typedef struct flare_s {
 	void		*surface;
 	int			fogNum;
 
-	int			fadeTime;
+	float fadeLevel;
+    int			fadeTime;
 
 	qboolean	visible;
 	float		drawIntensity;
@@ -121,7 +122,8 @@ void RB_AddFlare( void *surface, int fogNum, vec3_t point, vec3_t color, vec3_t 
 
 	if ( f->addedFrame != backEnd.viewParms.frameCount - 1 ) {
 		f->visible = qfalse;
-		f->fadeTime = backEnd.refdef.time - 2000;
+		f->fadeLevel = 0.0f;
+        f->fadeTime = backEnd.refdef.time - 2000;
 	}
 
 	f->addedFrame = backEnd.viewParms.frameCount;
@@ -194,28 +196,23 @@ static void RB_TestFlare( flare_t *f ) {
 
 	qglReadPixels( f->windowX, f->windowY, 1, 1, GL_DEPTH_COMPONENT, GL_FLOAT, &depth );
 	visible = (depth > f->drawZ);
-	if ( visible ) {
-		if ( !f->visible ) {
-			f->visible = qtrue;
-			f->fadeTime = backEnd.refdef.time - 1;
-		}
-		fade = ( ( backEnd.refdef.time - f->fadeTime ) /1000.0f ) * r_flareFade->value;
-	} else {
-		if ( f->visible ) {
-			f->visible = qfalse;
-			f->fadeTime = backEnd.refdef.time - 1;
-		}
-		fade = 1.0f - ( ( backEnd.refdef.time - f->fadeTime ) / 1000.0f ) * r_flareFade->value;
-	}
-
-	if ( fade < 0 ) {
-		fade = 0;
-	}
-	if ( fade > 1 ) {
-		fade = 1;
-	}
-
-	f->drawIntensity = fade;
+	/* Keep occlusion history separate from the per-view submission flag.
+     * Reversing a fade must never reset the lamp to full intensity. */
+    {
+        int dt = backEnd.refdef.time - f->fadeTime;
+        float step;
+        if (dt < 0) { dt = 1; f->fadeLevel = 0.0f; }
+        if (!f->fadeLevel && !f->visible && visible) dt = 1;
+        if (dt > 100) dt = 100;
+        step = dt * 0.001f * r_flareFade->value;
+        fade = f->fadeLevel + (visible ? step : -step);
+        if (fade < 0.0f) fade = 0.0f;
+        if (fade > 1.0f) fade = 1.0f;
+        f->fadeLevel = fade;
+        f->fadeTime = backEnd.refdef.time;
+        f->visible = visible;
+    }
+    f->drawIntensity = fade;
 }
 
 static void RB_RenderFlare( flare_t *f ) {

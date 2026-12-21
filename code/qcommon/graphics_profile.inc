@@ -6,8 +6,8 @@
 #define GFX_REQUEST "oq_launcherQuality"
 #define GFX_LAST "oq_lastQuality"
 #define GFX_BACKEND "oq_lastBackend"
-#define GFX_VERSION "3"
-enum { GFX_CUSTOM, GFX_NORMAL, GFX_COMPETITIVE, GFX_CINEMA, GFX_VISIBILITY };
+#define GFX_VERSION "4"
+enum { GFX_CUSTOM, GFX_NORMAL, GFX_COMPETITIVE, GFX_CINEMA, GFX_VISIBILITY, GFX_BALANCED };
 enum { GFX_VK=1, GFX_GL2=2, GFX_GL1=4, GFX_ALL=7 };
 typedef struct {
     const char *name;
@@ -60,7 +60,7 @@ static const gfxOption_t gfxOptions[] = {
     { "r_depthOfFieldStrength", GFX_VK, "12", "12", "30" },
     { "r_dofFocusDistance", GFX_VK, "960", "960", "760" },
     { "r_dofTransitionDistance", GFX_VK, "1150", "1150", "950" },
-    { "r_screenSpaceReflectionStrength", GFX_VK, "32", "32", "56" },
+    { "r_screenSpaceReflectionStrength", GFX_VK, "32", "28", "46" },
     { "r_ssaoStrength", GFX_VK, "25", "25", "42" },
     { "r_sunRayStrength", GFX_VK, "38", "38", "62" },
     { "r_flareStrength", GFX_VK, "30", "30", "46" },
@@ -100,9 +100,25 @@ static int Gfx_Backend(void) {
     return GFX_VK;
 }
 static const char *Gfx_Value(const gfxOption_t *o, int id, int path) {
+    /* Preserve the previous Competitive column as Balanced. Only the
+     * FPS profile suppresses the optional rendering and lighting passes. */
+    if (id==GFX_COMPETITIVE) {
+        if (!Q_stricmp(o->name,"r_lodbias")) return "0";
+        if (!Q_stricmp(o->name,"r_ext_max_anisotropy")) return "1";
+        if (!Q_stricmp(o->name,"r_contrast")) return "1";
+        if (!Q_stricmp(o->name,"r_fastsky")) return "1";
+        if (!Q_stricmp(o->name,"r_neatWeapons") ||
+            !Q_stricmp(o->name,"r_ext_texture_filter_anisotropic") ||
+            !Q_stricmp(o->name,"r_dynamicLight") || !Q_stricmp(o->name,"r_dlightMode") ||
+            !Q_stricmp(o->name,"r_enableColorCorrect") || !Q_stricmp(o->name,"r_vkHalfDof") ||
+            !Q_stricmp(o->name,"r_bloom_intensity") || !Q_stricmp(o->name,"r_bloomIntensity") ||
+            !Q_stricmp(o->name,"r_fbo") || !Q_stricmp(o->name,"r_ext_framebuffer_object") ||
+            !Q_stricmp(o->name,"r_mapGreyScale") || Q_stristr(o->name,"Strength")) return "0";
+        return o->competitive;
+    }
     /* The Vulkan depth pass is single-sampled, even on the Cinema preset. */
     if (path==GFX_VK && !Q_stricmp(o->name,"r_ext_multisample")) return "0";
-    if (id==GFX_VISIBILITY || id==GFX_COMPETITIVE) {
+    if (id==GFX_VISIBILITY || id==GFX_BALANCED) {
         if (!Q_stricmp(o->name,"r_picmip")) return "16";
         if (!Q_stricmp(o->name,"r_mapGreyScale")) return "0.2";
         if (path==GFX_VK && !Q_stricmp(o->name,"r_hdr")) return "1";
@@ -113,15 +129,16 @@ static const char *Gfx_Value(const gfxOption_t *o, int id, int path) {
         if (!Q_stricmp(o->name,"r_enablePostProcess") || !Q_stricmp(o->name,"r_enableColorCorrect") ||
             !Q_stricmp(o->name,"r_enableBloom") || !Q_stricmp(o->name,"r_bloomBrightThreshold")) return "1";
     }
-    return id==GFX_COMPETITIVE ? o->competitive : id==GFX_CINEMA ? o->cinema : o->normal;
+    return id==GFX_BALANCED ? o->competitive : id==GFX_CINEMA ? o->cinema : o->normal;
 }
 static int Gfx_Id(const char *s) {
     if (!Q_stricmp(s,"match") || !Q_stricmp(s,"competitive")) return GFX_COMPETITIVE;
-    if (!Q_stricmp(s,"online") || !Q_stricmp(s,"balanced") || !Q_stricmp(s,"normal")) return GFX_NORMAL;
+    if (!Q_stricmp(s,"online") || !Q_stricmp(s,"normal")) return GFX_NORMAL;
+    if (!Q_stricmp(s,"balanced")) return GFX_BALANCED;
     if (!Q_stricmp(s,"cinema")) return GFX_CINEMA;
     if (!Q_stricmp(s,"visibility") || !Q_stricmp(s,"visual")) return GFX_VISIBILITY;
     if (!Q_stricmp(s,"custom")) return GFX_CUSTOM;
-    if (*s>='0' && *s<='4' && !s[1]) return *s-'0';
+    if (*s>='0' && *s<='5' && !s[1]) return *s-'0';
     return -1;
 }
 /* Archived with the local hardware config, never executed as a script.
@@ -207,7 +224,7 @@ static void Gfx_Apply(int id, qboolean startup) {
     int previous=Cvar_VariableIntegerValue(GFX_BACKEND);
     char data[960];
     const char *values[ARRAY_LEN(gfxOptions)];
-    if (id<0 || id>GFX_VISIBILITY) return;
+    if (id<0 || id>GFX_BALANCED) return;
     if (!startup) Gfx_CheckCustom();
     if (startup && Cvar_VariableIntegerValue(GFX_ID)==GFX_CUSTOM &&
         Cvar_VariableIntegerValue(GFX_SCHEMA)>=1 &&
@@ -259,7 +276,7 @@ static void Gfx_Startup(void) {
         !(migrate && !force && requested==GFX_CUSTOM)) {
         id=requested;
         Gfx_Apply(id,qtrue);
-    } else if (migrate || id==GFX_VISIBILITY || id==GFX_COMPETITIVE || backend->integer!=Gfx_Backend()) {
+    } else if (migrate || id==GFX_CINEMA || id==GFX_BALANCED || id==GFX_VISIBILITY || id==GFX_COMPETITIVE || backend->integer!=Gfx_Backend()) {
         Gfx_Apply(id,qtrue);
     }
     if (requested>=0) Cvar_Set(GFX_LAST,va("%d",requested));
@@ -276,7 +293,7 @@ static void Gfx_CheckCustom(void) {
         Gfx_SaveCustom(path);
         return;
     }
-    if (id<0 || id>GFX_VISIBILITY || !path) return;
+    if (id<0 || id>GFX_BALANCED || !path) return;
     for (i=0;i<ARRAY_LEN(gfxOptions);i++) {
         const gfxOption_t *o=gfxOptions+i;
         if (!(o->paths & path)) continue;

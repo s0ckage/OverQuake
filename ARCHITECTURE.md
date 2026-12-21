@@ -69,3 +69,7 @@ Headphone processing requires sound/hrtf/kemar.hrtf on the virtual filesystem. A
 During live spectating, the client handles the first two mouse buttons before weapon bindings. It verifies local team membership and spectator state, sends one follow command per press and consumes the matching release. Menus, active players and demo controls keep their bindings. Live follow uses first person. The server still decides which targets are eligible.
 
 Wall blood is attached to the connected render surface under the impact. On curved patches the collision mesh can differ from the rendered mesh. Only if the ordinary projection fails, a nearly parallel fragment covering the impact may be considered out to the collision subdivision distance plus a small tolerance. Require a matching thin contact, permitted material and a clear segment. Never extend this fallback to floors, pools or general impact marks. This is client-side presentation only.
+
+## 1.0.2
+
+Flare visibility transitions start at the current intensity in all three renderers. Weapon support edges are generated locally before material baking. Keep model tags, texture seams and collision data independent of visual refinement.

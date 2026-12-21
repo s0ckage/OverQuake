@@ -29,7 +29,7 @@ static const stOption_t stOpts_cg_crosshairhittime[] = {{"Short", "100"}, {"Norm
 static const stOption_t stOpts_cg_poweruppois[] = {{"Off", "0"}, {"Through Walls", "1"}, {"Always On", "2"}};
 static const stOption_t oqRenderers[] = {{"Vulkan","vulkan"},{"OpenGL 2","opengl2"},{"OpenGL 1","opengl1"}};
 static const stOption_t oqFormats[] = {{"8-bit","0"},{"16-bit","1"},{"FP16 (experimental)","2"}};
-static const stOption_t oqProfiles[]={{"Competitive","2"},{"Visibility","4"},{"Normal","1"},{"Cinema","3"},{"Custom","0"}};
+static const stOption_t oqProfiles[]={{"Competitive","2"},{"Balanced","5"},{"Visibility","4"},{"Normal","1"},{"Cinema","3"},{"Custom","0"}};
 static const stOption_t oqModelDetail[]={{"Maximum","-2"},{"High","-1"},{"Medium","0"},{"Low","1"}};
 static const stOption_t oqSkinStyles[] = {
     {"Original", ""}, {"Bright", "bright"}, {"Textured bright", "oqtex"}, {"Two-tone", "oqdual"},
@@ -329,6 +329,9 @@ static const stCvar_t stCvars[] = {
     {ST_TAB_TEAM, "Outline width", "cg_ownoutline", ST_SELECT, 0.0f, 3.0f, 0.0f, stOpts_cg_enemyoutline, 4, "Preview, demos and cheat-enabled games only. Choose a thin, medium or thick player outline.", 2},
     {ST_TAB_TEAM, "Outline color", "cg_ownoutlinecolor", ST_RGB, 0.0f, 0.0f, 0.0f, NULL, 0, "The color of the player outline.", 2},
     {ST_TAB_TEAM, "Dark outer edge", "cg_ownoutlineedge", ST_BOOL, 0.0f, 1.0f, 0.0f, NULL, 0, "Adds a dark rim 1 pixel outside the outline, so it stays visible on bright walls and sky.", 2},
+    {ST_TAB_TEAM, "Weapon outline", "cg_ownweaponoutline", ST_SELECT, 0.0f, 3.0f, 0.0f, stOpts_cg_brightweaponsoutline, 4, "Weapon outlines work with any skin in previews, demos and cheat-enabled games.", 2},
+    {ST_TAB_TEAM, "Weapon outline color", "cg_ownweaponoutlinecolor", ST_RGB, 0.0f, 0.0f, 0.0f, NULL, 0, "The color of the weapon outline.", 2},
+    {ST_TAB_TEAM, "Weapon dark edge", "cg_ownweaponoutlineedge", ST_BOOL, 0.0f, 1.0f, 0.0f, NULL, 0, "Adds a dark rim 1 pixel outside the weapon outline, so it stays visible on bright walls and sky.", 2},
     {ST_TAB_TEAM, "Head color", "cg_ownHeadColor", ST_RGB, 0, 0, 0, NULL, 0, "Tint the head of a colorable skin.", 2},
     {ST_TAB_TEAM, "Torso color", "cg_ownUpperColor", ST_RGB, 0, 0, 0, NULL, 0, "Tint the torso of a colorable skin.", 2},
     {ST_TAB_TEAM, "Legs color", "cg_ownLowerColor", ST_RGB, 0, 0, 0, NULL, 0, "Tint the legs of a colorable skin.", 2},
@@ -341,6 +344,9 @@ static const stCvar_t stCvars[] = {
     {ST_TAB_TEAM, "Outline width", "cg_teamoutline", ST_SELECT, 0.0f, 3.0f, 0.0f, stOpts_cg_enemyoutline, 4, "Preview, demos and cheat-enabled games only. Choose a thin, medium or thick teammate outline.", 0},
     {ST_TAB_TEAM, "Outline color", "cg_teamoutlinecolor", ST_RGB, 0.0f, 0.0f, 0.0f, NULL, 0, "The color of the teammate outline.", 0},
     {ST_TAB_TEAM, "Dark outer edge", "cg_teamoutlineedge", ST_BOOL, 0.0f, 1.0f, 0.0f, NULL, 0, "Adds a dark rim 1 pixel outside the outline, so it stays visible on bright walls and sky.", 0},
+    {ST_TAB_TEAM, "Weapon outline", "cg_teamweaponoutline", ST_SELECT, 0.0f, 3.0f, 0.0f, stOpts_cg_brightweaponsoutline, 4, "Weapon outlines work with any skin in previews, demos and cheat-enabled games.", 0},
+    {ST_TAB_TEAM, "Weapon outline color", "cg_teamweaponoutlinecolor", ST_RGB, 0.0f, 0.0f, 0.0f, NULL, 0, "The color of the weapon outline.", 0},
+    {ST_TAB_TEAM, "Weapon dark edge", "cg_teamweaponoutlineedge", ST_BOOL, 0.0f, 1.0f, 0.0f, NULL, 0, "Adds a dark rim 1 pixel outside the weapon outline, so it stays visible on bright walls and sky.", 0},
     {ST_TAB_TEAM, "Head color", "cg_teamheadcolor", ST_RGB, 0.0f, 0.0f, 0.0f, NULL, 0, "Color of the forced teammate model's head.", 0},
     {ST_TAB_TEAM, "Torso color", "cg_teamuppercolor", ST_RGB, 0.0f, 0.0f, 0.0f, NULL, 0, "Color of the forced teammate model's torso.", 0},
     {ST_TAB_TEAM, "Legs color", "cg_teamlowercolor", ST_RGB, 0.0f, 0.0f, 0.0f, NULL, 0, "Color of the forced teammate model's legs.", 0},
@@ -410,7 +416,7 @@ static const stCvar_t stCvars[] = {
     {ST_TAB_WEAPONS, "Chaingun", "cg_weaponconfig_cg", ST_INPUT, 0.0f, 0.0f, 0.0f, NULL, 0, "The cg weapon config will be applied when the chaingun is selected.", 1},
     {ST_TAB_WEAPONS, "Prox Launcher", "cg_weaponconfig_pl", ST_INPUT, 0.0f, 0.0f, 0.0f, NULL, 0, "The pl weapon config will be applied when the proximity launcher is selected.", 1},
     {ST_TAB_VIDEO, "Renderer", "cl_renderer", ST_SELECT, 0, 0, 0, oqRenderers, ARRAY_LEN(oqRenderers), "Apply video settings to load the chosen renderer. Vulkan provides SSR and depth of field.", 0, 0, 0, 0},
-    {ST_TAB_VIDEO, "Graphics profile", "oq_graphicsProfile", ST_SELECT, 0, 4, 1, oqProfiles, 5, "Choose a profile, then apply video settings. Custom recalls your changes for this renderer.", 0, 0, 0, 0},
+    {ST_TAB_VIDEO, "Graphics profile", "oq_graphicsProfile", ST_SELECT, 0, 5, 1, oqProfiles, 6, "Choose a profile, then apply video settings. Custom recalls your changes for this renderer.", 0, 0, 0, 0},
     {ST_TAB_VIDEO, "Play Fullscreen", "r_fullscreen", ST_SELECT, 0.0f, 0.0f, 0.0f, stOpts_r_fullscreen, 3, "Play OverQuake windowed, fullscreen, or borderless fullscreen, which alt-tabs instantly and never changes the screen mode.", 0, 0, 0, 0},
     {ST_TAB_VIDEO, "Fullscreen resolution", "r_mode", ST_SELECT, 0.0f, 0.0f, 0.0f, stOpts_r_mode, 18, "Choose the video resolution.", 0, 0, 0, 0},
     {ST_TAB_VIDEO, "Windowed resolution", "r_windowedmode", ST_SELECT, 0.0f, 0.0f, 0.0f, stOpts_r_windowedmode, 18, "Window size when Play Fullscreen is off. Desktop matches your screen; Custom uses r_windowedWidth and r_windowedHeight.", 0, 0, 0, 0},

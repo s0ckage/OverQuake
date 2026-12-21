@@ -1124,7 +1124,7 @@ static void ST_DrawSelect(int i, float x, float y, const smRect_t* clip) {
             chosen = qtrue;
         }
     }
-    if (cv->options==stOpts_cg_enemyoutline || !Q_stricmp(cv->cvar,"cg_brightweaponsoutline")) {
+    if (cv->options==stOpts_cg_enemyoutline || cv->options==stOpts_cg_brightweaponsoutline) {
         float cell=(w-SM_Len(9))*.25f;
         for (k=0;k<4;k++) {
             int hit=4*i+k;
@@ -1840,14 +1840,17 @@ static void ST_DrawTeamPreview(int slot, float x, float y, float w, float h) {
             pi->outlineColor=ST_ModelTint(color[slot]);
         pi->outlineEdge=trap_Cvar_VariableValue(edge[slot])!=0.0f;
     }
-    if (slot != 2) {
+    {
+        static const char *const width[]={"cg_teamWeaponOutline","cg_brightWeaponsOutline","cg_ownWeaponOutline"};
+        static const char *const color[]={"cg_teamWeaponOutlineColor","cg_brightWeaponsOutlineColor","cg_ownWeaponOutlineColor"};
+        static const char *const edge[]={"cg_teamWeaponOutlineEdge","cg_brightWeaponsOutlineEdge","cg_ownWeaponOutlineEdge"};
         char col[32];
-        pi->weaponOutlineLevel = (int)trap_Cvar_VariableValue("cg_brightWeaponsOutline");
-        trap_Cvar_VariableStringBuffer("cg_brightWeaponsOutlineColor", col, sizeof(col));
-        pi->weaponOutlineColor = ST_ParseHexColor(col, 0xFFFFFFFFu);
-        if (st.rgb>=0 && !Q_stricmp(stCvars[st.rgb].cvar,"cg_brightWeaponsOutlineColor"))
-            pi->weaponOutlineColor=ST_ModelTint("cg_brightWeaponsOutlineColor");
-        pi->weaponOutlineEdge = trap_Cvar_VariableValue("cg_brightWeaponsOutlineEdge") != 0.0f;
+        pi->weaponOutlineLevel = (int)trap_Cvar_VariableValue(width[slot]);
+        trap_Cvar_VariableStringBuffer(color[slot], col, sizeof(col));
+        pi->weaponOutlineColor=ST_ParseHexColor(col, 0xFFFFFFFFu);
+        if (st.rgb>=0 && !Q_stricmp(stCvars[st.rgb].cvar,color[slot]))
+            pi->weaponOutlineColor=ST_ModelTint(color[slot]);
+        pi->weaponOutlineEdge = trap_Cvar_VariableValue(edge[slot]) != 0.0f;
     }
 
     brightSample = !pi->weaponBright && !Q_stricmp(effect,"cg_brightWeaponsBrightness");
@@ -1860,8 +1863,8 @@ static void ST_DrawTeamPreview(int slot, float x, float y, float w, float h) {
         pi->outlineLevel=2;
         hint="Outline sample";
     }
-    if (slot!=2 && !pi->weaponOutlineLevel && (!Q_stricmp(effect,"cg_brightWeaponsOutlineColor") ||
-                                               !Q_stricmp(effect,"cg_brightWeaponsOutlineEdge"))) {
+    if (!pi->weaponOutlineLevel && Q_stristr(effect,"weapon") &&
+        (Q_stristr(effect,"outlinecolor") || Q_stristr(effect,"outlineedge"))) {
         pi->weaponOutlineLevel=2;
         hint="Weapon outline sample";
     }

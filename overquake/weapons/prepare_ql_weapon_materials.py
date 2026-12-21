@@ -322,6 +322,7 @@ def resample_contact(values, size):
 
 
 def bake(parts, name, finish):
+    shotgun = "/shotgun/" in name.lower()
     contact = resample_contact(contact_visibility(parts, name), SIZE)
     finishes = [None] * (SIZE * SIZE)
     slopes = [(0, 0, 0)] * (SIZE * SIZE)
@@ -386,6 +387,16 @@ def bake(parts, name, finish):
         exposed = finishes[slot] == "cut"
         metal *= 1. - .24 * cavity
         rough = min(.90, max(.35, rough + (.015 if exposed else .044) - (.14 * cavity if exposed else 0.)))
+        # Bound the tightest lobes on all locally prepared weapon finishes.
+        rough = max(.44, rough)
+        reflect = min(.087, reflect)
+        if shotgun:
+            # Grazing angles on the two barrels magnify narrow normal ridges.
+            # Broaden the lobe and retain the machined silhouette.
+            rough = max(.55, rough)
+            reflect *= .78
+            relief *= .52
+            metal *= .86
         reflect = min(.096, reflect) * (1. - (.16 if exposed else .36) * cavity)
         nx, ny = nx * relief * .76, ny * relief * .76
         inv = 1 / sqrt(1 + nx * nx + ny * ny)

@@ -1504,21 +1504,21 @@ static qhandle_t CG_OutlineShaderAtMost(float want) {
     return cgs.media.enemyOutlineShader[i];
 }
 
-void CG_BrightWeaponOutline(const refEntity_t* ent) {
+static void CG_WeaponOutlineForRole(const refEntity_t* ent, int role) {
     static const float pixels[] = {0.0f, 1.4f, 2.2f, 3.2f};
     refEntity_t outline;
     float perUnit, unitsPerPixel, scale, widest, fit;
     int level, packed;
     qboolean edge;
 
-    level = cg_brightWeaponsOutline.integer;
+    level = (role == 2 ? cg_ownWeaponOutline.integer : role == 0 ? cg_teamWeaponOutline.integer : cg_brightWeaponsOutline.integer);
     if (level <= 0 || !CG_PresentationExtras() || !ent->hModel) {
         return;
     }
     if (level > 3) {
         level = 3;
     }
-    edge = cg_brightWeaponsOutlineEdge.integer != 0;
+    edge = (role == 2 ? cg_ownWeaponOutlineEdge.integer : role == 0 ? cg_teamWeaponOutlineEdge.integer : cg_brightWeaponsOutlineEdge.integer) != 0;
 
     perUnit = cg.refdef.height * 0.5f / tan(DEG2RAD(cg.refdef.fov_y * 0.5f));
     unitsPerPixel = Distance(cg.refdef.vieworg, ent->origin) / perUnit;
@@ -1532,7 +1532,7 @@ void CG_BrightWeaponOutline(const refEntity_t* ent) {
     outline = *ent;
     outline.customSkin = 0;
     outline.renderfx = (outline.renderfx & ~RF_SHADOW_PLANE) | RF_NOSHADOW;
-    packed = cg_brightWeaponsOutlineColor.integer;
+    packed = (role == 2 ? cg_ownWeaponOutlineColor.integer : role == 0 ? cg_teamWeaponOutlineColor.integer : cg_brightWeaponsOutlineColor.integer);
 
     if (edge) {
         outline.customShader = CG_OutlineShaderAtMost((pixels[level] + 1.0f) * unitsPerPixel * fit / scale);
@@ -1549,6 +1549,11 @@ void CG_BrightWeaponOutline(const refEntity_t* ent) {
     trap_R_AddRefEntityToScene(&outline);
 }
 
+/* World pickups have no player role. Preserve their previous appearance. */
+void CG_BrightWeaponOutline(const refEntity_t* ent) {
+    CG_WeaponOutlineForRole(ent, 1);
+}
+
 void CG_AddPlayerWeapon(refEntity_t* parent, playerState_t* ps, centity_t* cent, int team) {
     refEntity_t gun;
     refEntity_t barrel;
@@ -1560,6 +1565,7 @@ void CG_AddPlayerWeapon(refEntity_t* parent, playerState_t* ps, centity_t* cent,
     orientation_t lerped;
     qboolean own = (cent->currentState.clientNum == cg.snap->ps.clientNum);
     qboolean outlined;
+    int outlineRole = 1;
 
     weaponNum = cent->currentState.weapon;
 
@@ -1651,12 +1657,21 @@ void CG_AddPlayerWeapon(refEntity_t* parent, playerState_t* ps, centity_t* cent,
     gun.backlerp = parent->backlerp;
 
     CG_BrightWeapon(&gun, weaponNum, cent->currentState.clientNum, ps ? BRIGHTWEAPON_OWN_VIEW : BRIGHTWEAPON_CARRIED);
-    outlined = cg_brightWeaponsOutline.integer && !ps && !own && !(cent->currentState.powerups & (1 << PW_INVIS)) && !(cent->currentState.eFlags & EF_DEAD);
+    outlined = !ps && (!own || cg.renderingThirdPerson) &&
+        !(cent->currentState.powerups & ((1 << PW_INVIS) | (1 << PW_FREEZE))) &&
+        !(cent->currentState.eFlags & EF_DEAD) && CG_PresentationExtras();
+    if (outlined) {
+        int owner = cent->currentState.clientNum;
+        int viewerTeam = cgs.clientinfo[cg.snap->ps.clientNum].team;
+        if (own) outlineRole = 2;
+        else if (owner >= 0 && owner < MAX_CLIENTS && (viewerTeam == TEAM_RED || viewerTeam == TEAM_BLUE) &&
+                 cgs.clientinfo[owner].team == viewerTeam) outlineRole = 0;
+    }
     CG_AddWeaponWithPowerups(&gun, cent->currentState.powerups, own);
         if(!(cent->currentState.powerups&(1<<PW_INVIS)) && !(own && cg_drawGun.integer==3))
             CG_Deposit(&gun,cent->currentState.clientNum,weaponNum,qfalse);
     if (outlined) {
-        CG_BrightWeaponOutline(&gun);
+        CG_WeaponOutlineForRole(&gun, outlineRole);
     }
 
     if (weapon->barrelModel) {
@@ -1678,7 +1693,7 @@ void CG_AddPlayerWeapon(refEntity_t* parent, playerState_t* ps, centity_t* cent,
         if(!(cent->currentState.powerups&(1<<PW_INVIS)) && !(own && cg_drawGun.integer==3))
             CG_Deposit(&barrel,cent->currentState.clientNum,weaponNum,qtrue);
         if (outlined) {
-            CG_BrightWeaponOutline(&barrel);
+            CG_WeaponOutlineForRole(&barrel, outlineRole);
         }
     }
 
