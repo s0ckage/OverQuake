@@ -124,15 +124,12 @@ vec2 spraySide() {
                                    .058*sprayPosition.z-.034*sprayPosition.y);
 }
 float deposition() {
-    vec3 face = cross(dFdx(finishEye),dFdy(finishEye));
-    face *= inversesqrt(max(1.e-18,dot(face,face)));
-    if(dot(face,finishEye)<0.) face = -face;
-    // Side walls catch secondary spray. Rear-facing steps stay shielded.
-    float exposed = smoothstep(-.56,-.04,face.x);
+    // A single continuous film wraps over lips and recesses. Triangle
+    // normals still shade the film, but cannot cut holes in coverage.
     float behind = max(0.,sprayPosition.x);
     float film = 1. - smoothstep(.0,2.35,behind);
     float tail = (1. - smoothstep(2.,11.,behind)) / (1. + .065*behind);
-    return exposed * mix(.82*tail,1.,film);
+    return mix(.82*tail,1.,film);
 }
 #endif
 #ifdef MODEL_FINISH
@@ -215,7 +212,7 @@ void main() {
 #ifdef MUZZLE_FINISH
     vec4 front = texture(texture0, sprayCoord());
     vec4 side = texture(texture0, spraySide());
-    vec4 color0 = mix(front,side,step(front.a,side.a)) * frag_color0;
+    vec4 color0 = mix(front,side,smoothstep(-.08,.08,side.a-front.a)) * frag_color0;
     color0.a = (1.-(1.-front.a)*(1.-side.a))*frag_color0.a*deposition();
 #else
 	vec4 color0 = texture(texture0, frag_tex_coord0) * frag_color0;
