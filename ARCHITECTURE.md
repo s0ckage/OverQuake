@@ -105,3 +105,5 @@ The Vulkan muzzle layer blends in a third projection on faces perpendicular to t
 The independent launcher offers name, player and HUD dialogs without launching the game. A new configuration import uses bounded graphics metadata and a fresh import identifier. Apply the values to Custom once. A later named preset takes precedence. Existing scripted HUD layouts that the desktop cannot represent stay under in-game control.
 
 Cinema uses local weapon maps for view-dependent metallic highlights. The Vulkan pass widens highlights on smaller facets and retains the existing competitive opt-out. Protect translucent effects from world texture reduction. Screen damage is opt-in. Ground pickups retain the presentation-only outline restriction.
+
+The match setup and server browser share a bounded local thumbnail cache. Preload one small map shot per setup frame. Resolve missing web shots via local preview and levelshot paths. Never fetch untrusted URLs supplied as map names.

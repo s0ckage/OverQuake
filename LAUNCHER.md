@@ -27,3 +27,5 @@ The Windows bootstrap starts the isolated Python desktop entry point. Linux uses
 The desktop starts independent executables for the game, the installer and the profile conversion tools. Files and ordinary command arguments form the interface. The desktop neither imports engine code nor loads a Steam library. The engine's existing compatibility environment flag avoids a second launcher handoff. A launcher exit signal on Windows allows the updater to wait before replacing files.
 
 The launcher does not own update authority. Never introduce a shortcut around the updater or a fallback to another project's releases. See [release operations](RELEASE-OPERATIONS.md).
+
+Closing before a launch preserves the selected graphics preset. An unrelated profile edit cannot supersede it. After a successful game session the desktop reads back the active preset when the game has written its profile.

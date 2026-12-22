@@ -890,6 +890,7 @@ qboolean trap_LAN_SteamFavorite(const char* address, qboolean favorite);
 void trap_LAN_ServerName(int source, int n, char* buf, int size);
 
 #define UI_STARTMATCH 600
+qhandle_t UI_LocalMapShot(const char *size, const char *map);
 void UI_StartMatch_Open(void);
 void UI_StartMatch_Preselect(const char* factory);
 void UI_Home_ServerList(qboolean refresh);

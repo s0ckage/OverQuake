@@ -128,7 +128,7 @@ static int smNumArenas;
 static int smMapList[SM_MAX_ARENAS];
 static int smNumMapList;
 static qhandle_t smIcons[SM_NUM_GAMETYPES + 1][2];
-static qhandle_t smDefaultPreview;
+static int smWarmShot;
 
 typedef enum { SM_DIALOG_NONE, SM_DIALOG_FACTORIES, SM_DIALOG_MAPS } smDialog_t;
 
@@ -318,33 +318,16 @@ static qhandle_t SM_GametypeIcon(const smGametype_t* gt, qboolean large) {
 }
 
 static qhandle_t SM_Preview(smArena_t* arena, const char* map) {
-    qhandle_t shot;
-
-    if (!smDefaultPreview) {
-        smDefaultPreview = trap_R_RegisterShaderNoMip("webui/img/levelshots/sm/default.jpg");
+    if (!arena)return UI_LocalMapShot("sm",map);
+    if (!arena->previewTried) {
+        arena->preview=UI_LocalMapShot("sm",map);
+        arena->previewTried=qtrue;
     }
-    if (arena && arena->previewTried) {
-        return arena->preview ? arena->preview : smDefaultPreview;
-    }
-    shot = trap_R_RegisterShaderNoMip(va("webui/img/levelshots/sm/%s.jpg", map));
-    if (arena) {
-        arena->preview = shot;
-        arena->previewTried = qtrue;
-    }
-    return shot ? shot : smDefaultPreview;
+    return arena->preview;
 }
 
 static qhandle_t SM_Levelshot(const char* map) {
-    static char last[64];
-    static qhandle_t shot;
-    static qboolean tried;
-
-    if (!tried || strcmp(last, map)) {
-        Q_strncpyz(last, map, sizeof(last));
-        shot = trap_R_RegisterShaderNoMip(va("webui/img/levelshots/lg/%s.jpg", map));
-        tried = qtrue;
-    }
-    return shot;
+    return UI_LocalMapShot("lg",map);
 }
 
 static float SM_NameWidth(smArena_t* arena) {
@@ -1488,6 +1471,10 @@ void UI_StartMatch_Paint(void) {
     if (!sm.loaded) {
         SM_Load();
         SM_ReadCvars(qfalse);
+    }
+    if(smWarmShot<smNumArenas) {
+        smArena_t *a=&smArenas[smWarmShot++];
+        SM_Preview(a,a->sysname);
     }
     under = SM_HitAt(smMX, smMY);
     smHasUnder = under != NULL;

@@ -216,37 +216,39 @@ static const vec4_t brDialog = SM_RGB(30, 30, 30);
 #define SM_FA_TIMES_CIRCLE 0xf057
 #define SM_FA_CHECK 0xf00c
 
-#define BR_MAX_SHOTS 128
-
+/* Shared by Create Match and the browser. Keep negative results too,
+ * and evict just one slot on overflow. Only consult local assets. */
+#define BR_MAX_SHOTS 1024
 static struct {
-    char path[80];
+    char path[96];
     qhandle_t shot;
 } brShots[BR_MAX_SHOTS];
-static int brNumShots;
 
-static qhandle_t BR_Shot(const char* size, const char* map) {
-    char path[80];
+qhandle_t UI_LocalMapShot(const char* size, const char* map) {
+    char path[96];
+    unsigned key=0;
     int i;
-
-    Com_sprintf(path, sizeof(path), "webui/img/levelshots/%s/%s.jpg", size, map && map[0] ? map : "default");
+    qhandle_t shot;
+    if (!map || !*map || strlen(map)>=MAX_QPATH || strstr(map,"..") ||
+        strpbrk(map,"/\\:"))map="default";
+    Com_sprintf(path,sizeof(path),"webui/img/levelshots/%s/%s.jpg",size,map);
     Q_strlwr(path);
-    for (i = 0; i < brNumShots; i++) {
-        if (!strcmp(brShots[i].path, path)) {
-            break;
-        }
+    for(i=0;path[i];i++)key=(33u*key+(unsigned char)path[i])&(BR_MAX_SHOTS-1);
+    for(i=0;i<BR_MAX_SHOTS;i++) {
+        if(!brShots[key].path[0])break;
+        if(!strcmp(brShots[key].path,path))return brShots[key].shot;
+        key=(key+1)&(BR_MAX_SHOTS-1);
     }
-    if (i == brNumShots) {
-        if (brNumShots == BR_MAX_SHOTS) {
-            brNumShots = 0;
-        }
-        i = brNumShots++;
-        Q_strncpyz(brShots[i].path, path, sizeof(brShots[i].path));
-        brShots[i].shot = trap_R_RegisterShaderNoMip(path);
+    shot=trap_R_RegisterShaderNoMip(path);
+    if(!shot && Q_stricmp(map,"default")) {
+        if(!strcmp(size,"lg"))shot=trap_R_RegisterShaderNoMip(va("webui/img/levelshots/sm/%s.jpg",map));
+        if(!shot)shot=trap_R_RegisterShaderNoMip(va("levelshots/preview/%s",map));
+        if(!shot)shot=trap_R_RegisterShaderNoMip(va("levelshots/%s",map));
+        if(!shot)shot=trap_R_RegisterShaderNoMip(va("webui/img/levelshots/%s/default.jpg",size));
     }
-    if (!brShots[i].shot && map && map[0]) {
-        return BR_Shot(size, NULL);
-    }
-    return brShots[i].shot;
+    Q_strncpyz(brShots[key].path,path,sizeof(brShots[key].path));
+    brShots[key].shot=shot;
+    return shot;
 }
 
 static qhandle_t BR_Quality(int ping) {
@@ -1151,7 +1153,7 @@ static void BR_DrawRow(const brServer_t* s, int row, float x, float y, const brC
         if (clip) {
             SM_Clip(&shot, clip);
         }
-        SM_Pic(x + pad, y + pad, shotW, shotW * 270.0f / 480.0f, BR_Shot("sm", s->map), &shot);
+        SM_Pic(x + pad, y + pad, shotW, shotW * 270.0f / 480.0f, UI_LocalMapShot("sm", s->map), &shot);
         if (over) {
             float iconBase = SM_IconBaseline(28.0f, y + pad + SM_Len(6.0f), SM_LineHeight(28.0f, 1.0f));
 
@@ -1625,7 +1627,7 @@ static void BR_DrawDetails(float x, float top, float w, float height) {
         int starts1[SM_MAX_LINES], lens1[SM_MAX_LINES], starts4[SM_MAX_LINES], lens4[SM_MAX_LINES];
         int n1, n4, rows, i;
         smRect_t box = SM_R(x, y, w, mapH);
-        qhandle_t shot = BR_Shot("sm", s->map);
+        qhandle_t shot = UI_LocalMapShot("sm", s->map);
 
         SM_Fill(x, y, w, mapH, brHead, NULL);
         if (shot) {
@@ -1813,7 +1815,7 @@ static void BR_DrawGameInfo(void) {
         smRect_t box = SM_R(0, top, smVW, 600);
         float shotH = smVW * 1080.0f / 1920.0f;
 
-        SM_Pic(0, top + 300 - shotH * 0.5f, smVW, shotH, BR_Shot("lg", s->map), &box);
+        SM_Pic(0, top + 300 - shotH * 0.5f, smVW, shotH, UI_LocalMapShot("lg", s->map), &box);
     }
     SM_Fill(left, top, width, 600, brBlack80, NULL);
 
