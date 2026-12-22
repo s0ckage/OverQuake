@@ -1,5 +1,6 @@
 #include "tr_local.h"
 #include "vk.h"
+#include "vk_lamps.h"
 #include "../renderercommon/oq_frame_graph.h"
 #include "../renderercommon/oq_present_policy.h"
 #include "../renderercommon/tr_colorblind.h"
@@ -5726,6 +5727,8 @@ void vk_create_post_process_pipeline( int program_index, uint32_t width, uint32_
 {
 	VkPipelineShaderStageCreateInfo shader_stages[2];
 	VkPipelineVertexInputStateCreateInfo vertex_input_state;
+	VkVertexInputBindingDescription lampBinding = { 0, VK_SCENE_LAMPS * sizeof(vec4_t), VK_VERTEX_INPUT_RATE_INSTANCE };
+	VkVertexInputAttributeDescription lampAttrs[VK_SCENE_LAMPS];
 	VkPipelineInputAssemblyStateCreateInfo input_assembly_state;
 	VkPipelineRasterizationStateCreateInfo rasterization_state;
 	VkPipelineDepthStencilStateCreateInfo depth_stencil_state;
@@ -5912,7 +5915,20 @@ void vk_create_post_process_pipeline( int program_index, uint32_t width, uint32_
 	vertex_input_state.vertexBindingDescriptionCount = 0;
 	vertex_input_state.pVertexBindingDescriptions = NULL;
 	vertex_input_state.vertexAttributeDescriptionCount = 0;
-	vertex_input_state.pVertexBindingDescriptions = NULL;
+	vertex_input_state.pVertexAttributeDescriptions = NULL;
+	if ( program_index == 13 ) {
+		unsigned int lamp;
+		for ( lamp = 0; lamp < VK_SCENE_LAMPS; ++lamp ) {
+			lampAttrs[lamp].location = lamp;
+			lampAttrs[lamp].binding = 0;
+			lampAttrs[lamp].format = VK_FORMAT_R32G32B32A32_SFLOAT;
+			lampAttrs[lamp].offset = lamp * sizeof(vec4_t);
+		}
+		vertex_input_state.vertexBindingDescriptionCount = 1;
+		vertex_input_state.pVertexBindingDescriptions = &lampBinding;
+		vertex_input_state.vertexAttributeDescriptionCount = VK_SCENE_LAMPS;
+		vertex_input_state.pVertexAttributeDescriptions = lampAttrs;
+	}
 
 	set_shader_stage_desc( shader_stages+0, VK_SHADER_STAGE_VERTEX_BIT, vk.modules.gamma_vs, "main" );
 	set_shader_stage_desc( shader_stages+1, VK_SHADER_STAGE_FRAGMENT_BIT, fsmodule, "main" );
@@ -9048,6 +9064,9 @@ static void OQ_DepthBarrier(qboolean sample) {
 }
 void OQ_SceneEffects(void) {
     vkSceneEffects_t effects={0};
+    vec4_t lamps[VK_SCENE_LAMPS] = {{0}};
+    VkDeviceSize lampOffset;
+    const unsigned int lampBytes = sizeof(lamps);
     const viewParms_t *view=&backEnd.viewParms;
     VkDescriptorSet sets[2]={oqfx.color,oqfx.depth};
     VkCommandBuffer cb=vk.cmd->command_buffer;
@@ -9070,40 +9089,20 @@ void OQ_SceneEffects(void) {
         effects.sunDirectionXY[0]=-DotProduct(tr.sunDirection,view->or.axis[1]);
         effects.sunDirectionXY[1]=DotProduct(tr.sunDirection,view->or.axis[2]);
     }
-            // The last row retains haze and sun data. Never alias active motion history.
-            if (tr.world && (r_flares->integer || rays->integer)) {
-                float scores[5]={0};
-                int k,j;
-                vec3_t lamps[5]={{0}};
-                for(k=0;k<tr.world->lampCount;++k) {
-                    vec3_t delta;
-                    float x,y,z,score,margin;
-                    VectorSubtract(tr.world->lamps[k],view->or.origin,delta);
-                    z=DotProduct(delta,view->or.axis[0]);
-                    if(z<40.f || z>1600.f) continue;
-                    x=.5f-.5f*view->projectionMatrix[0]*DotProduct(delta,view->or.axis[1])/z;
-                    y=.5f-.5f*view->projectionMatrix[5]*DotProduct(delta,view->or.axis[2])/z;
-                    margin=.5f-MAX(fabsf(x-.5f),fabsf(y-.5f));
-                    if (margin<=0) continue;
-                    score=MIN(1.f,margin*9.f)/(VectorLength(delta)+96.f);
-                    if(score<=scores[4]) continue;
-                    for(j=4;j>0 && score>scores[j-1];--j) {
-                        scores[j]=scores[j-1];
-                        VectorCopy(lamps[j-1],lamps[j]);
-                    }
-                    scores[j]=score;
-                    VectorSet(lamps[j],x,y,z);
-                }
-                for (j=0;j<4;++j) VectorCopy(lamps[j],&effects.motion[4*j]);
-                // Fade near the selection boundary instead of popping lamps at rank four.
-                effects.motion[3]=scores[4];
-                if (scores[0]>0) effects.focusMotion |= 1u << 31;
-            }
-
+    if ( (r_flares->integer || rays->integer) && VK_ProjectLamps( view, lamps ) )
+        effects.focusMotion |= 1u << 31;
+	lampOffset = PAD( vk.cmd->vertex_buffer_offset, 16 );
+	if ( lampOffset + lampBytes > vk.geometry_buffer_size ) {
+		vk.geometry_buffer_size_new = log2pad( lampOffset + lampBytes, 1 );
+		return;
+	}
+	Com_Memcpy( vk.cmd->vertex_buffer_ptr + lampOffset, lamps, lampBytes );
+	vk.cmd->vertex_buffer_offset = lampOffset + lampBytes;
     vk_end_render_pass();
     OQ_DepthBarrier(qtrue);
     vk_begin_bloom_extract_render_pass();
     qvkCmdBindPipeline(cb,VK_PIPELINE_BIND_POINT_GRAPHICS,oqfx.pipeline);
+    qvkCmdBindVertexBuffers( cb, 0, 1, &vk.cmd->vertex_buffer, &lampOffset );
     qvkCmdBindDescriptorSets(cb,VK_PIPELINE_BIND_POINT_GRAPHICS,oqfx.layout,0,2,sets,0,NULL);
     qvkCmdPushConstants(cb,oqfx.layout,VK_SHADER_STAGE_VERTEX_BIT|VK_SHADER_STAGE_FRAGMENT_BIT,0,sizeof(effects),&effects);
     qvkCmdDraw(cb,4,1,0,0);

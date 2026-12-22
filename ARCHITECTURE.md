@@ -179,3 +179,15 @@ Keep the positional Custom slots stable. The empty map greyscale entry reserves 
 The Vulkan HUD must resolve a fresh texture binding when switching from the scene to a solid drawing primitive. First person model parts share a camera light sample. Keep the analytic shoulder normals continuous across the barrel seam when regenerating local weapon caches. Gameplay and view offsets remain independent.
 
 The Vulkan Cinema profile requests LOD bias -2, FP16 materials, adaptive sharpening and scene bloom via r_enableBloom. The classic bloom pass stays disabled on named profiles. Preserve the legacy fields for existing Custom configurations. The runtime indicators r_oqMaterialsActive, r_oqWeaponMapsActive and r_oqReflectionsActive describe the current rendering path. A compatible replacement atlas can derive its own detail from the active diffuse texture. Keep these local assets out of distribution packages.
+
+## Vulkan light continuity and local weapon detail
+
+Clear sky visibility once at the start of each view. A dynamic lighting pass for a projectile must preserve it for the final scene pass. The lamp selector projects up to 14 candidates and uses the next score for a gradual cutoff under load. Vertex shading measures visibility around each source and sends compact position, radiance and coverage to the fragment stage. Keep the CPU count, shader arrays and solar varying location in sync.
+
+The private HQ generator shares normals at the root, outer ridge and front of both stock rocket fins across UV splits. It keeps the front cap and vents separate. The recipe changes the local cache identity. A replacement weapon with different surfaces keeps its own mesh.
+
+## Derived Vulkan relief on older maps
+
+The fallback generator filters luminance in two separable passes with periodic borders before measuring slopes. The normal and height use the same signal. Metal has a lower tilt limit. High-frequency residuals reduce gloss within a small bounded range. The fallback preserves the original packing for each renderer and the unfiltered model path.
+
+During material loading, small opaque JPEG metal floors with dense single-pixel contrast receive a wrapped grain filter on the upload copy. There is no per-frame pass. The original files and separately authored material channels stay intact.

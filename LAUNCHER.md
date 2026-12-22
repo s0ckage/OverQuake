@@ -1,4 +1,4 @@
-# OverQuake Desktop 1.0.9
+# OverQuake Desktop 1.0.10
 
 The optional desktop front end is an independent program supplied in the client archive. The engine, game modules and command-line tools in this repository are built without the desktop program. The two programs share neither a process nor linked code. The original platform launcher is not a build input.
 

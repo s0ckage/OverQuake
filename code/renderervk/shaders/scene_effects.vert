@@ -4,10 +4,10 @@
 
 layout(set = 0, binding = 0) uniform sampler2D sceneColor;
 layout(set = 1, binding = 0) uniform sampler2D sceneDepth;
+layout(location = 0) in vec4 projectedLights[SCENE_LAMPS];
 layout(location = 0) out vec2 frag_tex_coord;
-layout(location = 1) flat out vec4 screenLights[6];
-layout(location = 7) flat out vec3 screenLightColors[6];
-layout(location = 13) flat out float sunCoverage;
+layout(location = 1) flat out uvec4 screenLights[SCENE_LAMPS];
+layout(location = 15) flat out float sunCoverage;
 out gl_PerVertex { vec4 gl_Position; };
 
 float eyeDepth(float raw) {
@@ -46,47 +46,37 @@ void main() {
 	vec2 corner = vec2(gl_VertexIndex >> 1, 1 - (gl_VertexIndex & 1));
 	gl_Position = vec4(corner * 2.0 - 1.0, 0.0, 1.0);
 	frag_tex_coord = corner;
-	for (int i = 0; i < 6; ++i) {
-		screenLights[i] = vec4(0.0);
-		screenLightColors[i] = vec3(0.0);
-	}
-	if ((camera.focusMotion & (1u << 31)) == 0u ||
-	    ((camera.atmosphere >> 16) & 255u) + ((camera.focusSettings >> 16) & 127u) == 0u)
+	// Pack the radiance and coverage together, retaining full position and
+	// depth precision. Compact visible lights so empty slots cost no pixel work.
+	for (int i = 0; i < SCENE_LAMPS; ++i)
+		screenLights[i] = uvec4(0);
+	if ((camera.focusMotion & (1u << 31)) == 0u)
 		return;
-
-	// Matrix xyz is free when shutter is closed. Slots are projected BSP lights,
-    // never selected from player pixels or a screen-space search grid.
-    for(int i=0;i<4;++i) {
-        vec3 src = camera.previousView[i].xyz;
-        if(camera.lens.z!=0.) {
-            if(i==3) break;
-            uint bits=floatBitsToUint(camera.previousView[i].w);
-            src=vec3(float(bits&2047u)/2047.,float((bits>>11)&2047u)/2047.,float(bits>>22)*2.);
-        }
-        if(src.z<=0.) continue;
-        vec2 stepUV = vec2(clamp(.95/src.z,.0025,.009)) / vec2(camera.lens.y/camera.lens.x,1.);
-        vec3 light=vec3(0.);
-        float seen=0.;
-        // A fixed disc avoids rows of visibility samples switching together
-        // when a pillar or roof moves across the emitter.
-        const int samples = 48;
-        for(int j=0;j<samples;++j) {
-            float angle = 2.39996323 * float(j);
-            vec2 offset = vec2(cos(angle),sin(angle)) * sqrt((float(j)+.5)/float(samples));
-            vec2 p=src.xy+stepUV*2.4*offset;
-            float z=eyeDepth(textureLod(sceneDepth,p,0.).r);
-            float visible=1.-smoothstep(5.,max(14.,.045*src.z),abs(z-src.z));
-            vec3 c=clamp(textureLod(sceneColor,p,0.).rgb,0.,1.3);
-            light+=visible*c;
-            seen+=visible*smoothstep(.12,.54,dot(c,vec3(.21,.72,.07)));
-        }
-        float margin=.5-max(abs(src.x-.5),abs(src.y-.5));
-        float dist=src.z*length(vec3((src.xy*2.-1.)/camera.lens.xy,1.));
-        float score=min(1.,margin*9.)/(dist+96.);
-        float cut=camera.previousView[0].w;
-        float fade=smoothstep(cut,cut+max(.00001,.16*cut),score);
-        fade*=smoothstep(40.,82.,src.z)*(1.-smoothstep(1320.,1600.,src.z));
-        screenLights[i]=vec4(src,fade*seen/float(samples));
-        screenLightColors[i]=light/float(samples);
-    }
+	int count = 0;
+	for (int i = 0; i < SCENE_LAMPS; ++i) {
+		vec3 src = projectedLights[i].xyz;
+		if (projectedLights[i].w <= 0.0)
+			continue;
+		vec2 stepUV = clamp(2.4 / src.z, .003, .016) * vec2(abs(camera.lens.x / camera.lens.y), 1.0);
+		vec3 light = vec3(0.0);
+		float seen = 0.0;
+		const int samples = 48;
+		for (int j = 0; j < samples; ++j) {
+			float angle = 2.39996323 * float(j);
+			vec2 offset = vec2(cos(angle), sin(angle)) * sqrt((float(j)+.5) / float(samples));
+			vec2 p = src.xy + stepUV * offset;
+			float z = eyeDepth(textureLod(sceneDepth, p, 0.0).r);
+			float visible = 1.0 - smoothstep(3.0, max(10.0, .04 * src.z), abs(z - src.z));
+			vec3 c = clamp(textureLod(sceneColor, p, 0.0).rgb, 0.0, 1.3);
+			float weight = visible * smoothstep(.12, .54, dot(c, vec3(.21, .72, .07)));
+			light += weight * c;
+			seen += weight;
+		}
+		// Normalize colour by the visible area. Apply occlusion only once.
+		float coverage = seen * projectedLights[i].w / float(samples);
+		if (coverage > .002) {
+			uint radiance = packUnorm4x8(vec4(light / (1.3 * seen), coverage));
+			screenLights[count++] = uvec4(floatBitsToUint(src), radiance);
+		}
+	}
 }

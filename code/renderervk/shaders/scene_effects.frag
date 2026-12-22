@@ -35,9 +35,8 @@ layout(set = 2, binding = 0) uniform PLAYER_VELOCITY_SAMPLER playerVelocity;
 
 layout(location = 0) in vec2 frag_tex_coord;
 #ifndef OVA_HALF_DOF_GATHER
-layout(location = 1) flat in vec4 screenLights[6];
-layout(location = 7) flat in vec3 screenLightColors[6];
-layout(location = 13) flat in float sunCoverage;
+layout(location = 1) flat in uvec4 screenLights[SCENE_LAMPS];
+layout(location = 15) flat in float sunCoverage;
 #endif
 layout(location = 0) out vec4 out_color;
 
@@ -904,10 +903,12 @@ void sceneEffects() {
 		vec2 aspect = vec2(texel.y / texel.x, 1.0);
 		vec3 lampGlow = vec3(0.0);
 		float middle = mix(.62,1.,smoothstep(0.025, 0.14, length((frag_tex_coord - 0.5) * aspect)));
-		for (int source = 0; source < 6; ++source) {
-			vec4 screenLight = screenLights[source];
-			if (screenLight.w <= 0.0)
-				continue;
+		for (int source = 0; source < SCENE_LAMPS; ++source) {
+			uvec4 packedLight = screenLights[source];
+			if (packedLight.w == 0u)
+				break;
+			vec4 radiance = unpackUnorm4x8(packedLight.w);
+			vec4 screenLight = vec4(uintBitsToFloat(packedLight.xyz), radiance.a);
 			vec2 ray = screenLight.xy - frag_tex_coord;
 			float radius = length(ray * aspect);
 			if (radius >= 0.17)
@@ -917,7 +918,7 @@ void sceneEffects() {
 			float separation = distance - screenLight.z;
 			float softness = max(12.0, 0.045 * screenLight.z);
 			float geometry = smoothstep(-softness, 0.0, separation);
-			float visibility = screenLight.w * middle * geometry * smoothstep(0.02, 0.13, edge)
+			float visibility = screenLight.w * middle * geometry * smoothstep(0.0, 0.065, edge)
                 * (1.0 - smoothstep(.115, .17, radius));
 			if(visibility<.0001) continue;
             float shaft = 0.0;
@@ -935,7 +936,7 @@ void sceneEffects() {
 				shaft = 0.32 * lineOfSight * cone * falloff * rays;
 			}
 			float halo = 1.0 - smoothstep(0.012, 0.088, radius);
-			lampGlow += screenLightColors[source] * visibility * (shaft + flare * (.26 * halo +
+			lampGlow += (radiance.rgb * 1.3) * visibility * (shaft + flare * (.26 * halo +
                 .13 * exp(-abs(ray.y)*175. - abs(ray.x)*16.) + .055*exp(-100.*abs(radius-.065))));
 		}
 		out_color.rgb += lampGlow / (1.0 + 2.0 * max(lampGlow.r, max(lampGlow.g, lampGlow.b)));

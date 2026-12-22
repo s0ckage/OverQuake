@@ -838,6 +838,25 @@ def tube_region(weapon, p):
     return weapon == "plasma" and 300 <= x <= 1130 and y >= 115 and -70 <= z <= 325
 
 
+def rocket_fin_normal(p, face):
+    """Shared normals along the stock rocket fin ridge, across both UV charts."""
+    x, y, z = p
+    if not (1490 <= x <= 1725 and 82 <= z <= 99):
+        return None
+    # The barrel axis drifts slightly in fixed-point MD3 coordinates.
+    offset = y + 16 + .0055 * x
+    side = 1 if offset > 0 else -1
+    if face[0] >= .7 or face[1] * side <= .1:
+        return None  # Preserve the hard front cap and the inside of the vents.
+    if x <= 1502 and 178 <= abs(offset) <= 188:
+        return unit((-.55, .82 * side, .20))
+    if 1550 <= x <= 1570 and 265 <= abs(offset) <= 282:
+        return unit((-.54, .84 * side, .12))
+    if x >= 1710 and 288 <= abs(offset) <= 304:
+        return unit((-.12, side, .06))
+    return None
+
+
 def lathe_normal(weapon, p, face):
     """Analytic barrel field, independent of a UV cut or a long diagonal."""
     x, y, z = p
@@ -959,7 +978,8 @@ def weapon_charts(model, weapon):
             out = []
             for i in tri:
                 p = v[i][:3]
-                n = lathe_normal(weapon, p, planes[j]) or unit(sums[root((p, j))])
+                n = rocket_fin_normal(p, planes[j]) if weapon == "rocketl" else None
+                n = n or lathe_normal(weapon, p, planes[j]) or unit(sums[root((p, j))])
                 if dot(n, planes[j]) < .48:
                     n = planes[j]
                 code = encode_normal(n) if any(n) else v[i][3]

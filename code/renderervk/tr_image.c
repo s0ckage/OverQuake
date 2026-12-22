@@ -1591,8 +1591,35 @@ static int R_ReliefTap(const byte *y, int w, int h, int x, int row, int player) 
     return y[row*w+x];
 }
 
-static void R_BakeRelief(byte *dst, const byte *y, int w, int h, int player, int metal) {
+/* Suppress single-texel grain and JPEG ringing before interpreting diffuse
+ * colour as geometry. This separable binomial filter wraps at tile edges.
+ * Store 16ths of a luma step between passes to avoid quantising flat ramps. */
+static void R_ReliefFilter(const byte *src, byte *smooth, unsigned short *rows, int w, int h) {
+    int x, y;
+    for (y=0; y<h; ++y) {
+        const byte *p = src+y*w;
+        for (x=0; x<w; ++x)
+            rows[y*w+x] = (unsigned short)(6*p[x]+4*(p[(x+w-1)%w]+p[(x+1)%w])+
+                                           p[(x+w-2)%w]+p[(x+2)%w]);
+    }
+    for (y=0; y<h; ++y) {
+        const unsigned short *a=rows+((y+h-2)%h)*w, *b=rows+((y+h-1)%h)*w;
+        const unsigned short *c=rows+y*w, *d=rows+((y+1)%h)*w, *e=rows+((y+2)%h)*w;
+        for (x=0; x<w; ++x)
+            smooth[y*w+x] = (byte)((a[x]+4*(b[x]+d[x])+6*c[x]+e[x]+128)>>8);
+    }
+}
+
+static void R_BakeRelief(byte *dst, const byte *source, int w, int h, int player, int metal) {
     int x, row;
+    byte *smooth = NULL;
+    const byte *y = source;
+    if (!player) {
+        /* Reuse the as yet unwritten normal plane for the intermediate rows. */
+        smooth = ri.Malloc(w*h);
+        R_ReliefFilter(source,smooth,(unsigned short *)dst,w,h);
+        y = smooth;
+    }
     for (row=0; row<h; ++row) for (x=0; x<w; ++x) {
         const int i = row*w+x;
         byte *n = dst+4*i, *p = n+4*w*h;
@@ -1600,31 +1627,28 @@ static void R_BakeRelief(byte *dst, const byte *y, int w, int h, int player, int
         int l=SAMPLE(-1,0), r=SAMPLE(1,0), u=SAMPLE(0,-1), d=SAMPLE(0,1);
         int local = (l+r+u+d+SAMPLE(-3,0)+SAMPLE(3,0)+SAMPLE(0,-3)+SAMPLE(0,3)+4)/8;
         int cavity = MAX(-44, MIN(44, local-y[i]));
-        float k = player ? .0026f : .0034f;
-        float dx = k*(2*(l-r)+SAMPLE(-2,0)-SAMPLE(2,0));
-        float dy = k*(2*(u-d)+SAMPLE(0,-2)-SAMPLE(0,2));
-        float z;
-        if (!player) {
-            /* Average across the gradient. Long mortar lines survive, isolated
-             * high contrast grain should not become individual spikes. */
-            const int nw=SAMPLE(-1,-1), ne=SAMPLE(1,-1), sw=SAMPLE(-1,1), se=SAMPLE(1,1);
-            const int valleyX=l+r-2*y[i], valleyY=u+d-2*y[i];
-            const int ridge=MAX(0,MAX(MIN(valleyX,nw+ne+sw+se-2*(u+d)),
-                                      MIN(valleyY,nw+ne+sw+se-2*(l+r))));
-            const float noise=.012f*(abs(nw+se-ne-sw)+MIN(abs(valleyX),abs(valleyY)));
+        float dx, dy, z;
+        if (player) {
+            dx=.0026f*(2*(l-r)+SAMPLE(-2,0)-SAMPLE(2,0));
+            dy=.0026f*(2*(u-d)+SAMPLE(0,-2)-SAMPLE(0,2));
+        } else {
+            /* Keep persistent seams. Limit the slope of painted high-contrast
+             * stripes and keep noisy areas rough instead of mirror bright. */
+            const int grain=abs(source[i]-y[i]);
+            const float k=metal ? .00130f : .00155f;
             float gain;
-            dx=.0014f*((l-r)+.5f*(nw+sw-ne-se)+SAMPLE(-2,0)-SAMPLE(2,0));
-            dy=.0014f*((u-d)+.5f*(nw+ne-sw-se)+SAMPLE(0,-2)-SAMPLE(0,2));
-            gain=1.f/sqrtf(1.f+noise*noise+14.f*(dx*dx+dy*dy));
+            dx=k*(2*(l-r)+SAMPLE(-2,0)-SAMPLE(2,0));
+            dy=k*(2*(u-d)+SAMPLE(0,-2)-SAMPLE(0,2));
+            gain=1.f/sqrtf(1.f+(metal ? 32.f : 22.f)*(dx*dx+dy*dy));
             dx*=gain; dy*=gain;
-            /* Bias shallow, continuous grooves below the tile surface.
-             * Keep the signed height range small at grazing angles. */
-            cavity=MAX(-3,MIN(9,(local-y[i])/8+MIN(6,ridge/16)));
+            cavity=MAX(-3,MIN(8,(local-y[i])/3));
+            local=MAX(0,local-MIN(60,grain*2));
         }
         z = 127.f/sqrtf(1.f+dx*dx+dy*dy);
 #undef SAMPLE
-        n[0]=(byte)(128.f+dx*z); n[1]=(byte)(128.f+dy*z);
-        n[2]=(byte)(128.f+z);
+        n[0]=(byte)((player?128.f:128.5f)+dx*z);
+        n[1]=(byte)((player?128.f:128.5f)+dy*z);
+        n[2]=(byte)((player?128.f:128.5f)+z);
         n[3]=(byte)(metal?170:156);
         /* Bind the OVA relief field in the native OQ_AO / roughness / metal / height layout. */
         p[0]=(byte)(255-2*MAX(0,cavity));
@@ -1632,6 +1656,7 @@ static void R_BakeRelief(byte *dst, const byte *y, int w, int h, int player, int
         p[2]=metal?22:0;
         p[3]=(byte)(128-cavity*2);
     }
+    if (smooth) ri.Free(smooth);
 }
 
 /* Replacement models have their own UV layout. Only accept named body
@@ -1656,7 +1681,8 @@ static void R_OqSurfaceRelief(image_t *image, const byte *luma, int w, int h, qb
     byte *maps=ri.Malloc(count*8);
     const imgFlags_t flags=IMGFLAG_NOLIGHTSCALE|IMGFLAG_NO_COMPRESSION|IMGFLAG_MIPMAP|IMGFLAG_NOSCALE;
     const char *s=image->imgName;
-    int metal=weapon || Q_stristr(s,"metal") || Q_stristr(s,"steel") || Q_stristr(s,"chrome");
+    int metal=weapon || Q_stristr(s,"metal") || Q_stristr(s,"steel") || Q_stristr(s,"chrome") ||
+              Q_stristr(s,"plate") || Q_stristr(s,"grate");
     R_BakeRelief(maps,luma,w,h,weapon,metal);
     if (weapon) {
         int i;
@@ -1712,6 +1738,37 @@ static void R_LoadOqMaterial( image_t *image, const char *source )
 		ri.Free( normal );
 	if ( ormh )
 		ri.Free( ormh );
+}
+
+/* A few low-resolution floor photos already contain near-white grain.
+ * Only filter opaque, strongly speckled legacy metal. A single bold seam
+ * cannot pass the coverage test. Never touch the files on disk. */
+static void R_FilterFloorGrain(const char *name, byte *rgba, int w, int h) {
+    byte *src;
+    int x, y, c, noisy=0;
+    if (w<32 || h<32 || w>512 || h>512 ||
+        !Q_stristr(name,"floor/") || !Q_stristr(name,"metal") ||
+        !Q_stristr(name,".jpg")) return;
+    for (y=0; y<h; ++y) for (x=0; x<w; ++x) {
+        const byte *s=rgba+4*(y*w+x);
+        if (s[3]!=255) return;
+        if (x && y && x+1<w && y+1<h &&
+            abs(4*s[1]-s[-3]-s[5]-s[1-4*w]-s[1+4*w])>100) ++noisy;
+    }
+    if (noisy*3 < w*h) return;
+    src=ri.Malloc(w*h*4);
+    memcpy(src,rgba,w*h*4);
+    for (y=0; y<h; ++y) {
+        const byte *a=src+4*((y+h-1)%h)*w, *b=src+4*y*w, *d=src+4*((y+1)%h)*w;
+        for (x=0; x<w; ++x) {
+            int l=4*((x+w-1)%w), r=4*((x+1)%w), i=4*x;
+            for (c=0; c<3; ++c,++l,++r,++i) {
+                int ring=a[l]+a[r]+d[l]+d[r]+2*(b[l]+b[r]+a[i]+d[i]);
+                rgba[4*y*w+i]=(byte)((8*b[i]+ring+10)/20);
+            }
+        }
+    }
+    ri.Free(src);
 }
 
 image_t	*R_FindImageFile( const char *name, imgFlags_t flags )
@@ -1857,6 +1914,7 @@ image_t	*R_FindImageFile( const char *name, imgFlags_t flags )
                 luma[i]=(byte)((54*s[0]+183*s[1]+19*s[2]+128)>>8);
             }
         }
+        if (luma && !customWeapon) R_FilterFloorGrain(path,pic,width,height);
         if (r_neatWeapons->integer) R_WeaponDetail(name, pic, width, height);
         image=R_CreateImage(name,path,pic,width,height,flags);
         ri.Free(pic);

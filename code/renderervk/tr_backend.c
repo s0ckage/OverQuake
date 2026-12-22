@@ -492,6 +492,7 @@ static void RB_BeginDrawingView( void ) {
 
 	glState.faceCulling = -1;
 
+	// Reset once per view. Dynamic lights run before the sun shaft pass.
 	backEnd.skyRenderedThisView = qfalse;
 }
 
@@ -689,8 +690,6 @@ static void RB_RenderDrawSurfList( drawSurf_t *drawSurfs, int numDrawSurfs ) {
 static void RB_BeginDrawingLitSurfs( void )
 {
 	backEnd.projection2D = qfalse;
-
-	backEnd.skyRenderedThisView = qfalse;
 
 	SetViewportAndScissor();
 

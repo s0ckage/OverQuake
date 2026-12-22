@@ -8,7 +8,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "overquake/weapons"))
-from prepare_local_hq import lathe_normal
+from prepare_local_hq import lathe_normal, rocket_fin_normal
 
 
 class Cinema(unittest.TestCase):
@@ -35,6 +35,39 @@ class Cinema(unittest.TestCase):
         }.items():
             with self.subTest(setting=key):
                 self.assertEqual(rows[key][-1], value)
+
+    def test_rocket_fin_normals(self):
+        for side, points in ((1, [(1498,160,91), (1561,252,95), (1720,275,95)]),
+                             (-1, [(1496,-203,86), (1559,-295,87), (1717,-320,87)])):
+            for p in points:
+                with self.subTest(point=p):
+                    top = rocket_fin_normal(p, (-.45, side*.30, .84))
+                    bottom = rocket_fin_normal(p, (-.26, side*.55, -.79))
+                    self.assertIsNotNone(top)
+                    self.assertEqual(top, bottom)
+                    self.assertAlmostEqual(math.hypot(*top), 1)
+                    self.assertIsNone(rocket_fin_normal(p, (.94, side*.34, .05)))
+                    self.assertIsNone(rocket_fin_normal(p, (0, -side, 0)))
+        self.assertIsNone(rocket_fin_normal((1600,146,154), (0,.93,.36)))
+
+    def test_sky_survives_dynamic_light_passes(self):
+        backend = (ROOT / "code/renderervk/tr_backend.c").read_text()
+        resets = re.findall(r'backEnd\.skyRenderedThisView\s*=\s*qfalse', backend)
+        self.assertEqual(len(resets), 1)
+        begin = backend.split("void RB_BeginDrawingView(", 1)[1].split("\n}", 1)[0]
+        self.assertIn(resets[0], begin)
+
+    def test_lamp_interface(self):
+        vk = ROOT / "code/renderervk"
+        defs = (vk / "shaders/scene_effects_params.glsl").read_text()
+        count = int(re.search(r'SCENE_LAMPS\s*=\s*(\d+)', defs)[1])
+        self.assertGreaterEqual(count, 12)  # Two rows on Overkill.
+        self.assertLessEqual(count + 2, 16)  # Also UV and solar coverage.
+        self.assertRegex((vk / "vk_lamps.h").read_text(), rf'#define VK_SCENE_LAMPS {count}\b')
+        for stage in ("vert", "frag"):
+            code = (vk / f"shaders/scene_effects.{stage}").read_text()
+            self.assertIn("uvec4 screenLights[SCENE_LAMPS]", code)
+            self.assertRegex(code, rf'location\s*=\s*{count+1}\).*float sunCoverage;')
 
     def test_barrel_seams(self):
         a = lathe_normal("rocketl", (1600, 146, 154), (0, .93, .36))
