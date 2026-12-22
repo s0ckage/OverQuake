@@ -127,14 +127,17 @@ int main(void) {
     const char *names[]={"r_gamma","r_bloomSceneIntensity","r_contrast","r_mapGreyScale",
         "r_overBrightBits","r_mapOverBrightBits","r_enablePostProcess",
         "r_enableColorCorrect","r_enableBloom","r_bloomBrightThreshold"};
-    const double expected[]={1.25,0.4,0.9,0.2,3,3,1,1,1,1};
+    const double expected[]={1.25,0.4,0.9,0,3,3,1,1,1,1};
     for(int path=1;path<=4;path*=2) for(int id=GFX_VISIBILITY;id<=GFX_BALANCED;id++)
       for(int i=0;i<10;i++){
         int found=0;
         for(size_t j=0;j<sizeof(gfxOptions)/sizeof(gfxOptions[0]);j++){
             const gfxOption_t *o=&gfxOptions[j];
             if((o->paths&path) && !Q_stricmp(o->name,names[i])){
-                assert(atof(Gfx_Value(o,id,path))==expected[i]);
+                if(!Q_stricmp(o->name,"r_mapGreyScale")) {
+                    for(int preset=1;preset<=GFX_BALANCED;preset++)
+                        assert(!*Gfx_Value(o,preset,path));
+                } else assert(atof(Gfx_Value(o,id,path))==expected[i]);
                 if(i>=6 && i<=8) assert(atof(Gfx_Value(o,GFX_COMPETITIVE,path))==0);
                 if(i>=6 && i<=8) assert(atof(Gfx_Value(o,GFX_CINEMA,path))==1);
                 found++;

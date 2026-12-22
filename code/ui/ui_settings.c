@@ -226,7 +226,8 @@ static int ST_PendingInt(const char *name) {
 
 static qboolean ST_SceneSwitch(const char *name) {
     return !Q_stricmp(name,"r_vkScreenSpaceReflections") || !Q_stricmp(name,"r_vkDepthOfField") ||
-           !Q_stricmp(name,"r_vkSSAO") || !Q_stricmp(name,"r_vkSunRays") || !Q_stricmp(name,"r_oqFXAA");
+           !Q_stricmp(name,"r_vkSSAO") || !Q_stricmp(name,"r_vkSunRays") || !Q_stricmp(name,"r_oqFXAA") ||
+           !Q_stricmp(name,"r_adaptiveSharpening");
 }
 
 /* Read the effective option, including changes waiting for Apply. Keep
@@ -236,7 +237,6 @@ static qboolean ST_VideoSuppressed(const char *key) {
     if (!Q_stricmp(key,"r_ext_supersample")) return ST_PendingInt("r_renderScale")!=0;
     if (!Q_stricmp(key,"r_enableBloom") || !Q_stricmp(key,"r_enableColorCorrect"))
         return !ST_PendingInt("r_enablePostProcess");
-    if (!Q_stricmp(key,"r_bloom")) return ST_PendingInt("r_enablePostProcess") && ST_PendingInt("r_enableBloom");
     if (st.backend==1) {
         if (!Q_stricmp(key,"r_ext_multisample")) return ST_PendingInt("r_oqScene")!=0;
         if (ST_SceneSwitch(key) || !Q_stricmp(key,"r_colorGrade") || !Q_stricmp(key,"r_oqContactShadows"))
@@ -321,12 +321,10 @@ static void ST_Set(int i, const char* value) {
         }
         if (!Q_stricmp(name,"r_enableBloom") && st.backend!=2)
             trap_Cvar_Set("r_bloom","0"); // Disabling bloom must not reactivate the fallback.
-        if (!Q_stricmp(name,"r_bloom") && atoi(value))
-            trap_Cvar_Set("r_enableBloom","0");
         if (atoi(value) && (!Q_stricmp(name,"r_enableBloom") || !Q_stricmp(name,"r_enableColorCorrect") ||
-                            !Q_stricmp(name,"r_enablePostProcess") || !Q_stricmp(name,"r_bloom"))) {
+                            !Q_stricmp(name,"r_enablePostProcess"))) {
             trap_Cvar_Set(st.backend==2 ? "r_ext_framebuffer_object" : "r_fbo","1");
-            if (Q_stricmp(name,"r_bloom") && Q_stricmp(name,"r_enablePostProcess"))
+            if (Q_stricmp(name,"r_enablePostProcess"))
                 trap_Cvar_Set("r_enablePostProcess","1");
         }
         if (st.backend==1 && !Q_stricmp(name,"r_oqMaterials") && atoi(value))

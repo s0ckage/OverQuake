@@ -45,7 +45,7 @@ static struct {
     VkPipelineLayout layout;
     qboolean supported, reported;
 } oqfx;
-static cvar_t *fx,*oqAA,*contactPower,*focus,*dof,*focusDistance,*transition,*ao,*aoPower,*ssr,*gloss,*rays,*rayPower,*flarePower,*grade,*strength;
+static cvar_t *fx,*oqAA,*oqSharpen,*contactPower,*focus,*dof,*focusDistance,*transition,*ao,*aoPower,*ssr,*gloss,*rays,*rayPower,*flarePower,*grade,*strength;
 static cvar_t *OQ_Option(const char *name,const char *value,const char *maxValue) {
     cvar_t *c=ri.Cvar_Get(name,value,CVAR_ARCHIVE);
     RI_Cvar_CheckRange(c,"0",maxValue,CV_INTEGER);
@@ -53,6 +53,13 @@ static cvar_t *OQ_Option(const char *name,const char *value,const char *maxValue
 }
 void OQ_InitEffects(void) {
     fx=ri.Cvar_Get("r_oqScene","1",CVAR_ARCHIVE|CVAR_LATCH);
+    ri.Cvar_Get("r_oqWeaponMapsActive","0",CVAR_ROM|CVAR_TEMP);
+    ri.Cvar_Get("r_oqMaterialsActive","0",CVAR_ROM|CVAR_TEMP);
+    ri.Cvar_Get("r_oqReflectionsActive","0",CVAR_ROM|CVAR_TEMP);
+    ri.Cvar_SetValue("r_oqWeaponMapsActive",0);
+    ri.Cvar_SetValue("r_oqMaterialsActive",0);
+    ri.Cvar_SetValue("r_oqReflectionsActive",0);
+    oqSharpen=OQ_Option("r_adaptiveSharpening","0","1");
     oqAA=OQ_Option("r_oqFXAA","0","1");
     contactPower=OQ_Option("r_oqContactShadows","0","100");
     focus=OQ_Option("r_vkDepthOfField","1","1");
@@ -9052,7 +9059,7 @@ void OQ_SceneEffects(void) {
     effects.depthProjection[3]=ssr->integer?gloss->integer*.01f:0;
     VectorSet(effects.reflectionView,-view->or.axis[1][2],view->or.axis[2][2],view->or.axis[0][2]);
     effects.reflectionView[3]=grade->integer==3?strength->integer*.01f:grade->integer==4?-strength->integer*.01f:0;
-    effects.focusSettings=128u|(focus->integer?dof->integer:0)|(r_flares->integer?(flarePower->integer<<16):0);
+    effects.focusSettings=128u|(oqSharpen->integer ? 1u << 14 : 0u)|(focus->integer?dof->integer:0)|(r_flares->integer?(flarePower->integer<<16):0);
     effects.focusMotion=((uint32_t)focusDistance->integer<<7)|((uint32_t)transition->integer<<19);
     effects.atmosphere = (oqAA->integer ? 1u << 31 : 0u)
         | ((uint32_t)contactPower->integer << 24)
@@ -9108,9 +9115,16 @@ void OQ_SceneEffects(void) {
     qvkCmdDraw(cb,4,1,0,0);
     vk.cmd->last_pipeline=VK_NULL_HANDLE;
     vk.cmd->depth_range=DEPTH_RANGE_COUNT;
+    if(!oqfx.reported || ssr->modified || gloss->modified) {
+        ri.Cvar_SetValue("r_oqMaterialsActive",VK_UseMaterialMaps());
+        ri.Cvar_SetValue("r_oqReflectionsActive",effects.depthProjection[3]>0);
+        ssr->modified=gloss->modified=qfalse;
+    }
     if(!oqfx.reported) {
         ri.Printf(PRINT_DEVELOPER,"OQ Vulkan scene active: DOF %d SSR %d AO %d grade %d rays %d flares %d FXAA %d\n",
             focus->integer,ssr->integer,ao->integer,grade->integer,rays->integer,r_flares->integer,oqAA->integer);
+        ri.Printf(PRINT_DEVELOPER,"OQ material maps: %d, generated surfaces: %d, reflection strength: %.2f\n",
+            VK_UseMaterialMaps(),tr.oqReliefCount,effects.depthProjection[3]);
         oqfx.reported=qtrue;
     }
 }

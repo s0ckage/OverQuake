@@ -8,7 +8,7 @@
 #define USE_CL1
 #endif
 
-#if defined (USE_FOG) || defined (USE_ENT_COLOR)
+#if defined (USE_FOG) || defined (USE_ENT_COLOR) || defined (MODEL_FINISH)
 layout(set = 0, binding = 0) uniform UBO {
 	vec4 eyePos;
 #ifdef USE_ENT_COLOR
@@ -208,6 +208,10 @@ vec3 finishSurface(vec3 colour, vec2 uv) {
     vec3 perturb=(u*slope.x+t*slope.y)*inversesqrt(max(1e-16,max(dot(u,u),dot(t,t))));
     vec3 surface=normalize(n+perturb);
     vec3 key=normalize(vec3(.38,-.42,.82));
+#if defined(MODEL_FINISH) && !defined(USE_ENT_COLOR)
+    if (lightPos.w > .5 && dot(lightPos.xyz,lightPos.xyz) > .001)
+        key = normalize(lightPos.xyz);
+#endif
     float change=dot(surface-n,key);
     float intensity=smoothstep(.018,.22,max(colour.r,max(colour.g,colour.b)));
     float nv=clamp(dot(v,surface),0.,1.);
@@ -217,15 +221,15 @@ vec3 finishSurface(vec3 colour, vec2 uv) {
 #ifdef MODEL_FINISH
     float footprint=length(fwidth(reflect(-v,surface)));
     if(prepared){
-        // Broad, view-dependent sky and floor bands on machined metal.
+        // Soft material lobe aligned with the local lighting direction.
         vec3 reflection=reflect(-v,surface);
         // Broaden the reflection on minified facets instead of sharpening
         // their highlights into a row of flickering specks.
         float width=.105+.40*rough+min(.17,footprint*.32);
-        float band=exp(-pow(abs(reflection.z-.43)/width,2.));
-        float rim=exp(-pow(abs(reflection.z+.34)/(width*1.45),2.));
+        float band=pow(max(0.,dot(reflection,key)),mix(14.,2.,width));
+        float rim=smoothstep(.1,.95,dot(surface,key));
         float polish=(1.-rough)*(.26+.88*orm.b)*orm.r;
-        float sheen=polish*(.53*band+.22*rim+.12*fresnel)*(.64+4.6*gloss);
+        float sheen=polish*(.39*band+.14*rim+.08*fresnel)*(.60+3.4*gloss);
         shine+=sheen/(1.+.66*sheen);
     }
 #else

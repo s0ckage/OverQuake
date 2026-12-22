@@ -73,6 +73,12 @@ float skyVisibility(vec2 uv) {
 float spatialPhase() {
     return fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056,.00583715))));
 }
+// The screen-space edge of a roof should roll off over a few pixels.
+float skyRim(vec2 uv, vec2 texel) {
+    vec2 d = texel * 2.5;
+    return .25 * (skyVisibility(uv+d) + skyVisibility(uv-d) +
+                  skyVisibility(uv+vec2(d.x,-d.y)) + skyVisibility(uv+vec2(-d.x,d.y)));
+}
 float sunShaftVisibility(vec2 uv, vec2 ray) {
     float sum = 0.0, jitter = spatialPhase();
     for(int i=0; i<16; ++i) {
@@ -344,6 +350,15 @@ vec3 sceneReflection(vec3 base, vec3 start, vec3 normal, vec2 inner, float conti
 		// establish an interval for a hit behind its silhouette.
 		if (scene < 32.0)
 			break;
+		// A pickup between the eye and a receding floor ray is not a
+		// receiver. Step past a short silhouette, then require a fresh
+		// visible interval before accepting any background intersection.
+		if (floorResponse > 0.5 && ray.z > 0.0 && scene + 2.0 < depth) {
+			inFront = false;
+			if (++occludedProbes > 4)
+				break;
+			continue;
+		}
 		if (point.z < scene) {
 			inFront = true;
 			occludedProbes = 0;
@@ -382,8 +397,13 @@ vec3 sceneReflection(vec3 base, vec3 start, vec3 normal, vec2 inner, float conti
 			return base;
 		float thickness = min(12.0, 2.0 + scene * 0.012 + min(stepSpan * 0.035, 1.25));
 		float crossing = 1.0 - smoothstep(thickness * 0.30, thickness, point.z - scene);
-		if (crossing < 0.01)
+		if (crossing < 0.01) {
+			// A discontinuity can also fall inside the bisection interval.
+			// Skip its near side without treating it as a solid mirror hit.
+			if (floorResponse > 0.5 && ray.z > 0.0 && scene + 2.0 < depth)
+				continue;
 			return base;
+		}
         // Perspective-correct depth is affine on a single plane. Curvature
         // across opposite samples rejects silhouettes without rejecting steep walls.
         vec2 hx = vec2(texelSize.x, 0.0);
@@ -529,7 +549,7 @@ vec3 sceneReflection(vec3 base, vec3 start, vec3 normal, vec2 inner, float conti
 		// dielectric floors the linear highlight alone loses all local
 		// contrast after grading. Blend a bounded fraction of the same
 		// valid hit, keeping the authored specular colour and probe mask.
-		float finish = floorResponse * high * replacementConfidence;
+		float finish = floorResponse * high * replacementConfidence * smoothstep(0.36, 0.89, roughnessResponse);
 		float spec = max(materialFresnel.r, max(materialFresnel.g, materialFresnel.b));
 		float reflectedFraction = finish * smoothstep(0.004, 0.045, spec) * (0.44 + 0.32 * grazing);
 		withSsr = mix(withSsr, clamp(reflectedLight, 0.58 * unreflected, unreflected + 0.38), reflectedFraction);
@@ -540,9 +560,9 @@ vec3 sceneReflection(vec3 base, vec3 start, vec3 normal, vec2 inner, float conti
 	// Compress exceptional highlights uniformly across channels. Ordinary
 	// reflected objects keep their color, including darker silhouettes.
 	float baseLight = dot(base, vec3(0.2126, 0.7152, 0.0722));
-	float contrast = mix(0.23, 0.38, floorResponse) + baseLight * 0.30;
+	float contrast = mix(0.20, 0.25, floorResponse) + baseLight * 0.20;
 	float highlight = max(max(delta.r, delta.g), delta.b);
-	delta *= contrast / max(contrast, highlight);
+	delta *= contrast / (contrast + max(0.0, highlight));
 	// A nearby crossing or a depth silhouette is weak evidence for
 	// removing light from the receiver. Preserve positive reflected
 	// radiance while limiting the dark contact contour.
@@ -673,11 +693,16 @@ vec3 cinemaGrade(vec3 color, float strength) {
 	float tone = clamp(y, 0.0, 1.0);
 	float shadows = (1.0 - smoothstep(0.12, 0.50, tone)) * smoothstep(0.015, 0.14, tone);
 	float warmth = smoothstep(0.22, 0.68, tone) * (1.0 - smoothstep(0.76, 1.05, tone));
-	vec3 graded = filmChroma(color,y,0.48);
-	graded *= vec3(1.0 - 0.14 * shadows + 0.095 * warmth, 1.0 + 0.04 * warmth,
-	               1.0 + 0.17 * shadows - 0.08 * warmth);
-	graded += vec3(0.18 * tone * (tone - 0.35) * (1.0 - tone));
-	return mix(color, max(graded, 0.0), strength);
+	// Keep stone and metal neutral. Restore low-chroma midtones and
+    // compress the shoulder by luminance to avoid clipping individual hues.
+    vec3 graded = filmChroma(color,y,0.24);
+    graded = mix(vec3(y),graded,1.0 + 0.14 * warmth);
+    graded *= vec3(1.0 - 0.065 * shadows + 0.065 * warmth, 1.0 + 0.016 * warmth,
+                   1.0 + 0.085 * shadows - 0.060 * warmth);
+    graded += vec3(0.23 * tone * (tone - 0.43) * (1.0 - tone));
+    float excess = max(0.0,y - 0.72);
+    graded *= (0.72 + excess / (1.0 + 1.5 * excess)) / max(0.72,y);
+    return mix(color, max(graded, 0.0), strength);
 }
 
 vec3 technicolorGrade(vec3 color, float strength) {
@@ -699,7 +724,7 @@ vec3 technicolorGrade(vec3 color, float strength) {
 
 // Contrast-adaptive directional edge filter on the HDR scene before UI.
 float oqLuma(vec3 c){return sqrt(max(0.,dot(c,vec3(.2126,.7152,.0722))));}
-vec3 oqEdgeAA(vec2 uv,vec2 t,vec3 center){
+vec3 oqEdgeAA(vec2 uv,vec2 t,vec3 center,bool aa,bool sharpen){
     float nw=oqLuma(textureLod(sceneColor,uv-t,0.).rgb);
     float ne=oqLuma(textureLod(sceneColor,uv+t*vec2(1,-1),0.).rgb);
     float sw=oqLuma(textureLod(sceneColor,uv+t*vec2(-1,1),0.).rgb);
@@ -707,7 +732,14 @@ vec3 oqEdgeAA(vec2 uv,vec2 t,vec3 center){
     float m=oqLuma(center);
     float lo=min(m,min(min(nw,ne),min(sw,se)));
     float hi=max(m,max(max(nw,ne),max(sw,se)));
-    if(hi-lo<max(.026,hi*.12)) return center;
+    // Reuse the edge taps and preserve hue. Suppress halos at high contrast.
+    if (sharpen && m > .0001) {
+        float detail=m-.25*(nw+ne+sw+se);
+        float gain=.32*(1.-smoothstep(.06,.20,hi-lo));
+        float goal=clamp(m+gain*detail,lo,hi);
+        center*=clamp(goal*goal/(m*m),.88,1.12);
+    }
+    if(!aa || hi-lo<max(.026,hi*.12)) return center;
     vec2 dir=vec2(sw+se-nw-ne,nw+sw-ne-se);
     float bias=max(.008,(nw+ne+sw+se)*.03125);
     dir=clamp(dir/(min(abs(dir.x),abs(dir.y))+bias),-6.,6.)*t;
@@ -721,7 +753,9 @@ void sceneEffects() {
 	float centerDepth = textureLod(sceneDepth, frag_tex_coord, 0.0).r;
 	float distance = eyeDepth(centerDepth);
 	vec2 texel = 1.0 / vec2(textureSize(sceneColor, 0));
-	if ((uint(camera.atmosphere) & (1u << 31)) != 0u) out_color.rgb=oqEdgeAA(frag_tex_coord,texel,out_color.rgb);
+	bool aa=(uint(camera.atmosphere) & (1u << 31)) != 0u;
+    bool sharpen=(camera.focusSettings & (1u << 14)) != 0u;
+    if(aa || sharpen) out_color.rgb=oqEdgeAA(frag_tex_coord,texel,out_color.rgb,aa,sharpen);
     vec3 color = out_color.rgb * 2.0;
 	float weight = 2.0;
 	uint focusSettings = camera.focusSettings;
@@ -737,7 +771,7 @@ void sceneEffects() {
 		float coc = max(0.0, 1.0 - focusDistance / distance);
 		float blurStart = max(focusDistance, 256.0);
 		float farFade = smoothstep(0.0, transitionDistance, distance - blurStart);
-		float radius = 27.5 * focus * (raceView ? 0.72 : 1.0) * coc * farFade;
+		float radius = 22.0 * focus * (raceView ? 0.72 : 1.0) * coc * farFade;
 		radius *= clamp(1.0 / (texel.y * 1080.0), 0.65, 1.7);
 		// Keep the line of aim clearer than the distant peripheral scene.
 		vec2 fromAim = (frag_tex_coord - 0.5) * vec2(texel.y / texel.x, 1.0);
@@ -755,7 +789,7 @@ void sceneEffects() {
 			if (halfBlend < 1.0) {
 #endif
 			vec2 radial = frag_tex_coord - 0.5;
-			float fringe = float((focusSettings >> 8) & 127u) * 0.01 * smoothstep(1.0, 5.0, radius);
+			float fringe = float((focusSettings >> 8) & 63u) * 0.01 * smoothstep(1.0, 5.0, radius);
 			float centerWeight;
 			float aperture = smoothstep(0.5, 1.35, radius);
 			// Vogel disk with Gaussian apodization. Rotation is stable across frames.
@@ -883,7 +917,8 @@ void sceneEffects() {
 			float separation = distance - screenLight.z;
 			float softness = max(12.0, 0.045 * screenLight.z);
 			float geometry = smoothstep(-softness, 0.0, separation);
-			float visibility = screenLight.w * middle * geometry * smoothstep(0.02, 0.13, edge);
+			float visibility = screenLight.w * middle * geometry * smoothstep(0.02, 0.13, edge)
+                * (1.0 - smoothstep(.115, .17, radius));
 			if(visibility<.0001) continue;
             float shaft = 0.0;
 			float cone = 1.0 - smoothstep(0.035, 0.17, radius);
@@ -920,14 +955,17 @@ void sceneEffects() {
 			uint packedSun = uint(camera.previousView[3].w);
 			vec3 sunRadiance = vec3(packedSun & 255u, (packedSun >> 8) & 255u,
 				(packedSun >> 16) & 255u) / 255.0;
-			if (rays > 0.0 && aperture > 0.0 && cone > 0.0 && distance > 256.0) {
+			float farMask = smoothstep(192.0, 384.0, distance);
+            float skyEdge = skyRim(frag_tex_coord, texel);
+            float shafts = mix(smoothstep(256.0, 960.0, distance), skyEdge, .34);
+            if (rays > 0.0 && aperture > 0.0 && cone > 0.0 && shafts > 0.0) {
 				float openSky = sunShaftVisibility(frag_tex_coord, ray);
 				// Normalize the Henyey-Greenstein lobe to unit forward response.
 				float angle = clamp(dot(normalize(eyePosition(frag_tex_coord, distance)), sunDirection), -1.0, 1.0);
 				float lobe = inversesqrt(1.3025 - 1.10 * angle);
 				float forwardScatter = 0.091125 * lobe * lobe * lobe;
 				out_color.rgb += sunRadiance * (0.67 * rays * aperture * cone * openSky)
-					* (0.50 + 0.50 * forwardScatter) * smoothstep(256.0, 960.0, distance);
+					* (0.50 + 0.50 * forwardScatter) * shafts;
 			}
 			if (flare > 0.0 && aperture > 0.0) {
                 aperture *= smoothstep(-.025,.065,edge);
@@ -940,7 +978,7 @@ void sceneEffects() {
 				out_color.rgb += sunRadiance * (.28 * halo + vec3(.08,.135,.18)*ghost +
                     vec3(.14,.08,.035)*exp(-120.*abs(length(pixel+lensAxis*1.24)-.037)) +
                     vec3(.14,.16,.21)*exp(-abs(ray.y)*141.-abs(ray.x)*10.))
-					* flare * aperture * edge * aimFade * smoothstep(192.0, 384.0, distance);
+					* flare * aperture * edge * aimFade * mix(farMask, skyEdge, .25);
 			}
 		}
 	}

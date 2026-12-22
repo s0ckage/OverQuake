@@ -1611,14 +1611,15 @@ static void R_BakeRelief(byte *dst, const byte *y, int w, int h, int player, int
             const int valleyX=l+r-2*y[i], valleyY=u+d-2*y[i];
             const int ridge=MAX(0,MAX(MIN(valleyX,nw+ne+sw+se-2*(u+d)),
                                       MIN(valleyY,nw+ne+sw+se-2*(l+r))));
+            const float noise=.012f*(abs(nw+se-ne-sw)+MIN(abs(valleyX),abs(valleyY)));
             float gain;
-            dx=.0026f*((l-r)+.5f*(nw+sw-ne-se)+SAMPLE(-2,0)-SAMPLE(2,0));
-            dy=.0026f*((u-d)+.5f*(nw+ne-sw-se)+SAMPLE(0,-2)-SAMPLE(0,2));
-            gain=1.f/sqrtf(1.f+2.4f*(dx*dx+dy*dy));
+            dx=.0014f*((l-r)+.5f*(nw+sw-ne-se)+SAMPLE(-2,0)-SAMPLE(2,0));
+            dy=.0014f*((u-d)+.5f*(nw+ne-sw-se)+SAMPLE(0,-2)-SAMPLE(0,2));
+            gain=1.f/sqrtf(1.f+noise*noise+14.f*(dx*dx+dy*dy));
             dx*=gain; dy*=gain;
             /* Bias shallow, continuous grooves below the tile surface.
              * Keep the signed height range small at grazing angles. */
-            cavity=MAX(-12,MIN(23,(local-y[i])/3+MIN(12,ridge/10)));
+            cavity=MAX(-3,MIN(9,(local-y[i])/8+MIN(6,ridge/16)));
         }
         z = 127.f/sqrtf(1.f+dx*dx+dy*dy);
 #undef SAMPLE
@@ -1627,27 +1628,55 @@ static void R_BakeRelief(byte *dst, const byte *y, int w, int h, int player, int
         n[3]=(byte)(metal?170:156);
         /* Bind the OVA relief field in the native OQ_AO / roughness / metal / height layout. */
         p[0]=(byte)(255-2*MAX(0,cavity));
-        p[1]=(byte)(255-((metal?106:40)+y[i]/6-cavity/2));
+        p[1]=(byte)(255-((metal?90:32)+local/10-cavity/2));
         p[2]=metal?22:0;
         p[3]=(byte)(128-cavity*2);
     }
 }
 
-static void R_OqWorldRelief(image_t *image, const byte *luma, int w, int h) {
+/* Replacement models have their own UV layout. Only accept named body
+ * atlases and never apply stock companion images to a different mesh. */
+static qboolean R_CustomWeaponAtlas(const char *name) {
+    static const char *const weapons[] = {
+        "gauntlet","machinegun","shotgun","grenadel","rocketl","lightning","railgun","plasma","bfg"
+    };
+    char leaf[MAX_QPATH];
+    unsigned i;
+    if (Q_stricmpn(name,"models/",7) || !Q_stricmpn(name,"models/weapons2/",16) ||
+        !Q_stricmpn(name,"models/players/",15)) return qfalse;
+    COM_StripExtension(strrchr(name,'/')+1,leaf,sizeof(leaf));
+    for (i=0; i<ARRAY_LEN(weapons); ++i)
+        if (!Q_stricmp(leaf,weapons[i])) return qtrue;
+    return qfalse;
+}
+
+static void R_OqSurfaceRelief(image_t *image, const byte *luma, int w, int h, qboolean weapon) {
     int count=w*h;
     char name[MAX_QPATH];
     byte *maps=ri.Malloc(count*8);
     const imgFlags_t flags=IMGFLAG_NOLIGHTSCALE|IMGFLAG_NO_COMPRESSION|IMGFLAG_MIPMAP|IMGFLAG_NOSCALE;
     const char *s=image->imgName;
-    int metal=Q_stristr(s,"metal") || Q_stristr(s,"steel") || Q_stristr(s,"chrome");
-    R_BakeRelief(maps,luma,w,h,0,metal);
+    int metal=weapon || Q_stristr(s,"metal") || Q_stristr(s,"steel") || Q_stristr(s,"chrome");
+    R_BakeRelief(maps,luma,w,h,weapon,metal);
+    if (weapon) {
+        int i;
+        for (i=0;i<count;++i) {
+            byte *p=maps+4*(count+i);
+            p[1]=(byte)Com_Clamp(110,205,170-luma[i]/3+(128-p[3])/3);
+            p[2]=114;
+            maps[4*i+3]=185;
+        }
+    }
     Com_sprintf(name,sizeof(name),"*oq_relief_n%d",tr.numImages);
     image->oqNormal=R_CreateImage(name,NULL,maps,w,h,flags);
     Com_sprintf(name,sizeof(name),"*oq_relief_m%d",tr.numImages);
     image->oqOrmh=R_CreateImage(name,NULL,maps+4*count,w,h,flags);
     ri.Free(maps);
-    tr.oqReliefBytes+=count*11;
-    tr.oqReliefCount++;
+    if (weapon) tr.oqWeaponReliefBytes+=count*11;
+    else {
+        tr.oqReliefBytes+=count*11;
+        tr.oqReliefCount++;
+    }
 }
 
 static void R_LoadOqMaterial( image_t *image, const char *source )
@@ -1790,9 +1819,31 @@ image_t	*R_FindImageFile( const char *name, imgFlags_t flags )
         char path[MAX_QPATH];
         int i;
         const qboolean materials=(VK_UseMaterialMaps() || (r_oqMaterials->integer && !Q_stricmpn(name,"models/weapons2/",16))) && !(flags & (IMGFLAG_LIGHTMAP|IMGFLAG_UI));
+        int reliefWidth=width, reliefHeight=height;
+        const qboolean customWeapon=materials && r_oqMaterials->integer && R_CustomWeaponAtlas(name);
         Q_strncpyz(path,localName?localName:name,sizeof(path));
+        if (customWeapon && width>=32 && height>=32 && width<=2048 && height<=2048 &&
+            tr.numImages+3<MAX_DRAWIMAGES) {
+            // Limit storage for replacement skins independently of map materials.
+            int step=1;
+            while (width/step>512 || height/step>512) step*=2;
+            reliefWidth=width/step;
+            reliefHeight=height/step;
+            if (tr.oqWeaponReliefBytes+reliefWidth*reliefHeight*11<=24*1024*1024) {
+                luma=ri.Malloc(reliefWidth*reliefHeight);
+                for (i=0;i<reliefWidth*reliefHeight;++i) {
+                    int x,y,sum=0;
+                    const byte *block=pic+4*step*((i/reliefWidth)*width+i%reliefWidth);
+                    for(y=0;y<step;++y) for(x=0;x<step;++x) {
+                        const byte *s=block+4*(y*width+x);
+                        sum+=54*s[0]+183*s[1]+19*s[2];
+                    }
+                    luma[i]=(byte)(sum/(step*step*256));
+                }
+            }
+        }
         // Upload32 can overwrite the source. Save only luminance, once per opaque map image.
-        if(materials && !r_picmip->integer && tr.mapLoading && !blur && !Q_stricmpn(path,"textures/",9) &&
+        if(!customWeapon && materials && !r_picmip->integer && tr.mapLoading && !blur && !Q_stricmpn(path,"textures/",9) &&
            width>=16 && height>=16 && width<=2048 && height<=2048 &&
            tr.numImages+3<MAX_DRAWIMAGES && tr.oqReliefCount<384 &&
            tr.oqReliefBytes+width*height*11<=48*1024*1024 &&
@@ -1807,11 +1858,11 @@ image_t	*R_FindImageFile( const char *name, imgFlags_t flags )
             }
         }
         if (r_neatWeapons->integer) R_WeaponDetail(name, pic, width, height);
-    image=R_CreateImage(name,path,pic,width,height,flags);
+        image=R_CreateImage(name,path,pic,width,height,flags);
         ri.Free(pic);
         if(materials && tr.numImages+2<MAX_DRAWIMAGES) R_LoadOqMaterial(image,path);
         if(luma) {
-            if(!image->oqNormal && !image->oqOrmh) R_OqWorldRelief(image,luma,width,height);
+            if(!image->oqNormal && !image->oqOrmh) R_OqSurfaceRelief(image,luma,reliefWidth,reliefHeight,customWeapon);
             ri.Free(luma);
         }
     }

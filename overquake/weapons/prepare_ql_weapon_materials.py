@@ -397,6 +397,10 @@ def bake(parts, name, finish):
             reflect *= .78
             relief *= .52
             metal *= .86
+        elif "/rocketl/" in name:
+            # Avoid a needle of reflected light on the stamped side plates.
+            rough = max(.51, rough)
+            relief *= .64
         reflect = min(.096, reflect) * (1. - (.16 if exposed else .36) * cavity)
         nx, ny = nx * relief * .76, ny * relief * .76
         inv = 1 / sqrt(1 + nx * nx + ny * ny)

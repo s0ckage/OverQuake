@@ -841,6 +841,9 @@ def tube_region(weapon, p):
 def lathe_normal(weapon, p, face):
     """Analytic barrel field, independent of a UV cut or a long diagonal."""
     x, y, z = p
+    if weapon == "shotgun" and 840 <= x <= 1230 and abs(y+21) <= 2 and 176 <= z <= 183 and face[2] > .8:
+        # The shallow groove between the barrels is one continuous trough.
+        return (0., 0., 1.)
     if weapon == "shotgun" and x >= 840 and z >= 120 and abs(y + 21) >= 19:
         side = 1 if y > -21 else -1
         dy = abs(y + 21) - 78
@@ -860,6 +863,13 @@ def lathe_normal(weapon, p, face):
         slope = .0055 if rocket else .006
         dy = y + (16 if rocket else 24) + x * slope
         dz = z - (89 if rocket else 184)
+        # The flared muzzle shares its shoulder with both barrel charts.
+        # Use the same bisector at the join. Exclude the end caps and vent
+        # interiors so the lip keeps its silhouette and crisp openings.
+        if (rocket and 1590 <= x <= 1765 and 164 <= abs(dy) <= 177
+                and 50 <= dz <= 70 and abs(face[0]) < .56
+                and face[2] > .10 and face[1] * dy > 8):
+            return unit((slope * dy, dy, dz + 128))
         if abs(math.hypot(dy, dz) - (182 if rocket else 198)) > 6:
             return None
         n = unit((slope * dy, dy, dz))
@@ -1255,7 +1265,7 @@ def prepare(installation, profile, models, *, cache_dir=None, report=lambda *_: 
                 if prefix and override is None:
                     generated_weapons.append(name)
                 inputs = {"sources": source_inputs(source, [stock]), "generator": tools,
-                          "output": name, "topology": "weapon-rims-v6" if prefix else "adaptive-curvature-v2",
+                          "output": name, "topology": "weapon-rims-v8" if prefix else "adaptive-curvature-v2",
                           "authored_sha256": sha256(override[0]).hexdigest() if override else None}
 
                 guard_animation = stock == "models/players/keel/lower.md3"
@@ -1274,7 +1284,7 @@ def prepare(installation, profile, models, *, cache_dir=None, report=lambda *_: 
             require(source_identity(source_path) == identity, "Local source changed during export")
 
         def previous_inputs(inputs):
-            if inputs["topology"] == "weapon-rims-v6":
+            if inputs["topology"] == "weapon-rims-v8":
                 return
             for digest in ("bc781c6a12388c5ced87568d7e17d67d8cbffc5554d55f1e597f1a1795a44142",
                            "aa73895e04be0fe45b0b4e9bcb39b0c37adf428bb6c357e8cf765d3ee56f38b7",

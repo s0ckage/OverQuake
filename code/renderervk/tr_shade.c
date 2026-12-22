@@ -856,6 +856,10 @@ static void RB_IterateStagesGeneric( const shaderCommands_t *input )
 		for ( i = 0;  i < pStage->numTexBundles; i++ ) {
 			if ( pStage->bundle[i].image[0] != NULL ) {
 				GL_SelectTexture( i );
+                // Post passes bind their own sampler sets outside the draw cache.
+                // Rebind the first HUD texture even if it was last used in 3D.
+                if (backEnd.projection2D && pStage->bundle[i].image[0] == tr.whiteImage)
+                    vk_reset_descriptor( VK_DESC_TEXTURE0 + i );
 				R_BindAnimatedImage( &pStage->bundle[i] );
 				if ( tess_flags & ( TESS_ST0 << i ) ) {
 					R_ComputeTexCoords( i, &pStage->bundle[i] );
@@ -873,6 +877,14 @@ static void RB_IterateStagesGeneric( const shaderCommands_t *input )
 			}
 		}
 
+        if (pStage->detailPipeline[fog_stage] && !pStage->wetFinish) {
+            uniform.light.pos[3] = 0.f;
+            if (tess.depthRange == DEPTH_RANGE_WEAPON && backEnd.currentEntity) {
+                VectorCopy(backEnd.currentEntity->lightDir, uniform.light.pos);
+                uniform.light.pos[3] = 1.f;
+            }
+            pushUniform = qtrue;
+        }
         if (pStage->wetFinish && pushUniform && backEnd.currentEntity) {
             uniform.eyePos[3] = backEnd.currentEntity->e.shaderTexCoord[0];
             uniform.light.vector[3] = backEnd.currentEntity->e.shaderTexCoord[1];
@@ -900,7 +912,11 @@ static void RB_IterateStagesGeneric( const shaderCommands_t *input )
             else {
                 const image_t *base=pStage->bundle[0].image[0];
                 const qboolean mapped=base && base->oqNormal && base->oqOrmh &&
-                    !Q_stricmpn(base->imgName,"models/weapons2/",16);
+                    !Q_stricmpn(base->imgName,"models/",7);
+                if (mapped && tess.depthRange == DEPTH_RANGE_WEAPON && !tr.oqWeaponMapped) {
+                    tr.oqWeaponMapped = qtrue;
+                    ri.Cvar_SetValue("r_oqWeaponMapsActive", 1);
+                }
                 vk_update_descriptor(VK_DESC_TEXTURE1,(mapped?base->oqNormal:tr.whiteImage)->descriptor);
                 vk_update_descriptor(VK_DESC_TEXTURE2,(mapped?base->oqOrmh:tr.whiteImage)->descriptor);
             }

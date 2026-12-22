@@ -431,9 +431,9 @@ void RE_SubmitView( const renderViewSubmission_t *view ) {
             key=&backEndData->dlights[r_numdlights++];
             Com_Memset(key,0,sizeof(*key));
             key->oqViewWeapon=qtrue;key->radius=66;
-            VectorMA(view->origin,9,view->axis[0],key->origin);
-            VectorMA(key->origin,14,view->axis[1],key->origin);
-            VectorMA(key->origin,15,view->axis[2],key->origin);
+            // Keep the gentle fill above the viewer even while pitching.
+            VectorCopy(tr.refdef.vieworg,key->origin);
+            key->origin[2]+=24.f;
             VectorSet(key->color,.87f*f,.93f*f,f);
             parms.num_dlights=++tr.refdef.num_dlights;
             break;

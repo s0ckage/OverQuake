@@ -14,7 +14,7 @@ float eyeDepth(float raw) {
 	return abs(camera.projectionZ.y) / max(abs(raw + camera.projectionZ.x), 0.000001);
 }
 
-// The projected solar disc and its 12 depth samples are identical for
+// The projected solar disc and its depth samples are identical for
 // every pixel of this view. Evaluate at the fullscreen vertices instead.
 float solarCoverage() {
     if (camera.previousView[3].w <= 0.0 ||
@@ -33,12 +33,12 @@ float solarCoverage() {
     vec2 anchor = clamp(uv, disc, 1.0 - disc);
     float farDepth = camera.projectionZ.x > 0.0 ? 0.0 : 1.0;
     float coverage = 0.0;
-    for (int k = 0; k < 12; ++k) {
+    for (int k = 0; k < 64; ++k) {
         float a = 2.39996323 * float(k);
-        vec2 tap = vec2(cos(a), sin(a)) * sqrt((float(k) + 0.5) / 12.0);
+        vec2 tap = vec2(cos(a), sin(a)) * sqrt((float(k) + 0.5) / 64.0);
         coverage += float(textureLod(sceneDepth, anchor + disc * tap, 0.0).r == farDepth);
     }
-    return coverage / 12.0;
+    return coverage / 64.0;
 }
 
 void main() {
@@ -67,8 +67,13 @@ void main() {
         vec2 stepUV = vec2(clamp(.95/src.z,.0025,.009)) / vec2(camera.lens.y/camera.lens.x,1.);
         vec3 light=vec3(0.);
         float seen=0.;
-        for(int j=0;j<25;++j) {
-            vec2 p=src.xy+stepUV*vec2(j%5-2,j/5-2);
+        // A fixed disc avoids rows of visibility samples switching together
+        // when a pillar or roof moves across the emitter.
+        const int samples = 48;
+        for(int j=0;j<samples;++j) {
+            float angle = 2.39996323 * float(j);
+            vec2 offset = vec2(cos(angle),sin(angle)) * sqrt((float(j)+.5)/float(samples));
+            vec2 p=src.xy+stepUV*2.4*offset;
             float z=eyeDepth(textureLod(sceneDepth,p,0.).r);
             float visible=1.-smoothstep(5.,max(14.,.045*src.z),abs(z-src.z));
             vec3 c=clamp(textureLod(sceneColor,p,0.).rgb,0.,1.3);
@@ -81,7 +86,7 @@ void main() {
         float cut=camera.previousView[0].w;
         float fade=smoothstep(cut,cut+max(.00001,.16*cut),score);
         fade*=smoothstep(40.,82.,src.z)*(1.-smoothstep(1320.,1600.,src.z));
-        screenLights[i]=vec4(src,fade*seen/25.);
-        screenLightColors[i]=light/25.;
+        screenLights[i]=vec4(src,fade*seen/float(samples));
+        screenLightColors[i]=light/float(samples);
     }
 }

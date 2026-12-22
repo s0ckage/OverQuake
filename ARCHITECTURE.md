@@ -24,7 +24,7 @@ Rocket contact uses the impact normal and the stock sprite size curve. The rende
 
 ## Profiles and saving
 
-A new import selects Custom. A subsequent explicit named selection owns all profile graphics fields. Keep a separate numeric Custom slot for each renderer. Schema 3 reads older compatible slots. Competitive and Visibility use gamma 1.25, contrast 0.9, map greyscale 0.2, both overbright values 3, enabled postprocessing, color correction and bloom, threshold 1 and scene intensity 0.4. Retain scene color at the upper threshold. Avoid division by zero and avoid unnecessary intermediate quantization on Vulkan.
+A new import selects Custom. A subsequent named selection applies the managed fields for the active renderer. Keep a separate numeric Custom slot for each renderer. Schema 4 reads older compatible slots. Named profiles leave map desaturation to the player. The renderer profile table controls brightness, colour correction and bloom. Retain scene color at the upper threshold. Avoid division by zero and avoid unnecessary intermediate quantization on Vulkan.
 
 Archived settings become pending, including binds. Coalesce changes in the disconnected menu for 1.5 seconds. An observed round end or intermission allows one main-loop save after a newer snapshot, with 250 ms of continuous history and no player, server, spawn or teleport transition. A missed window defers the write. Never perform file I/O during prediction or snapshot processing. Normal quit flushes pending changes. Explicit writeconfig remains available. An abnormal exit before a safe window may lose recent changes.
 
@@ -171,3 +171,11 @@ network timing and damage.
 The launcher and the game share the active profile. Input changes replace only affected bindings. Local exports use an allowlist of profile files and restore through temporary files with a prior backup. Profile data never belongs in release archives. Graphics preset IDs follow the engine's enumeration. Keys and renderer changes are independent.
 
 The desktop preview uses an isolated SDL context and a GLSL 1.20 lighting pass with normal, roughness and specular channels. Diffuse-only models use locally derived channels. The fixed lighting fallback remains available. Preview bounds are cached by package identity, size and modification time. No model data is cached in the bounds file. The preview uses studio lighting and does not run the map's postprocessing pipeline.
+
+## Cinema and material controls
+
+Keep the positional Custom slots stable. The empty map greyscale entry reserves its old index. Named profiles leave manual greyscale unchanged. Cinema uses a 768 unit focus distance, a 960 unit transition and strength 32. Its screen reflection strength is 76. Normal keeps the scene in focus. Screen reflections depend on visible ray hits. Material response and weapon highlights can remain visible even when no reflected object is on screen.
+
+The Vulkan HUD must resolve a fresh texture binding when switching from the scene to a solid drawing primitive. First person model parts share a camera light sample. Keep the analytic shoulder normals continuous across the barrel seam when regenerating local weapon caches. Gameplay and view offsets remain independent.
+
+The Vulkan Cinema profile requests LOD bias -2, FP16 materials, adaptive sharpening and scene bloom via r_enableBloom. The classic bloom pass stays disabled on named profiles. Preserve the legacy fields for existing Custom configurations. The runtime indicators r_oqMaterialsActive, r_oqWeaponMapsActive and r_oqReflectionsActive describe the current rendering path. A compatible replacement atlas can derive its own detail from the active diffuse texture. Keep these local assets out of distribution packages.

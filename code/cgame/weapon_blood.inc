@@ -109,5 +109,8 @@ static void CG_Deposit(const refEntity_t *gun,int owner,int weapon,qboolean barr
         coat.shaderRGBA[0]=54;coat.shaderRGBA[1]=11;coat.shaderRGBA[2]=13;
         coat.shaderRGBA[3]=tier==3?191:255;
     }
+    /* First splashes leave the launcher finish visible. Preserve the
+     * existing colour and coverage of subsequent hits. */
+    if(weapon==WP_ROCKET_LAUNCHER && tier==1)coat.shaderRGBA[3]=112;
     if(coat.customShader)trap_R_AddRefEntityToScene(&coat);
 }

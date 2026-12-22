@@ -91,7 +91,7 @@ extern	cvar_t	*r_ambientScale;
 extern	cvar_t	*r_directedScale;
 extern	cvar_t	*r_debugLight;
 
-static void R_SetupEntityLightingGrid( trRefEntity_t *ent ) {
+static void R_SetupEntityLightingGrid( trRefEntity_t *ent, const vec3_t origin ) {
 	vec3_t	lightOrigin;
 	int		pos[3];
 	int		i, j;
@@ -101,13 +101,7 @@ static void R_SetupEntityLightingGrid( trRefEntity_t *ent ) {
 	vec3_t	direction;
 	float	totalFactor;
 
-	if ( ent->e.renderfx & RF_LIGHTING_ORIGIN ) {
-		VectorCopy( ent->e.lightingOrigin, lightOrigin );
-	} else {
-		VectorCopy( ent->e.origin, lightOrigin );
-	}
-
-	VectorSubtract( lightOrigin, tr.world->lightGridOrigin, lightOrigin );
+	VectorSubtract( origin, tr.world->lightGridOrigin, lightOrigin );
 	for ( i = 0 ; i < 3 ; i++ ) {
 		float	v;
 
@@ -218,6 +212,33 @@ static void LogLight( const trRefEntity_t *ent ) {
 	ri.Printf( PRINT_ALL, "amb:%i  dir:%i\n", max1, max2 );
 }
 
+// The light grid is world-space. Keep the same sample for every part of
+// the view weapon and bias its direction towards nearby overhead emitters.
+static void R_ViewWeaponLight( const vec3_t origin, vec3_t direction ) {
+    int i;
+    vec3_t sum = {0,0,0};
+    if (!tr.world) return;
+    for (i=0; i<tr.world->lampCount; ++i) {
+        vec3_t delta, probe;
+        float d2, weight;
+        VectorSubtract(tr.world->lamps[i],origin,delta);
+        d2=DotProduct(delta,delta);
+        if (delta[2]<=0.f || d2>=256.f*256.f) continue;
+        VectorMA(origin,.96f,delta,probe);
+        if (!R_inPVS(origin,probe)) continue;
+        VectorNormalize(delta);
+        weight=1.f-d2/(256.f*256.f);
+        VectorMA(sum,weight*weight*delta[2],delta,sum);
+    }
+    if (DotProduct(sum,sum)>0.f) {
+        float influence=MIN(1.f,VectorLength(sum)*1.5f);
+        VectorNormalize(sum);
+        direction[2]=MAX(direction[2],-1.f+influence);
+        VectorMA(direction,1.5f*influence,sum,direction);
+        VectorNormalize(direction);
+    }
+}
+
 void R_SetupEntityLighting( const trRefdef_t *refdef, trRefEntity_t *ent ) {
 	int				i;
 	const dlight_t		*dl;
@@ -243,7 +264,13 @@ void R_SetupEntityLighting( const trRefdef_t *refdef, trRefEntity_t *ent ) {
 
 	if ( !(refdef->rdflags & RDF_NOWORLDMODEL )
 		&& tr.world->lightGridData ) {
-		R_SetupEntityLightingGrid( ent );
+		if ( (ent->e.renderfx & RF_FIRST_PERSON) && (ent->e.renderfx & RF_DEPTHHACK) &&
+             r_oqMaterials->integer ) {
+            R_SetupEntityLightingGrid( ent, refdef->vieworg );
+            R_ViewWeaponLight( refdef->vieworg, ent->lightDir );
+        } else {
+            R_SetupEntityLightingGrid( ent, lightOrigin );
+        }
 	} else {
 		ent->ambientLight[0] = ent->ambientLight[1] =
 			ent->ambientLight[2] = tr.identityLight * 150;
@@ -335,7 +362,7 @@ int R_LightForPoint( vec3_t point, vec3_t ambientLight, vec3_t directedLight, ve
 
 	Com_Memset(&ent, 0, sizeof(ent));
 	VectorCopy( point, ent.e.origin );
-	R_SetupEntityLightingGrid( &ent );
+	R_SetupEntityLightingGrid( &ent, point );
 	VectorCopy(ent.ambientLight, ambientLight);
 	VectorCopy(ent.directedLight, directedLight);
 	VectorCopy(ent.lightDir, lightDir);

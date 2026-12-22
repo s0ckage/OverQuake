@@ -3000,6 +3000,8 @@ static shader_t *FinishShader( void ) {
                 const char *tex=pStage->bundle[0].image[0]->imgName;
                 static const char prefix[]="gfx/ova_gore/user_blood/";
                 unsigned kind=0;
+                const qboolean mappedModel=!Q_stricmpn(tex,"models/",7) &&
+                    pStage->bundle[0].image[0]->oqNormal && pStage->bundle[0].image[0]->oqOrmh;
                 if (!Q_stricmpn(tex,prefix,sizeof(prefix)-1)) {
                     const char *mask=tex+sizeof(prefix)-1;
                     char path[MAX_QPATH];
@@ -3018,8 +3020,11 @@ static shader_t *FinishShader( void ) {
                 } else if (r_oqMaterials->integer &&
                            pStage->bundle[0].tcGen==TCGEN_TEXTURE &&
                            pStage->bundle[0].rgbGen==CGEN_LIGHTING_DIFFUSE &&
-                           !(pStage->stateBits&GLS_BLEND_BITS) && !shader.entityMergable &&
-                           (!Q_stricmpn(shader.name,"models/players/",15) ||
+                           (!(pStage->stateBits&GLS_BLEND_BITS) ||
+                            (mappedModel && (pStage->stateBits&GLS_DEPTHMASK_TRUE) &&
+                             (pStage->stateBits&GLS_BLEND_BITS)==(GLS_SRCBLEND_SRC_ALPHA|GLS_DSTBLEND_ZERO))) &&
+                           !shader.entityMergable &&
+                           (mappedModel || !Q_stricmpn(shader.name,"models/players/",15) ||
                             !Q_stricmpn(shader.name,"ova/ql/models/players/",22) ||
                             !Q_stricmpn(shader.name,"models/ova/oa/",14) ||
                             !Q_stricmpn(shader.name,"models/weapons2/",16)) &&

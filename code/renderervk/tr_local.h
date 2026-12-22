@@ -1127,7 +1127,8 @@ typedef struct {
 	int						numModels;
 
 	int						numImages;
-	int oqReliefBytes, oqReliefCount;
+	int oqReliefBytes, oqReliefCount, oqWeaponReliefBytes;
+	qboolean oqWeaponMapped;
 	image_t					*images[MAX_DRAWIMAGES];
 
 	int						numShaders;
