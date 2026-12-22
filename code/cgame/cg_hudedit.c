@@ -105,7 +105,9 @@ typedef struct {
 static float oqLayout[HE_MAX_ITEMS][HEK_COUNT][4];
 static void CG_HudEdit_Get(int i,int key,float *v);
 static qboolean oqBlock,oqMoveBlock;
-static int oqPage;
+static int oqPage, oqPopup;
+static qboolean oqPopupDrag;
+static float oqPopupDx, oqPopupDy;
 static int oqGrid=4,oqField,oqFirst,oqButtonCount,oqLastSel=-2;
 static qboolean oqDockLeft,oqMini,oqMagnet=qtrue,oqNames=qtrue,oqPreview=qtrue,oqAdvanced;
 static qboolean OQ_HudButtons(int key,qboolean down);
@@ -662,6 +664,43 @@ static qboolean CG_HudEdit_KeyChanged(int i, int key, float* v) {
 }
 
 #include "hud_live.inc"
+
+static void OQ_LiveSet(const char *key,int value){
+    for(int k=0;k<LIVE_COUNT;k++)if(!Q_stricmp(liveOptions[k].key,key)){
+        trap_Cvar_Set(key,va("%d",value));
+        liveDirty[k]=1;
+        return;
+    }
+}
+static void OQ_PopupMove(void){
+    float scale,offset;
+    CG_HudEdit_Transform(WIDESCREEN_CENTER,&scale,&offset);
+    OQ_LiveSet(oqPopup==1?"cg_receivedDamageX":"cg_vampHealX",
+        (int)Com_Clamp(0,640,(he.mouseX-offset)/scale+oqPopupDx+.5f));
+    OQ_LiveSet(oqPopup==1?"cg_receivedDamageY":"cg_vampHealY",
+        (int)Com_Clamp(0,480,he.mouseY/cgs.screenYScale+oqPopupDy+.5f));
+}
+static qboolean OQ_PickFeedback(void){
+    float scale,offset;
+    CG_HudEdit_Transform(WIDESCREEN_CENTER,&scale,&offset);
+    float mx=(he.mouseX-offset)/scale, my=he.mouseY/cgs.screenYScale;
+    oqPopup=0;
+    if(fabs(he.mouseX-cgs.glconfig.vidWidth*.5f)<14*scale &&
+       fabs(he.mouseY-cgs.glconfig.vidHeight*.5f)<14*scale){
+        oqPage=2;oqMini=qfalse;return qtrue;
+    }
+    for(int gain=0;gain<2;gain++){
+        if(!(gain?cg_vampHeal.integer:cg_receivedDamage.integer))continue;
+        float x=gain?cg_vampHealX.value:cg_receivedDamageX.value;
+        float y=gain?cg_vampHealY.value:cg_receivedDamageY.value;
+        if(fabs(mx-x)<21 && fabs(my-y+6)<11){
+            oqPopup=gain+1;oqPage=3;oqMini=qfalse;
+            oqPopupDx=x-mx;oqPopupDy=y-my;oqPopupDrag=qtrue;
+            return qtrue;
+        }
+    }
+    return qfalse;
+}
 static void CG_HudEdit_Save(const char* requested) {
     char name[64], path[MAX_QPATH], listPath[MAX_QPATH], list[MAX_MENUDEFFILE], msg[128];
     char paths[HE_MAX_FILES][MAX_QPATH];
@@ -791,7 +830,7 @@ static void CG_HudEdit_Start(void) {
         return;
     }
     he.active = qtrue;
-    oqPage=0;Live_Snapshot();
+    oqPage=oqPopup=0;oqPopupDrag=qfalse;Live_Snapshot();
     oqField=0;he.status[0]=0;
     oqButtonCount=0;oqMini=qfalse;oqLastSel=-2;
     if(he.selected<0)for(int i=0;i<he.numItems;i++){
@@ -840,6 +879,7 @@ qboolean CG_HudEdit_MouseEvent(int x, int y) {
         return qfalse;
     he.mouseX = (float)x;
     he.mouseY = (float)y;
+    if (oqPopupDrag){OQ_PopupMove();return qtrue;}
     if (!he.drag || he.selected < 0)
         return qtrue;
 
@@ -924,6 +964,11 @@ qboolean CG_HudEdit_KeyEvent(int key, qboolean down) {
     if (!he.active)
         return qfalse;
 
+    if(oqPopupDrag && key==K_MOUSE1 && !down){oqPopupDrag=qfalse;return qtrue;}
+    if(!oqField && down && key==K_DEL && oqPage>=2){
+        if(oqPage==3 && oqPopup) OQ_LiveSet(oqPopup==1?"cg_receivedDamage":"cg_vampHeal",0);
+        return qtrue;
+    }
     if(!he.drag && OQ_HudButtons(key,down))return qtrue;
     if(oqField){
         int n=(int)strlen(oqInput);
@@ -957,6 +1002,7 @@ qboolean CG_HudEdit_KeyEvent(int key, qboolean down) {
         if (down) {
             int hit;
 
+            if(OQ_PickFeedback())return qtrue;
             if (he.selected >= 0 && CG_HudEdit_Pickable(he.selected) && CG_HudEdit_OnHandle(he.selected)) {
                 hit = he.selected;
                 he.drag = 2;

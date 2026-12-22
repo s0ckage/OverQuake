@@ -28,34 +28,36 @@ RANGES = {
     "m_forward": (-10,10), "m_side": (-10,10), "cl_mouseaccel": (0,1000),
     "cl_mouseaccelpower": (1,10), "cl_mouseacceloffset": (-50000,50000),
     "cl_mousesenscap": (0,50000), "cg_fov": (10,130), "cg_zoomfov": (10,130),
-    "cg_zoomsensitivity": (.001,100), "cg_crosshairsize": (0,320),
-    "cg_crosshairinneralpha": (0,1), "cg_crosshairx": (-320,320), "cg_crosshairy": (-240,240),
-    "cg_crosshairbrightness": (0,1), "cg_crosshairoutlinealpha": (0,1), "cg_crosshairoutlinethickness": (0,1),
+    "cg_zoomsensitivity": (.001,100),
+    "cg_crosshairdotalpha": (0,1), "cg_crosshairinneralpha": (0,1), "cg_crosshairx": (-320,320), "cg_crosshairy": (-240,240),
+    "cg_crosshairoutlinealpha": (0,1),
     "s_volume": (0,1), "s_musicvolume": (0,1), "s_announcervolume": (0,1),
     "cg_gunx": (-10,10), "cg_guny": (-10,20), "cg_gunz": (-8,0),
 }
 DISCRETE = {name:(0,1) for name in ("cl_mouseaccelstyle","m_filter","cl_run","cl_freelook",
-                                    "cg_autoswitch","cg_zoomtoggle","cg_crosshairhealth")}
+                                    "cg_autoswitch","cg_zoomtoggle")}
 DISCRETE.update(cg_viewsize=(30,100),cg_drawgun=(0,3),cg_drawcrosshair=(0,29),
-                cg_hitbeep=(0,10),cg_killbeep=(0,10),cg_crosshairhit=(0,9))
+                cg_hitbeep=(0,10),cg_killbeep=(0,10))
 # Preserve player comfort and feedback. Settings affecting a renderer preset or
 # the connection are accepted only as standalone assignments, never in binds.
 RANGES.update(cg_kickscale=(0,1), cg_bob=(0,1), cg_truelightning=(0,1),
-              cg_lowammowarningpercentile=(.01,1), cg_crosshairhittime=(0,1000),
+              cg_lowammowarningpercentile=(.01,1),
               cg_drawteamoverlayopacity=(0,1), cg_drawteamoverlaysize=(.12,.22),
               cg_drawteamoverlayx=(-640,640), cg_drawteamoverlayy=(-480,480),
               cg_drawcrosshairteamhealthsize=(.10,.26))
 DISCRETE.update({key:(0,1) for key in (
     "cg_drawfps","cg_fallkick","cg_lightningimpact","cg_drawattacker","cg_drawrewards",
     "cg_selfonteamoverlay","cg_simpleitems","cg_itemtimers","cg_leveltimerdirection",
-    "cg_crosshairpulse","cg_scoreplums")})
-DISCRETE.update(cg_crosshaircolor=(1,26),cg_crosshairhitcolor=(1,26),cg_crosshairusergb=(0,1),
+    "cg_scoreplums")})
+DISCRETE.update(cg_crosshairpattern=(0,1),cg_crosshairt=(0,1),cg_crosshairdot=(0,1),
+                cg_crosshairscale=(1,4),cg_crosshairgap=(0,32),cg_crosshairlength=(0,32),
+                cg_crosshairdotsize=(1,12),cg_crosshairthickness=(1,12),cg_crosshairoutlinethickness=(1,4),
                 cg_crosshairoutline=(0,1),cg_lagometer=(0,2),cg_drawteamoverlay=(0,2),cg_drawammowarning=(0,2),
                 cg_lowammowarningsound=(0,2),cg_lowammoweaponbarwarning=(0,2),
                 cg_useitemwarning=(0,2),cg_useitemmessage=(0,2),cg_drawitempickups=(0,7),
                 cg_simpleitemsbob=(0,2),cg_lightningstyle=(1,14),cg_lightningimpactcap=(0,768),
                 cg_screendamagealpha=(0,255),cg_screendamagealpha_team=(0,255),
-                cg_drawrewardsrowsize=(1,9),cg_speedometer=(0,4),cg_crosshairhitstyle=(0,8),
+                cg_drawrewardsrowsize=(1,9),cg_speedometer=(0,4),
                 cg_drawcrosshairteamhealth=(0,2),cl_packetdup=(0,5),cl_timenudge=(-20,0),
                 rate=(1000,100000),r_picmip=(0,16))
 DIRECT_ONLY = {"rate","cl_packetdup","cl_timenudge","r_picmip"}
@@ -63,7 +65,7 @@ RGBA_VALUES = {"cg_crosshairrgb","cg_crosshairoutlinergb","cg_screendamage","cg_
 MODELS = {"model","headmodel","team_model","team_headmodel","cg_forceenemymodel",
           "cg_forceteammodel","cg_forceenemyskin","cg_forceteamskin"}
 COLORS = {"color1","color2","cg_enemycolor","cg_teamcolor","cg_weaponcolor",
-          "cg_crosshaircolor","cg_crosshairhitcolor","cg_enemyweaponcolor","cg_teamweaponcolor"}
+          "cg_enemyweaponcolor","cg_teamweaponcolor"}
 REMAP = {"cg_crosshairalpha":"cg_crosshairinneralpha","cg_lowammowarning":"cg_drawammowarning","cg_bobgun":"cg_bob",
          "cg_killsound":"cg_killbeep","cg_zoomtogglemode":"cg_zoomtoggle",
          "cg_drawlagometer":"cg_lagometer","cl_packetduplication":"cl_packetdup",
@@ -237,6 +239,12 @@ GRAPHICS = {
     "r_doftransitiondistance": (0, 4095),
     "r_vkssao": (0, 1),
     "r_vkscreenspacereflections": (0, 1),
+    "r_screenspacereflectionstrength": (0, 100),
+    "r_ssaostrength": (0, 100),
+    "r_cinemastrength": (0, 100),
+    "r_colorgrade": (0, 4),
+    "r_oqscene": (0, 1),
+    "r_oqmaterials": (0, 1),
 }
 
 class LegacyImport:
@@ -271,7 +279,7 @@ class LegacyImport:
         import secrets
         self.lines[0] = f"// OQCFG2 {secrets.token_hex(8)} {self.picmip}"
         self.lines[1:1] = [f"// OQG {name} {v}" for name, v in self.graphics.items()]
-        self.events.append(dict(action="startup", com_maxfps=0, r_picmip=self.picmip))
+        self.events.append(dict(action="startup", com_maxfps="preserved", r_picmip=self.picmip))
         return "\n".join(self.lines) + "\n", {
             "files": self.files, "events": self.events,
         }
@@ -338,16 +346,19 @@ class LegacyImport:
         if key == "r_picmip" and compatible(key,value):
             self.picmip = int(float(value))
         elif key == FPS_CVAR and re.fullmatch(r"[0-9]{1,7}x?",value,re.ASCII):
-            self.events.append(dict(event, action="unlimited", cvar=name))
+            self.events.append(dict(event, action="preserve-local-fps", cvar=name))
             if len(self.lines)==1:
-                self.append("// Imported frame limit replaced by unlimited")
+                self.append("// Local frame limit preserved")
         elif key in REPLACED:
             self.events.append(dict(event, action="legacy-fps-or-timing", cvar=name,
                                     value=value, legacy_250x=(key == FPS_CVAR and value.lower() == "250x")))
         elif key in GRAPHICS and re.fullmatch(r"-?(?:[0-9]{1,5}(?:\.[0-9]{0,6})?|\.[0-9]{1,6})", value):
             low, high = GRAPHICS[key]
-            if low <= float(value) <= high:
-                self.graphics[key] = value
+            integer = key in {"r_colorgrade","r_picmip","r_lodbias","r_overbrightbits","r_mapoverbrightbits",
+                              "r_neatweapons","r_enablepostprocess","r_enablecolorcorrect","r_enablebloom",
+                              "r_flares","r_oqscene","r_oqmaterials"} or key.startswith(("r_vk","r_dof")) or key.endswith("strength")
+            if low <= float(value) <= high and (not integer or float(value).is_integer()):
+                self.graphics[key] = str(int(float(value))) if integer else value
                 self.events.append(dict(event, action="custom-graphics", cvar=name))
         elif protected(key):
             self.events.append(dict(event, action="protected-graphics-or-hud", cvar=name))

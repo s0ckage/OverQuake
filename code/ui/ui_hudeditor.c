@@ -3337,39 +3337,56 @@ static void HE_PaintEmpty(float x, float y, float w) {
     HE_TextCenter(x, y + 220.0f, w, 22.0f, 15.0f, heMd, "Ctrl+A selects everything.", qfalse);
 }
 
-enum { HE_OG_WEAPON, HE_OG_HUD, HE_OG_CROSSHAIR, HE_OG_MESSAGES, HE_OG_COUNT };
+enum { HE_OG_WEAPON, HE_OG_HUD, HE_OG_CROSSHAIR, HE_OG_LOSS, HE_OG_HEAL, HE_OG_MESSAGES, HE_OG_COUNT };
 
-static const char* heOptGroups[HE_OG_COUNT] = {"Weapon", "HUD", "Crosshair", "Messages"};
-static int heOpts[64];
-static int heOptGroup[64];
+static const char* heOptGroups[HE_OG_COUNT] = {"Weapon", "HUD", "Crosshair", "Damage popup", "Heal popup", "Messages"};
+static int heOpts[128];
+static int heOptGroup[128];
 static int heNumOpts = -1;
+static const stCvar_t heVitals[] = {
+    {ST_TAB_HUD,"Damage X","cg_receivedDamageX",ST_RANGE,0,640,2,NULL,0,"Horizontal position",0},
+    {ST_TAB_HUD,"Damage Y","cg_receivedDamageY",ST_RANGE,0,480,2,NULL,0,"Vertical position",0},
+    {ST_TAB_HUD,"Damage size","cg_receivedDamageSize",ST_RANGE,8,40,1,NULL,0,"Text size",0},
+    {ST_TAB_HUD,"Heal X","cg_vampHealX",ST_RANGE,0,640,2,NULL,0,"Horizontal position",0},
+    {ST_TAB_HUD,"Heal Y","cg_vampHealY",ST_RANGE,0,480,2,NULL,0,"Vertical position",0},
+    {ST_TAB_HUD,"Heal size","cg_vampHealSize",ST_RANGE,8,40,1,NULL,0,"Text size",0}
+};
+
+static const stCvar_t* HE_OptionAt(int i) {
+    int count=UI_SettingsCount();
+    if(i<count)return UI_SettingsAt(i);
+    return i-count < (int)ARRAY_LEN(heVitals) ? &heVitals[i-count] : NULL;
+}
 
 static int HE_OptGroupOf(const stCvar_t* cv) {
     if (!Q_stricmp(cv->cvar, "cg_drawgun") || !Q_stricmp(cv->cvar, "cg_weaponbar") ||
         !Q_stricmp(cv->cvar, "cg_drawfullweaponbar")) {
         return HE_OG_WEAPON;
     }
-    if (Q_stristr(cv->cvar, "crosshair")) {
+    if (Q_stristr(cv->cvar, "cg_receivedDamage")) return HE_OG_LOSS;
+    if (Q_stristr(cv->cvar, "cg_vampHeal")) return HE_OG_HEAL;
+    if (cv->tab==ST_TAB_CROSSHAIR) {
         return HE_OG_CROSSHAIR;
     }
     return cv->column ? HE_OG_MESSAGES : HE_OG_HUD;
 }
 
 static void HE_BuildOpts(void) {
-    int g, i, n = UI_SettingsCount();
+    int g, i, n = UI_SettingsCount() + ARRAY_LEN(heVitals);
 
     heNumOpts = 0;
     for (g = 0; g < HE_OG_COUNT; g++) {
         for (i = 0; i < n && heNumOpts < (int)ARRAY_LEN(heOpts); i++) {
-            const stCvar_t* cv = UI_SettingsAt(i);
+            const stCvar_t* cv = HE_OptionAt(i);
 
             if (!cv->cvar || !(cv->widget == ST_BOOL || cv->widget == ST_SELECT || cv->widget == ST_RANGE ||
-                               cv->widget == ST_PALETTE || cv->widget == ST_CROSSHAIR)) {
+                               cv->widget == ST_PALETTE || (cv->tab==ST_TAB_CROSSHAIR && cv->widget == ST_RGB))) {
                 continue;
             }
-            if ((cv->tab != ST_TAB_HUD && Q_stricmp(cv->cvar, "cg_drawgun")) || !Q_stricmp(cv->cvar, "cg_hudfiles")) {
+            if ((cv->tab != ST_TAB_HUD && !(cv->tab==ST_TAB_CROSSHAIR) && Q_stricmp(cv->cvar, "cg_drawgun")) || !Q_stricmp(cv->cvar, "cg_hudfiles")) {
                 continue;
             }
+            if (!Q_stricmpn(cv->cvar,"ui_aim",6))continue;
             if (HE_OptGroupOf(cv) != g) {
                 continue;
             }
@@ -3419,8 +3436,9 @@ static int HE_StepDecimals(float step) {
     return d;
 }
 
+#include "../qcommon/crosshair.h"
 static void HE_OptChange(int idx, int dir) {
-    const stCvar_t* cv = UI_SettingsAt(idx);
+    const stCvar_t* cv = HE_OptionAt(idx);
     const char* v;
 
     if (!cv) {
@@ -3451,16 +3469,18 @@ static void HE_OptChange(int idx, int dir) {
             trap_Cvar_Set(cv->cvar, va("%.*f", HE_StepDecimals(cv->step), f));
             break;
         }
+        case ST_RGB: {
+            static const char *colors[]={"0xFFFFFFFF","0x000000FF","0xFF3648FF","0xFFEB00FF","0x18FF54FF","0x00FFFFFF","0x258AFFFF"};
+            int k=0;
+            while(k<ARRAY_LEN(colors) && Q_stricmp(v,colors[k]))++k;
+            trap_Cvar_Set(cv->cvar,colors[(k+dir+ARRAY_LEN(colors))%ARRAY_LEN(colors)]);
+            trap_Cvar_Set(Q_stricmp(cv->cvar,"cg_crosshairRGB")?"cg_crosshairOutline":"cg_drawCrosshair","1");
+            break;
+        }
         case ST_PALETTE: {
             int c = atoi(v) + dir;
 
             trap_Cvar_Set(cv->cvar, va("%d", c < 1 ? 26 : c > 26 ? 1 : c));
-            break;
-        }
-        case ST_CROSSHAIR: {
-            int c = atoi(v) + dir;
-
-            trap_Cvar_Set(cv->cvar, va("%d", c < 0 ? NUM_CROSSHAIRS - 1 : c >= NUM_CROSSHAIRS ? 0 : c));
             break;
         }
         default:
@@ -3494,7 +3514,7 @@ static void HE_OptStepper(float x, float y, int idx, const char* text, qhandle_t
 }
 
 static void HE_PaintOptRow(int idx, float x, float y, float w, float h) {
-    const stCvar_t* cv = UI_SettingsAt(idx);
+    const stCvar_t* cv = HE_OptionAt(idx);
     const char* v = HE_OptValue(cv);
     float right = x + w - 8.0f, cy = y + (h - 30.0f) * 0.5f, cw = 0.0f;
     qboolean over = SM_Over(HE_HIT_OPTROW, idx) || SM_Over(HE_HIT_OPT, idx) || SM_Over(HE_HIT_OPTSTEP, idx * 2) ||
@@ -3540,19 +3560,18 @@ static void HE_PaintOptRow(int idx, float x, float y, float w, float h) {
             cw = 108.0f;
             HE_OptStepper(right - cw, cy, idx, va("%.*f", HE_StepDecimals(cv->step), atof(v)), 0, NULL);
             break;
+        case ST_RGB: {
+            vec4_t rgb={1,1,1,1};
+            CH_ParseRGB(v,rgb);
+            cw=108.0f;
+            HE_OptStepper(right-cw,cy,idx,"",0,rgb);
+            break;
+        }
         case ST_PALETTE: {
             int c = atoi(v);
 
             cw = 108.0f;
             HE_OptStepper(right - cw, cy, idx, "", 0, c >= 1 && c <= 26 ? UI_CrosshairPalette()[c - 1] : heGhost);
-            break;
-        }
-        case ST_CROSSHAIR: {
-            int c = atoi(v);
-
-            cw = 108.0f;
-            HE_OptStepper(right - cw, cy, idx, "None", c > 0 && c < NUM_CROSSHAIRS ? uiInfo.uiDC.Assets.crosshairShader[c] : 0,
-                          NULL);
             break;
         }
         default:
@@ -4297,6 +4316,18 @@ static void HE_ClickConfirm(int index) {
     }
 }
 
+/* Focus the existing options panel. No synthetic HUD script object is
+ * created and the ordinary item position/selection remains intact. */
+static void HE_FocusGroup(int group) {
+    int i,last=-1;
+    he.rightTab=1;
+    he.optScroll=0;
+    if(heNumOpts<0) HE_BuildOpts();
+    for(i=0;i<heNumOpts && heOptGroup[i]!=group;i++){
+        if(heOptGroup[i]!=last){he.optScroll+=34.0f;last=heOptGroup[i];}
+        he.optScroll+=44.0f;
+    }
+}
 static qboolean HE_Click(void) {
     const smHit_t* hit = SM_HitAt(smMX, smMY);
     float mx, my;
@@ -4469,7 +4500,7 @@ static qboolean HE_Click(void) {
                 HE_OptChange(hit->index / 2, hit->index & 1 ? 1 : -1);
                 return qtrue;
             case HE_HIT_OPTROW: {
-                const stCvar_t* cv = UI_SettingsAt(hit->index);
+                const stCvar_t* cv = HE_OptionAt(hit->index);
 
                 if (cv && (cv->widget == ST_BOOL || cv->widget == ST_SELECT)) {
                     HE_OptChange(hit->index, 1);
@@ -4483,6 +4514,19 @@ static qboolean HE_Click(void) {
     HE_MousePx(&mx, &my);
     if (!HE_InCanvas(mx, my)) {
         return qtrue;
+    }
+    if (he.cv[3]>0 && !trap_Key_IsDown(K_SHIFT) && !trap_Key_IsDown(K_CTRL)) {
+        float cx=he.cv[0]+he.cv[2]*.5f, cy=he.cv[1]+he.cv[3]*.5f;
+        float x=(smMX-cx)*480.0f/he.cv[3]+320.0f, y=(smMY-cy)*480.0f/he.cv[3]+240.0f;
+        int i;
+        if(fabs(smMX-cx)<16 && fabs(smMY-cy)<16){HE_FocusGroup(HE_OG_CROSSHAIR);return qtrue;}
+        for(i=0;i<2;i++){
+            const char *key=i?"cg_vampHeal":"cg_receivedDamage";
+            if(trap_Cvar_VariableValue(key)>0 && fabs(x-trap_Cvar_VariableValue(va("%sX",key)))<23 &&
+               fabs(y-trap_Cvar_VariableValue(va("%sY",key)))<17){
+                HE_FocusGroup(i?HE_OG_HEAL:HE_OG_LOSS);return qtrue;
+            }
+        }
     }
     if (trap_Key_IsDown(K_SHIFT) || trap_Key_IsDown(K_CTRL)) {
         pick = HE_PickAt(mx, my);

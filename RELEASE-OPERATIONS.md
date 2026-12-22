@@ -107,3 +107,46 @@ Check that all six graphics choices survive a desktop restart and unrelated play
 Check the desktop header at minimum width, standard width and a wide window, in German and English. Verify the barrel crosses both rows without a seam, the account label is readable, the profile shortcut opens and the server panel covers the muzzle. Confirm the desktop starts if the optional image is absent.
 
 For 1.0.5, compile and run tests/skin_lookup.c with optimizations enabled. Check duplicate names, missing surfaces, model changes and collisions against linear lookup. Build all three renderers. Check filtering and clearing a populated server list, then refresh it.
+
+## Desktop preference checks
+
+In the separate launcher build run test_header.py and test_preferences.py
+against a staged runtime with disposable profiles. Check each language and
+System, switch languages with a graphics preset and renderer selected, then
+reopen the desktop without starting the game. Verify all six presets, fallback
+to English, flag placement at minimum width and readable server tooltips.
+Keep the private launcher build tree out of the public engine repository.
+
+## Graphics and launcher regression run
+
+Use a disposable profile. Change gamma and a managed effect in game and
+restart the launcher. Verify Custom. Select Cinema, Competitive and Custom,
+restarting each time. Compare the recovered values. Repeat on each backend.
+Import a CRLF CFG, immediately select a preset, then restore Custom twice
+with another preset between restores. Verify the import is consumed once and
+later edits survive. Compare input settings and bindings. Exercise model,
+outline and map previews with local assets. Check missing-asset behaviour.
+Repeat a map after an intervening map and compare permanent hunk use.
+Check update progress and a signed full install from the previous version
+on Windows and Linux, preserving personal files.
+
+## Desktop test to release
+
+Keep isolated Windows test directories off the signed update channel.
+Compare the repository README, package README and release notes before
+publication. Check that both Workshop links resolve publicly for app 282440.
+Remove the pending notice only after verifying the Gibs listing.
+
+Exercise the launcher and game with a global cross, a T override and a PNG
+on another weapon. Restore inheritance and restart. Compare odd and even
+widths at integer scale and check the packages for legacy reticle assets,
+private build paths and local credentials. Repeat on both platforms.
+
+Include the same online play warning and rendering scope in the repository,
+client archive and release notes. Link the official Valve FAQ. Never promise
+VAC compatibility. Build Windows modules with /PDBALTPATH:%_PDB% and verify
+the final qzbin archive rather than intermediate project archives.
+
+## Desktop regression for 1.0.6
+
+Check all five languages, key reassignment, an export and restore with an existing autoexec, the CFG action, HUD edits, both outline colours, model rotation and material fallback. Use a disposable profile. Verify the shipped attribution for the desktop editor and keep the repository URL unchanged. Compare the previous launcher's signed upgrade path on both platforms before promoting the channel.

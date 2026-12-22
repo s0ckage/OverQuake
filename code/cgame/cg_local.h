@@ -69,7 +69,6 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 #define GIANT_WIDTH 32
 #define GIANT_HEIGHT 48
 
-#define NUM_CROSSHAIRS 30
 
 #define TEAM_OVERLAY_MAXNAME_WIDTH 12
 #define TEAM_OVERLAY_MAXLOCATION_WIDTH 16
@@ -970,7 +969,6 @@ typedef struct {
     qhandle_t viewBloodShader;
     qhandle_t viewDamageShader;
     qhandle_t tracerShader;
-    qhandle_t crosshairShader[NUM_CROSSHAIRS];
     qhandle_t lagometerShader;
     qhandle_t backTileShader;
     qhandle_t noammoShader;
@@ -1538,19 +1536,9 @@ extern vmCvar_t cg_drawTeamOverlayY;
 extern vmCvar_t cg_selfOnTeamOverlay;
 extern vmCvar_t cg_drawItemPickups;
 extern vmCvar_t cg_levelTimerDirection;
-extern vmCvar_t cg_crosshairX;
-extern vmCvar_t cg_crosshairY;
-extern vmCvar_t cg_crosshairSize;
-extern vmCvar_t cg_crosshairHealth;
 extern vmCvar_t cg_healthColorLevels;
 extern vmCvar_t cg_healthLow;
 extern vmCvar_t cg_healthMid;
-extern vmCvar_t cg_crosshairColor;
-extern vmCvar_t cg_crosshairBrightness;
-extern vmCvar_t cg_crosshairPulse;
-extern vmCvar_t cg_crosshairHitStyle;
-extern vmCvar_t cg_crosshairHitColor;
-extern vmCvar_t cg_crosshairHitTime;
 extern vmCvar_t cg_drawStatus;
 extern vmCvar_t cg_draw2D;
 extern vmCvar_t cg_drawDemoHUD;
@@ -1829,7 +1817,6 @@ extern vmCvar_t cg_rocketStyle;
 void CG_ProjectileLeadOffset(const centity_t* cent, vec3_t offset);
 extern vmCvar_t cg_smoke_SG;
 extern vmCvar_t cg_specFov;
-extern vmCvar_t cg_specCrosshair;
 extern vmCvar_t cg_switchOnEmpty;
 extern vmCvar_t cg_switchToEmpty;
 extern vmCvar_t cg_teamFrozenColor;
@@ -2466,19 +2453,12 @@ extern qboolean initparticles;
 int CG_NewParticleArea(int num);
 
 #define CVAR_CG_CROSSHAIR_FLAGS (CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE)
-extern vmCvar_t cg_crosshairStyle;
-extern vmCvar_t cg_crosshairShape;
-extern vmCvar_t cg_crosshairSides;
+extern vmCvar_t cg_crosshairPattern, cg_crosshairT;
 extern vmCvar_t cg_crosshairScale;
 extern vmCvar_t cg_crosshairThickness;
 extern vmCvar_t cg_crosshairGap;
 extern vmCvar_t cg_crosshairLength;
 extern vmCvar_t cg_crosshairInnerAlpha;
-extern vmCvar_t cg_crosshairOuter;
-extern vmCvar_t cg_crosshairOuterThickness;
-extern vmCvar_t cg_crosshairOuterGap;
-extern vmCvar_t cg_crosshairOuterLength;
-extern vmCvar_t cg_crosshairOuterAlpha;
 extern vmCvar_t cg_crosshairDot;
 extern vmCvar_t cg_crosshairDotSize;
 extern vmCvar_t cg_crosshairDotAlpha;
@@ -2487,15 +2467,6 @@ extern vmCvar_t cg_crosshairOutlineThickness;
 extern vmCvar_t cg_crosshairOutlineAlpha;
 extern vmCvar_t cg_crosshairOutlineRGB;
 extern vmCvar_t cg_crosshairRGB;
-extern vmCvar_t cg_crosshairUseRGB;
-extern vmCvar_t cg_crosshairDynamic;
-extern vmCvar_t cg_crosshairDynamicSize;
-extern vmCvar_t cg_crosshairPreset;
-extern vmCvar_t cg_crosshairInner;
-extern vmCvar_t cg_crosshairVertical;
-extern vmCvar_t cg_crosshairVerticalLength;
-extern vmCvar_t cg_crosshairOuterVertical;
-extern vmCvar_t cg_crosshairOuterVerticalLength;
 extern vmCvar_t cg_gunSkin;
 extern vmCvar_t cg_damagePlumStack;
 extern vmCvar_t cg_damagePlumStackTime;
@@ -2525,11 +2496,13 @@ extern vmCvar_t cg_showPreRound;
 extern vmCvar_t cg_barX;
 extern vmCvar_t cg_barY;
 extern vmCvar_t cg_receivedDamage;
+extern vmCvar_t cg_receivedDamageX, cg_receivedDamageY;
 extern vmCvar_t cg_receivedDamageSize;
 extern vmCvar_t cg_receivedDamageAlpha;
 extern vmCvar_t cg_receivedDamageDuration;
 extern vmCvar_t cg_receivedDamageTravel;
 extern vmCvar_t cg_vampHeal;
+extern vmCvar_t cg_vampHealX, cg_vampHealY;
 extern vmCvar_t cg_vampHealSize;
 extern vmCvar_t cg_vampHealAlpha;
 extern vmCvar_t cg_vampHealDuration;

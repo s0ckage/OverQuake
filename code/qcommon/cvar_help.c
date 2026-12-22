@@ -44,7 +44,6 @@ static const cvarHelp_t cvarHelp[] = {
     {"cg_zoomSensitivity", "mouse sensitivity factor while zoomed"},
     {"cg_zoomOutOnDeath", "zooms back out when you die or freeze"},
     {"cg_specFov", "0 = own FOV, 1 = followed player's FOV, 2 = own FOV with the followed player's zoom"},
-    {"cg_specCrosshair", "1 shows the crosshair of the player you follow or the demo you watch, when the server shares it; 0 keeps yours"},
     {"cg_weaponAvailability", "weapons the map hands out plus the ones you carry, as bits; the accuracy panels list only these (set by the game)"},
     {"cg_viewsize", "size of the 3D view, in percent of the screen"},
     {"cg_drawGun", "the weapon in your hand\n"
@@ -103,83 +102,26 @@ static const cvarHelp_t cvarHelp[] = {
     {"cg_teamConfig_blue", "commands run when your view moves to the blue team"},
     {"cg_teamConfig_spec", "commands run when you become a free spectator"},
 
-    {"cg_drawCrosshair", "crosshair shape, 0 for none"},
-    {"cg_crosshairSize", "crosshair size"},
-    {"cg_crosshairX", "moves the crosshair right from the centre"},
-    {"cg_crosshairY", "moves the crosshair down from the centre"},
-    {"cg_crosshairColor", "crosshair colour, from a palette of 26: 1 to 24 go round the colour wheel from red,\n"
-                          "25 is white and 26 grey"},
-    {"cg_crosshairBrightness", "crosshair brightness"},
-    {"cg_crosshairHealth", "tints the crosshair by your health"},
+    {"cg_drawCrosshair", "show the local pixel reticle or imported PNG"},
     {"cg_healthColorLevels", "colours your health and armour, and the teammate markers, by the damage it would take to kill: "
                              "red, yellow or white"},
     {"cg_healthLow", "red at or below this much lethal damage, with " HC("cg_healthColorLevels")},
     {"cg_healthMid", "white at or above this much lethal damage, with " HC("cg_healthColorLevels") "; yellow in between"},
-    {"cg_crosshairPulse", "the crosshair pulses when you pick up an item"},
-    {"cg_crosshairHitStyle", "what the crosshair does for " HC("cg_crosshairHitTime") " milliseconds after you hit someone\n"
-                             HV("0") "Nothing\n"
-                             HV("1") "Takes a colour by the kind of hit\n"
-                             HV("2") "Takes " HC("cg_crosshairHitColor") "\n"
-                             HV("3") "Grows by the kind of hit\n"
-                             HV("4") "Grows and takes a colour by the kind of hit\n"
-                             HV("5") "Grows by the kind of hit and takes " HC("cg_crosshairHitColor") "\n"
-                             HV("6") "Pulses\n"
-                             HV("7") "Pulses and takes a colour by the kind of hit\n"
-                             HV("8") "Pulses and takes " HC("cg_crosshairHitColor")},
-    {"cg_crosshairHitColor", "crosshair colour after a hit, from the " HC("cg_crosshairColor") " palette"},
-    {"cg_crosshairHitTime", "milliseconds the crosshair hit effect lasts"},
-    {"cg_crosshairStyle", "which crosshair is drawn\n"
-                          HV("0") "One of the stock crosshairs, see " HC("cg_drawCrosshair") "\n"
-                          HV("1") "The custom crosshair built by the cg_crosshair* settings below"},
-    {"cg_crosshairShape", "shape of the custom crosshair\n"
-                          HV("0") "None\n"
-                          HV("1") "Cross\n"
-                          HV("2") "Dot\n"
-                          HV("3") "X\n"
-                          HV("4") "Circle\n"
-                          HV("5") "Square\n"
-                          HV("6") "Diamond\n"
-                          HV("7") "Triangle\n"
-                          HV("8") "Chevron\n"
-                          HV("9") "Asterisk\n"
-                          HV("10") "Brackets"},
-    {"cg_crosshairSides", "which parts of the custom crosshair are drawn, as a bit mask\n"
-                          HV("1") "Top\n"
-                          HV("2") "Right\n"
-                          HV("4") "Bottom\n"
-                          HV("8") "Left\n"
-                          "15 is all sides, 14 is a T-style cross without the top line"},
-    {"cg_crosshairScale", "scales the whole custom crosshair"},
-    {"cg_crosshairThickness", "thickness of the custom crosshair's inner lines, in pixels at 1920 wide"},
+    {"cg_crosshairT", "hide the upper arm"},
+    {"cg_crosshairPattern", "use local PNG fill and frame masks from the launcher"},
+    {"cg_crosshairScale", "whole pixels per cell, 1 to 4"},
+    {"cg_crosshairThickness", "arm width in cells"},
     {"cg_crosshairGap", "space between the centre and the inner lines"},
     {"cg_crosshairLength", "length of the inner lines"},
     {"cg_crosshairInnerAlpha", "opacity of the inner lines"},
-    {"cg_crosshairOuter", "draws a second set of lines further out"},
-    {"cg_crosshairOuterThickness", "thickness of the outer lines"},
-    {"cg_crosshairOuterGap", "space between the centre and the outer lines"},
-    {"cg_crosshairOuterLength", "length of the outer lines"},
-    {"cg_crosshairOuterAlpha", "opacity of the outer lines"},
-    {"cg_crosshairInner", "draws the inner lines of the custom crosshair; 0 leaves only the outer lines and the dot"},
-    {"cg_crosshairVertical", "1 gives the inner vertical lines their own length, cg_crosshairVerticalLength"},
-    {"cg_crosshairVerticalLength", "length of the inner vertical lines when cg_crosshairVertical is 1"},
-    {"cg_crosshairOuterVertical", "1 gives the outer vertical lines their own length, cg_crosshairOuterVerticalLength"},
-    {"cg_crosshairOuterVerticalLength", "length of the outer vertical lines when cg_crosshairOuterVertical is 1"},
     {"cg_crosshairDot", "draws a dot in the middle of the crosshair"},
     {"cg_crosshairDotSize", "size of the centre dot"},
     {"cg_crosshairDotAlpha", "opacity of the centre dot"},
     {"cg_crosshairOutline", "draws a dark outline under the crosshair so it stays readable"},
-    {"cg_crosshairOutlineThickness", "crosshair edge thickness from 0 to 1, in 0.05 steps in the menu"},
+    {"cg_crosshairOutlineThickness", "outline width in cells, 1 to 4. For PNG the image defines the border"},
     {"cg_crosshairOutlineAlpha", "opacity of the outline"},
     {"cg_crosshairOutlineRGB", "colour of the outline, as 0xRRGGBBFF"},
-    {"cg_crosshairRGB", "colour of the crosshair when " HC("cg_crosshairUseRGB") " is 1, as 0xRRGGBBFF"},
-    {"cg_crosshairUseRGB", "uses " HC("cg_crosshairRGB") " instead of the " HC("cg_crosshairColor") " palette"},
-    {"cg_crosshairDynamic", "opens the crosshair up while you move, fire, or both\n"
-                            HV("0") "Static\n"
-                            HV("1") "Movement\n"
-                            HV("2") "Firing\n"
-                            HV("3") "Movement and firing"},
-    {"cg_crosshairDynamicSize", "how far the crosshair opens up, see " HC("cg_crosshairDynamic")},
-    {"cg_crosshairPreset", "loads a ready made custom crosshair, from the Crosshair settings tab"},
+    {"cg_crosshairRGB", "fill colour as 0xRRGGBBFF"},
     {"cg_enemyCrosshairNames", "shows an enemy's name under the crosshair"},
     {"cg_enemyCrosshairNamesOpacity", "opacity of an enemy's name under the crosshair"},
     {"cg_teammateCrosshairNames", "shows a teammate's name under the crosshair, when " HC("cg_teammateNames") " is 0"},
@@ -886,8 +828,6 @@ static const cvarHelp_t cvarHelp[] = {
     {"cl_discordPresence", "1 shows in Discord what you are playing (mode, map, server and players) with a link to quakeclub.com, through the Discord app running on this computer; 0 shows nothing"},
     {"cl_redirectButtons", "the buttons the connect screen shows while a full server offers another one (wait|go); set by the game"},
     {"cl_checkUpdates", "1 asks at startup whether a newer stable version is out and says so in the main menu; 0 never asks"},
-    {"cl_crosshairCode", "current crosshair code (set by the game)"},
-    {"cl_crosshairShare", "1 = share your crosshair code with spectators, 0 = do not share"},
     {"cl_updateStatus", "set by the game: latest if this is the newest stable version, available if there is a newer one"},
     {"cl_updateVersion", "set by the game: the version the main menu shows, yours when it is the newest, the new one when there is one"},
     {"cl_autoRecordDemo", "records a demo of every map you play"},
@@ -1661,7 +1601,6 @@ static const cvarHelp_t cvarHelp[] = {
     {"qz", "set by the game: the compatibility version sent to the server you join"},
     {"qz_build", "set by the game in test builds: when it was compiled"},
     {"ioql", "set by the game: the same as qz, for servers that still read the old name"},
-    {"xh", "crosshair code sent to the server (set by the game; empty when cl_crosshairShare is 0)"},
     {"sv_cylinderScale", "factor on the radius of the cylinder shots are checked against on players; 1.1 is the base game's"},
     {"sv_idleRestart", "kept from the base game (no effect in this build)"},
     {"sv_tags", "tags the server shows in the Steam server browser, separated by commas"},
@@ -1671,9 +1610,7 @@ static const cvarHelp_t cvarHelp[] = {
 static const char* const cvarDecimal[] = {
     "cg_crosshairDotAlpha",
     "cg_crosshairInnerAlpha",
-    "cg_crosshairOuterAlpha",
     "cg_crosshairOutlineAlpha",
-    "cg_crosshairOutlineThickness",
     "cg_drawTeamOverlayOpacity",
     "cg_enemyCrosshairNamesOpacity",
     "cg_kickScale",

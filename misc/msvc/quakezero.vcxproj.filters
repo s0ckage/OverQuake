@@ -2,7 +2,6 @@
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
     <ClCompile Include="..\..\code\client\cl_avi.c" />
-    <ClCompile Include="..\..\code\client\cl_crosshair.c" />
     <ClCompile Include="..\..\code\client\cl_demowindow.c" />
     <ClCompile Include="..\..\code\client\cl_mpeg.c" />
     <ClCompile Include="..\..\code\client\cl_intro.c" />

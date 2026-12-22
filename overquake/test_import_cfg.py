@@ -33,7 +33,7 @@ seta cg_weaponBar 3;seta cl_mouseAccelPower 2;alias loop loop; bind F9 "loop"
         assert source.read_bytes() == original
         assert len(report["files"]) == 2
         assert cfg.splitlines()[0].startswith("// OQCFG2 ") and cfg.splitlines()[0].endswith(" 16")
-        assert report["events"][-1]["com_maxfps"] == 0
+        assert report["events"][-1]["com_maxfps"] == "preserved"
         assert not any(x in cfg for x in ("r_picmip", "3000", "200000", '"-30"', '"6"'))
         for x in ('cg_screenDamage "0x700000C8"', 'cg_screenDamage_self "0x00000000"', 'cg_kickScale ".25"',
                   'cg_bob "0"','cg_drawItemPickups "7"','cg_drawAmmoWarning "2"','cg_useItemWarning "1"',

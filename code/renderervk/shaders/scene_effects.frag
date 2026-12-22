@@ -254,7 +254,7 @@ vec3 sceneReflection(vec3 base, vec3 start, vec3 normal, vec2 inner, float conti
 	float receiverRange = length(start);
 	vec3 incident = normalize(start);
 	vec3 geometricNormal = normal;
-	float floorResponse = smoothstep(0.91, 0.985, dot(normal, camera.reflectionView.xyz));
+	float floorResponse = smoothstep(0.88, 0.975, dot(normal, camera.reflectionView.xyz));
 	if (continuity < 0.001 || receiverRange >= 1400.)
 		return base;
 	float amount = abs(camera.projectionZ.w);
@@ -305,7 +305,11 @@ vec3 sceneReflection(vec3 base, vec3 start, vec3 normal, vec2 inner, float conti
 	if (roughnessCode > 0u)
 		glossyWall = 1.0 - smoothstep(0.38, 0.59, float(roughnessCode - 1u) / 62.0);
 #endif
-	float receiverWeight = max(0.86 * floorResponse, 0.72 * glossyWall) * (0.33 + 0.25 * grazing2 * grazing);
+	// The lower range stays subdued. At high settings preserve readable
+	// reflections without relaxing occlusion or adding ray samples.
+	float high = smoothstep(0.50, 0.96, amount);
+	float response = mix(0.33 + 0.25 * grazing2 * grazing, 0.53 + 0.32 * grazing2, high);
+	float receiverWeight = max(0.86 * floorResponse, 0.72 * glossyWall) * response;
 	if (receiverWeight <= 0.0)
 		return base;
 
@@ -475,6 +479,7 @@ vec3 sceneReflection(vec3 base, vec3 start, vec3 normal, vec2 inner, float conti
 				float encodedF0 = float((packedMaterial >> 6) & 0x1Fu) / 31.0;
 				float fresnel = mix(encodedF0 * encodedF0, 1.0, grazing2 * grazing2 * grazing);
 				receiverFresnel = clamp(fresnel / materialFresnel.r, 0.0, 2.2);
+				receiverFresnel = max(receiverFresnel, high * floorResponse * 0.62 * smoothstep(0.0, 0.10, encodedF0));
 				materialFresnel = vec3(fresnel);
 			}
 		}
@@ -518,8 +523,16 @@ vec3 sceneReflection(vec3 base, vec3 start, vec3 normal, vec2 inner, float conti
 		float replacementConfidence = smoothstep(14.0, 72.0, hitDistance) * (1.0 - 0.75 * depthEdge);
 		vec3 replacedProbe = hasLocalProbe ? localProbe * replacementConfidence : vec3(0.0);
 		vec3 unreflected = max(base - replacedProbe, vec3(0.0));
-		vec3 linearSpecular = reflectedLight * reflectedLight * materialFresnel * (0.45 * 0.45);
+		vec3 linearSpecular = reflectedLight * reflectedLight * materialFresnel * mix(0.45 * 0.45, 0.68 * 0.68, high);
 		vec3 withSsr = sqrt(unreflected * unreflected + linearSpecular);
+		// Strength already includes angle and hit confidence. On rough
+		// dielectric floors the linear highlight alone loses all local
+		// contrast after grading. Blend a bounded fraction of the same
+		// valid hit, keeping the authored specular colour and probe mask.
+		float finish = floorResponse * high * replacementConfidence;
+		float spec = max(materialFresnel.r, max(materialFresnel.g, materialFresnel.b));
+		float reflectedFraction = finish * smoothstep(0.004, 0.045, spec) * (0.44 + 0.32 * grazing);
+		withSsr = mix(withSsr, clamp(reflectedLight, 0.58 * unreflected, unreflected + 0.38), reflectedFraction);
 		return mix(base, withSsr, min(strength * roughnessResponse, 1.0));
 	}
 #endif
@@ -536,7 +549,7 @@ vec3 sceneReflection(vec3 base, vec3 start, vec3 normal, vec2 inner, float conti
 	float darkHitConfidence = smoothstep(36.0, 158.0, hitDistance) * (1.0 - depthEdge);
 	float darkLimit = 0.46 * darkHitConfidence;
 	vec3 removable = darkLimit * base;
-	float weight = strength * roughnessResponse * receiverFresnel;
+	float weight = min(strength * roughnessResponse * receiverFresnel, 0.72);
 	return base + max(delta, -removable) * weight;
 }
 

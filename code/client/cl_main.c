@@ -3266,7 +3266,6 @@ void CL_Frame(int msec) {
         SCR_DebugGraph(cls.realFrametime * 0.25);
     }
 
-    CL_CrosshairFrame();
     CL_CheckUserinfo();
 
     CL_CheckTimeout();
@@ -4001,7 +4000,6 @@ void CL_Init(void) {
     Cvar_Get("oq", PRODUCT_VERSION, CVAR_USERINFO | CVAR_ROM);
     Cvar_Get("qz", "4.0.0-preview-3", CVAR_USERINFO | CVAR_ROM | CVAR_NOTABCOMPLETE);
     Cvar_Get("ioql", "4.0.0-preview-3", CVAR_USERINFO | CVAR_ROM);
-    CL_CrosshairInit();
 #ifdef PRODUCT_BUILD
     Cvar_Get("qz_build", PRODUCT_BUILD, CVAR_ROM);
 #endif
@@ -4138,7 +4136,6 @@ void CL_Shutdown(char* finalmsg, qboolean disconnect, qboolean quit) {
     Cmd_RemoveCommand("fs_openedList");
     Cmd_RemoveCommand("fs_referencedList");
     Cmd_RemoveCommand("model");
-    CL_CrosshairShutdown();
     Cmd_RemoveCommand("postprocess_restart");
     Cmd_RemoveCommand("userinfo");
 

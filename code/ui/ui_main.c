@@ -20,6 +20,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 ===========================================================================
 */
 #include "ui_local.h"
+#include "ui_settings.h"
 
 uiInfo_t uiInfo;
 
@@ -207,9 +208,6 @@ void AssetCache(void) {
     uiInfo.uiDC.Assets.sliderBar = trap_R_RegisterShaderNoMip(ASSET_SLIDER_BAR);
     uiInfo.uiDC.Assets.sliderThumb = trap_R_RegisterShaderNoMip(ASSET_SLIDER_THUMB);
 
-    for (int n = 1; n < NUM_CROSSHAIRS; n++) {
-        uiInfo.uiDC.Assets.crosshairShader[n] = trap_R_RegisterShaderNoMip(va("gfx/2d/crosshair%i", n));
-    }
 
     {
         fileHandle_t f;
@@ -1267,31 +1265,7 @@ const vec4_t* UI_CrosshairPalette(void) {
 }
 
 static void UI_DrawCrosshair(rectDef_t* rect, float scale, vec4_t color) {
-    vec4_t crosshairColor;
-    float size;
-    int index;
-
-    if (!uiInfo.currentCrosshair) {
-        return;
-    }
-
-    index = (int)trap_Cvar_VariableValue("cg_crosshairColor") - 1;
-    if (index < 0 || index > 25) {
-        index = 0;
-    }
-    VectorScale(ui_crosshairPalette[index], trap_Cvar_VariableValue("cg_crosshairBrightness"), crosshairColor);
-    crosshairColor[3] = 1.0f;
-
-    size = trap_Cvar_VariableValue("cg_crosshairSize");
-    if (size > 40.0f) {
-        size = 40.0f;
-    } else if (size < 24.0f) {
-        size = 24.0f;
-    }
-
-    trap_R_SetColor(crosshairColor);
-    UI_DrawHandlePic(rect->x - 2, rect->y - rect->h + 2, size, size, uiInfo.uiDC.Assets.crosshairShader[uiInfo.currentCrosshair]);
-    trap_R_SetColor(NULL);
+    UI_CustomCrosshair_DrawPx(rect->x*uiInfo.uiDC.xscale,rect->y*uiInfo.uiDC.yscale,1);
 }
 
 static void UI_DrawBotSkill(rectDef_t *rect, float scale, vec4_t color, int textStyle) {
@@ -1807,25 +1781,6 @@ static void UI_DrawKeyBindStatus(rectDef_t* rect, float scale, vec4_t color, int
     }
 }
 
-static void UI_DrawCrosshairColor(rectDef_t* rect, vec4_t color) {
-    qboolean health = trap_Cvar_VariableValue("cg_crosshairHealth") != 0;
-    int colorIndex = (int)trap_Cvar_VariableValue("cg_crosshairColor");
-
-    if (colorIndex < 0 || colorIndex > 25) {
-        colorIndex = 0;
-    }
-
-    if (health) {
-        vec4_t dim = {0.25f, 0.25f, 0.25f, 1.0f};
-        trap_R_SetColor(dim);
-    }
-    UI_DrawHandlePic(rect->x, rect->y - 14, 128, 8, uiInfo.uiDC.Assets.fxBasePic);
-    UI_DrawHandlePic(rect->x + (colorIndex << 4) + 8, rect->y - 16, 16, 12, uiInfo.uiDC.Assets.fxPic[colorIndex]);
-    if (health) {
-        trap_R_SetColor(color);
-    }
-}
-
 static void UI_DrawServerRefreshDate(rectDef_t* rect, float scale, vec4_t color, int textStyle) {
     if (uiInfo.serverStatus.refreshActive) {
         vec4_t lowLight, newColor;
@@ -2096,9 +2051,6 @@ static void UI_OwnerDraw(float x, float y, float w, float h, float text_x, float
             break;
         case UI_GLINFO:
             UI_DrawGLInfo(&rect, scale, color, textStyle);
-            break;
-        case UI_CROSSHAIR_COLOR:
-            UI_DrawCrosshairColor(&rect, color);
             break;
         case UI_ADVERT:
             trap_R_SetColor(color);
@@ -2517,14 +2469,7 @@ static qboolean UI_RedBlue_HandleKey(int flags, float* special, int key) {
 static qboolean UI_Crosshair_HandleKey(int flags, float* special, int key) {
     int select = UI_SelectForKey(key);
     if (select != 0) {
-        uiInfo.currentCrosshair += select;
-
-        if (uiInfo.currentCrosshair >= NUM_CROSSHAIRS) {
-            uiInfo.currentCrosshair = 0;
-        } else if (uiInfo.currentCrosshair < 0) {
-            uiInfo.currentCrosshair = NUM_CROSSHAIRS - 1;
-        }
-        trap_Cvar_SetValue("cg_drawCrosshair", uiInfo.currentCrosshair);
+        trap_Cvar_SetValue("cg_drawCrosshair", !trap_Cvar_VariableValue("cg_drawCrosshair"));
         return qtrue;
     }
     return qfalse;
@@ -2555,22 +2500,6 @@ static qboolean UI_SelectedPlayer_HandleKey(int flags, float* special, int key) 
             trap_Cvar_Set("cg_selectedPlayerName", uiInfo.teamNames[selected]);
         }
         trap_Cvar_SetValue("cg_selectedPlayer", selected);
-    }
-    return qfalse;
-}
-
-static qboolean UI_CrosshairColor_HandleKey(int flags, float* special, int key) {
-    int select = UI_SelectForKey(key);
-    if (select != 0) {
-        int color = (int)trap_Cvar_VariableValue("cg_crosshairColor");
-        color += select;
-        if (color >= 27) {
-            color = 1;
-        } else if (color < 1) {
-            color = 26;
-        }
-        trap_Cvar_SetValue("cg_crosshairColor", color);
-        return qtrue;
     }
     return qfalse;
 }
@@ -2699,11 +2628,6 @@ static qboolean UI_OwnerDrawHandleKey(int ownerDraw, int flags, float* special, 
             break;
         case UI_CROSSHAIR:
             UI_Crosshair_HandleKey(flags, special, key);
-            break;
-        case UI_CROSSHAIR_COLOR:
-            if (trap_Cvar_VariableValue("cg_crosshairHealth") == 0) {
-                return UI_CrosshairColor_HandleKey(flags, special, key);
-            }
             break;
         case UI_SELECTEDPLAYER:
             UI_SelectedPlayer_HandleKey(flags, special, key);
@@ -4996,10 +4920,6 @@ void _UI_Init(qboolean inGameLoad) {
     UI_LoadBots();
 
     uiInfo.effectsColor = UI_EffectsColorFromCvar((int)trap_Cvar_VariableValue("color1"));
-    uiInfo.currentCrosshair = (int)trap_Cvar_VariableValue("cg_drawCrosshair") % NUM_CROSSHAIRS;
-    if (uiInfo.currentCrosshair < 0) {
-        uiInfo.currentCrosshair = 0;
-    }
     trap_Cvar_Set("ui_mousePitch", (trap_Cvar_VariableValue("m_pitch") >= 0) ? "0" : "1");
 
     uiInfo.serverStatus.currentServerCinematic = -1;
@@ -5107,7 +5027,6 @@ void _UI_SetActiveMenu(uiMenuCommand_t menu) {
             case UIMENU_MAIN:
                 trap_Key_SetCatcher(KEYCATCH_UI);
                 uiInfo.effectsColor = UI_EffectsColorFromCvar((int)trap_Cvar_VariableValue("color1"));
-                uiInfo.currentCrosshair = (int)trap_Cvar_VariableValue("cg_drawCrosshair");
                 if (uiInfo.inGameLoad) {
                     UI_LoadNonIngame();
                 }
@@ -5130,7 +5049,6 @@ void _UI_SetActiveMenu(uiMenuCommand_t menu) {
                 trap_Key_SetCatcher(KEYCATCH_UI);
                 UI_BuildPlayerList();
                 uiInfo.effectsColor = UI_EffectsColorFromCvar((int)trap_Cvar_VariableValue("color1"));
-                uiInfo.currentCrosshair = (int)trap_Cvar_VariableValue("cg_drawCrosshair");
 
                 Menus_CloseAll();
                 if (inMatch && !Menus_FindByName("settings_ingame")) {
@@ -5159,7 +5077,6 @@ void _UI_SetActiveMenu(uiMenuCommand_t menu) {
                 return;
             case UIMENU_INGAME:
                 uiInfo.effectsColor = UI_EffectsColorFromCvar((int)trap_Cvar_VariableValue("color1"));
-                uiInfo.currentCrosshair = (int)trap_Cvar_VariableValue("cg_drawCrosshair");
                 trap_Cvar_Set("ui_mousePitch", (trap_Cvar_VariableValue("m_pitch") >= 0) ? "0" : "1");
                 trap_Cvar_Set("ui_cvGameType", "-1");
                 trap_Cvar_Set("cl_paused", "1");
@@ -5840,49 +5757,25 @@ static void UI_RegisterCrosshairCvars(void) {
         const char* name;
         const char* value;
     } crosshairCvars[] = {
-        {"cg_crosshairX", "0"},
-        {"cg_crosshairY", "0"},
-        {"cg_crosshairSize", "32"},
-        {"cg_crosshairColor", "25"},
-        {"cg_crosshairBrightness", "1.0"},
-        {"cg_crosshairHealth", "0"},
         {"cg_healthColorLevels", "0"},
         {"cg_healthLow", "80"},
         {"cg_healthMid", "200"},
-        {"cg_crosshairPulse", "1"},
-        {"cg_crosshairHitStyle", "1"},
-        {"cg_crosshairHitColor", "1"},
-        {"cg_crosshairHitTime", "200.0"},
-        {"cg_crosshairStyle", "0"},
-        {"cg_crosshairShape", "1"},
-        {"cg_crosshairSides", "15"},
+        {"cg_crosshairOutlineRGB", "0x000000FF"},
+        {"cg_crosshairRGB", "0xFFFFFFFF"},
+        {"cg_drawCrosshair", "1"},
+        {"cg_crosshairPattern", "0"},
         {"cg_crosshairScale", "1"},
+        {"cg_crosshairLength", "6"},
         {"cg_crosshairThickness", "2"},
         {"cg_crosshairGap", "4"},
-        {"cg_crosshairLength", "6"},
+        {"cg_crosshairT", "0"},
         {"cg_crosshairInnerAlpha", "1"},
-        {"cg_crosshairOuter", "0"},
-        {"cg_crosshairOuterThickness", "1.5"},
-        {"cg_crosshairOuterGap", "9"},
-        {"cg_crosshairOuterLength", "3"},
-        {"cg_crosshairOuterAlpha", "0.6"},
         {"cg_crosshairDot", "0"},
         {"cg_crosshairDotSize", "2"},
         {"cg_crosshairDotAlpha", "1"},
         {"cg_crosshairOutline", "1"},
         {"cg_crosshairOutlineThickness", "1"},
-        {"cg_crosshairOutlineAlpha", "0.65"},
-        {"cg_crosshairOutlineRGB", "0x000000FF"},
-        {"cg_crosshairRGB", "0xFFFFFFFF"},
-        {"cg_crosshairUseRGB", "0"},
-        {"cg_crosshairDynamic", "0"},
-        {"cg_crosshairDynamicSize", "6"},
-        {"cg_crosshairPreset", ""},
-        {"cg_crosshairInner", "1"},
-        {"cg_crosshairVertical", "0"},
-        {"cg_crosshairVerticalLength", "6"},
-        {"cg_crosshairOuterVertical", "0"},
-        {"cg_crosshairOuterVerticalLength", "3"},
+        {"cg_crosshairOutlineAlpha", "0.8"},
         {"cg_ownOutline", "0"},
         {"cg_ownOutlineColor", "0xFFFFFFFF"},
         {"cg_ownOutlineEdge", "0"},

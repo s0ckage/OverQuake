@@ -1603,7 +1603,24 @@ static void R_BakeRelief(byte *dst, const byte *y, int w, int h, int player, int
         float k = player ? .0026f : .0034f;
         float dx = k*(2*(l-r)+SAMPLE(-2,0)-SAMPLE(2,0));
         float dy = k*(2*(u-d)+SAMPLE(0,-2)-SAMPLE(0,2));
-        float z = 127.f/sqrtf(1.f+dx*dx+dy*dy);
+        float z;
+        if (!player) {
+            /* Average across the gradient. Long mortar lines survive, isolated
+             * high contrast grain should not become individual spikes. */
+            const int nw=SAMPLE(-1,-1), ne=SAMPLE(1,-1), sw=SAMPLE(-1,1), se=SAMPLE(1,1);
+            const int valleyX=l+r-2*y[i], valleyY=u+d-2*y[i];
+            const int ridge=MAX(0,MAX(MIN(valleyX,nw+ne+sw+se-2*(u+d)),
+                                      MIN(valleyY,nw+ne+sw+se-2*(l+r))));
+            float gain;
+            dx=.0026f*((l-r)+.5f*(nw+sw-ne-se)+SAMPLE(-2,0)-SAMPLE(2,0));
+            dy=.0026f*((u-d)+.5f*(nw+ne-sw-se)+SAMPLE(0,-2)-SAMPLE(0,2));
+            gain=1.f/sqrtf(1.f+2.4f*(dx*dx+dy*dy));
+            dx*=gain; dy*=gain;
+            /* Bias shallow, continuous grooves below the tile surface.
+             * Keep the signed height range small at grazing angles. */
+            cavity=MAX(-12,MIN(23,(local-y[i])/3+MIN(12,ridge/10)));
+        }
+        z = 127.f/sqrtf(1.f+dx*dx+dy*dy);
 #undef SAMPLE
         n[0]=(byte)(128.f+dx*z); n[1]=(byte)(128.f+dy*z);
         n[2]=(byte)(128.f+z);

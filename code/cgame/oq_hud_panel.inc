@@ -3,7 +3,7 @@
 #define OQ_PANEL_W 202
 enum {B_DOCK=1,B_MIN,B_GRID,B_MAGNET,B_LABEL,B_SAMPLE,B_HIDDEN,B_SELECT,B_VIS,B_PAGE,
       B_SCALE,B_TEXT,B_FIELD,B_ANCHOR,B_ALIGN,B_UNDO,B_RESET,B_REVERT,B_SAVE,B_DONE,
-      B_EXIT,B_APPLY,B_CANCEL,B_STYLE,B_FINE,B_ORIGIN,B_LAYER,B_BLOCK,B_MORE,B_OPTION,B_MODE};
+      B_EXIT,B_APPLY,B_CANCEL,B_STYLE,B_FINE,B_ORIGIN,B_LAYER,B_BLOCK,B_MORE,B_OPTION,B_AIM,B_MODE};
 typedef struct {float x,y,w,h;int op,arg;} oqHit_t;
 static oqHit_t oqHits[80];
 static vec4_t oqSurface={.034f,.056f,.092f,.985f},oqTile={.104f,.145f,.205f,1},
@@ -70,7 +70,8 @@ static void OQ_Click(int op,int arg){
     if(op==B_APPLY){CG_HudEdit_KeyEvent(K_ENTER,qtrue);return;}
     oqField=0;
     switch(op){
-    case B_MORE:oqPage=arg;return;
+    case B_MORE:oqPopup=0;oqPage=arg;return;
+    case B_AIM:Live_ChangeAim(abs(arg)-1,arg>0?1:-1);return;
     case B_OPTION:Live_Adjust(abs(arg)-1,arg>0?1:-1);return;
     case B_BLOCK:oqBlock=!oqBlock;return;
     case B_CANCEL:return;
@@ -257,7 +258,22 @@ static void CG_HudEdit_DrawPanel(void){
         OQ_Button(0,32,58,"Layout",B_MORE,0,0);
         OQ_Button(61,32,62,"Options",B_MORE,1,oqPage==1);
         OQ_Button(126,32,62,"Crosshair",B_MORE,2,oqPage==2);
+        if(oqPage==1) OQ_Button(0,240,188,"Damage and healing",B_MORE,3,0);
         int y=57;
+        if(oqPage==2 || oqPage==4){
+            float v[A_COUNT];
+            int own=Live_ReadAim(v);
+            OQ_Button(0,y,18,"-",B_AIM,-1-AIM_PICK,0);
+            OQ_Button(21,y,146,aimSlots[liveWeapon],B_AIM,1+AIM_PICK,own);
+            OQ_Button(170,y,18,"+",B_AIM,1+AIM_PICK,0);y+=21;
+            OQ_Button(0,y,188,oqPage==2?"Fill / outline colors":"Shape and opacity",B_MORE,oqPage==2?4:2,1);y+=21;
+            for(int k=0;k<A_COUNT;k++)if(Live_AimVisible(k,oqPage==4,v)){
+                OQ_Button(0,y,18,"-",B_AIM,-1-k,0);
+                OQ_Button(21,y,146,Live_AimText(k,v),B_AIM,1+k,1);
+                OQ_Button(170,y,18,"+",B_AIM,1+k,0);y+=20;
+            }
+            if(liveWeapon)OQ_Button(0,y,188,own?"Use global":"Using global",B_AIM,1+AIM_INHERIT,0);
+        }
         for(int j=0;j<ARRAY_LEN(liveOptions);++j)if(liveOptions[j].page==oqPage){
             OQ_Button(0,y,18,"-",B_OPTION,-j-1,0);
             OQ_Button(21,y,146,Live_Text(j),B_OPTION,j+1,1);

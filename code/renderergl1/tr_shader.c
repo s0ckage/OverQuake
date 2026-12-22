@@ -2799,11 +2799,9 @@ qhandle_t RE_RegisterShader( const char *name ) {
 	return sh->index;
 }
 
-extern qhandle_t OQ_CrosshairMask(const char *name);
 
 qhandle_t RE_RegisterShaderNoMip( const char *name ) {
 	shader_t	*sh;
-    if (name && !Q_stricmpn(name, "oqcross/", 8)) return OQ_CrosshairMask(name);
 
 
 	if ( strlen( name ) >= MAX_QPATH ) {

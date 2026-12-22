@@ -24,7 +24,6 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 
 #include "../ui/ui_shared.h"
 #include "../qcommon/crosshair.h"
-#include "../qcommon/crosshair_code.h"
 
 extern displayContextDef_t cgDC;
 menuDef_t* menuScoreboard = NULL;
@@ -1110,7 +1109,7 @@ static void CG_DrawSpeedometer(void) {
 		CG_SetWidescreen(WIDESCREEN_RIGHT);
 	} else {
 		rectX = 256.0f;
-		graphY = cg_crosshairY.integer / 2 + 241;
+		graphY = 241;
 		rectY = (float)graphY;
 		rectW = 128.0f;
 		rectH = 32.0f;
@@ -2084,281 +2083,16 @@ static void CG_DrawCenterString(void) {
 	trap_R_SetColor(NULL);
 }
 
-static const vec4_t cg_crosshairPalette[26] = {
-	{1.0f, 0.0f, 0.0f, 1.0f},       {1.0f, 0.2734375f, 0.0f, 1.0f}, {1.0f, 0.5f, 0.0f, 1.0f},
-	{1.0f, 0.734375f, 0.0f, 1.0f},  {1.0f, 1.0f, 0.0f, 1.0f},       {0.734375f, 1.0f, 0.0f, 1.0f},
-	{0.5f, 1.0f, 0.0f, 1.0f},       {0.2734375f, 1.0f, 0.0f, 1.0f}, {0.0f, 1.0f, 0.0f, 1.0f},
-	{0.0f, 1.0f, 0.2734375f, 1.0f}, {0.0f, 1.0f, 0.5f, 1.0f},       {0.0f, 1.0f, 0.734375f, 1.0f},
-	{0.0f, 1.0f, 1.0f, 1.0f},       {0.0f, 0.734375f, 1.0f, 1.0f},  {0.0f, 0.5f, 1.0f, 1.0f},
-	{0.0f, 0.2734375f, 1.0f, 1.0f}, {0.0f, 0.0f, 1.0f, 1.0f},       {0.2734375f, 0.0f, 1.0f, 1.0f},
-	{0.5f, 0.0f, 1.0f, 1.0f},       {0.734375f, 0.0f, 1.0f, 1.0f},  {1.0f, 0.0f, 1.0f, 1.0f},
-	{1.0f, 0.0f, 0.734375f, 1.0f},  {1.0f, 0.0f, 0.5f, 1.0f},       {1.0f, 0.0f, 0.2734375f, 1.0f},
-	{1.0f, 1.0f, 1.0f, 1.0f},       {0.5f, 0.5f, 0.5f, 1.0f},
-};
-
-typedef struct {
-    int draw, health, color, hitColor, hitStyle, pulse, style;
-    float size, brightness, hitTime;
-} cgCrosshair_t;
-
-static cgCrosshair_t xhCur;
-static int xhSplitWho = -1;
-
-static float CG_CrosshairField(const int* idx, int i) {
-    return (float)(idx[i] + xhFields[i].min) / (float)xhFields[i].scale;
-}
-
-static void CG_CrosshairSource(void) {
-    int idx[XH_NUM_FIELDS];
-    int who = xhSplitWho >= 0 ? xhSplitWho : (cg.snap ? cg.snap->ps.clientNum : cg.clientNum);
-
-    xhCur.draw = cg_drawCrosshair.integer;
-    xhCur.size = cg_crosshairSize.value;
-    xhCur.health = cg_crosshairHealth.integer;
-    xhCur.brightness = cg_crosshairBrightness.value;
-    xhCur.color = cg_crosshairColor.integer;
-    xhCur.hitColor = cg_crosshairHitColor.integer;
-    xhCur.hitStyle = cg_crosshairHitStyle.integer;
-    xhCur.hitTime = cg_crosshairHitTime.value;
-    xhCur.pulse = cg_crosshairPulse.integer;
-    xhCur.style = cg_crosshairStyle.integer;
-    if (!cg_specCrosshair.integer || who < 0 || who >= MAX_CLIENTS || (who == cg.clientNum && !cg.demoPlayback)) {
-        return;
-    }
-    if (!XH_Decode(Info_ValueForKey(CG_ConfigString(CS_PLAYERS + who), "xh"), idx)) {
-        return;
-    }
-    xhCur.draw = (int)CG_CrosshairField(idx, 0);
-    xhCur.size = CG_CrosshairField(idx, 1);
-    xhCur.health = (int)CG_CrosshairField(idx, 2);
-    xhCur.brightness = CG_CrosshairField(idx, 3);
-    xhCur.color = (int)CG_CrosshairField(idx, 4);
-    xhCur.hitColor = (int)CG_CrosshairField(idx, 5);
-    xhCur.hitStyle = (int)CG_CrosshairField(idx, 6);
-    xhCur.hitTime = CG_CrosshairField(idx, 7);
-    xhCur.pulse = (int)CG_CrosshairField(idx, 8);
-    xhCur.style = CH_STYLE_CLASSIC;
-}
-
-static const float* CG_CrosshairPaletteColor(int value) {
-	if (value < 1 || value > 26) {
-		return cg_crosshairPalette[0];
-	}
-	return cg_crosshairPalette[value - 1];
-}
-
-static float CG_CrosshairHitFactor(const float** colorOverride) {
-	static const vec4_t typeColors[4] = {
-		{0.25f, 0.5f, 1.0f, 1.0f}, {1.0f, 1.0f, 0.0f, 1.0f}, {1.0f, 0.5f, 0.0f, 1.0f}, {1.0f, 0.0f, 0.0f, 1.0f},
-	};
-	int style = xhCur.hitStyle;
-	int type = cg.crosshairHitType;
-	float elapsed, t, grow = 0.0f;
-	int colorBy = 0;
-
-	*colorOverride = NULL;
-	if (style < 1 || style > 8) {
-		return 1.0f;
-	}
-	elapsed = (float)(cg.time - cg.crosshairHitTime);
-	if (elapsed <= 0.0f || elapsed >= xhCur.hitTime) {
-		return 1.0f;
-	}
-	t = elapsed / xhCur.hitTime;
-
-	switch (style) {
-	case 1: colorBy = 1; break;
-	case 2: colorBy = 2; break;
-	case 3: grow = (float)type; break;
-	case 4: grow = (float)type; colorBy = 1; break;
-	case 5: grow = (float)type; colorBy = 2; break;
-	case 6: grow = 1.0f; break;
-	case 7: grow = 1.0f; colorBy = 1; break;
-	case 8: grow = 1.0f; colorBy = 2; break;
-	}
-
-	if (colorBy == 1) {
-		*colorOverride = typeColors[(type >= 2 && type <= 4) ? type - 1 : 0];
-	} else if (colorBy == 2) {
-		*colorOverride = CG_CrosshairPaletteColor(xhCur.hitColor);
-	}
-	return 1.0f + grow * t;
-}
-
-static void CG_CrosshairHitEffect(float* w, float* h,vec4_t fill) {
-	const float* override;
-	float factor = CG_CrosshairHitFactor(&override);
-
-	*w *= factor;
-	*h *= factor;
-	if (override) {
-		VectorCopy(override,fill);
-	}
-}
-
-static chGeometry_t cg_crosshairGeometry;
-
-static void CG_CrosshairValues(float* v) {
-	v[CHV_STYLE] = (float)xhCur.style;
-	v[CHV_SHAPE] = (float)cg_crosshairShape.integer;
-	v[CHV_SIDES] = (float)cg_crosshairSides.integer;
-	v[CHV_SCALE] = cg_crosshairScale.value;
-	v[CHV_THICKNESS] = cg_crosshairThickness.value;
-	v[CHV_GAP] = cg_crosshairGap.value;
-	v[CHV_LENGTH] = cg_crosshairLength.value;
-	v[CHV_ALPHA] = cg_crosshairInnerAlpha.value;
-	v[CHV_OUTER] = (float)cg_crosshairOuter.integer;
-	v[CHV_OUTER_THICKNESS] = cg_crosshairOuterThickness.value;
-	v[CHV_OUTER_GAP] = cg_crosshairOuterGap.value;
-	v[CHV_OUTER_LENGTH] = cg_crosshairOuterLength.value;
-	v[CHV_OUTER_ALPHA] = cg_crosshairOuterAlpha.value;
-	v[CHV_DOT] = (float)cg_crosshairDot.integer;
-	v[CHV_DOT_SIZE] = cg_crosshairDotSize.value;
-	v[CHV_DOT_ALPHA] = cg_crosshairDotAlpha.value;
-	v[CHV_OUTLINE] = (float)cg_crosshairOutline.integer;
-	v[CHV_OUTLINE_THICKNESS] = cg_crosshairOutlineThickness.value;
-	v[CHV_OUTLINE_ALPHA] = cg_crosshairOutlineAlpha.value;
-	v[CHV_USE_RGB] = (float)cg_crosshairUseRGB.integer;
-	v[CHV_DYNAMIC] = (float)cg_crosshairDynamic.integer;
-	v[CHV_DYNAMIC_SIZE] = cg_crosshairDynamicSize.value;
-	v[CHV_INNER] = (float)cg_crosshairInner.integer;
-	v[CHV_VERTICAL] = (float)cg_crosshairVertical.integer;
-	v[CHV_VERTICAL_LENGTH] = cg_crosshairVerticalLength.value;
-	v[CHV_OUTER_VERTICAL] = (float)cg_crosshairOuterVertical.integer;
-	v[CHV_OUTER_VERTICAL_LENGTH] = cg_crosshairOuterVerticalLength.value;
-}
+extern int CG_HudAimWeapon(void);
+#define AIM_CLIENT
+#define AIM_OQ
+#define AIM_WHITE cgs.media.whiteShader
+#include "../qcommon/reticle.h"
+#include "../qcommon/aim_draw.h"
 
 static qboolean CG_CrosshairShown(void) {
-    CG_CrosshairSource();
-	if (xhCur.style == CH_STYLE_CUSTOM) {
-		return cg_crosshairShape.integer > CH_SHAPE_NONE && cg_crosshairShape.integer < CH_NUM_SHAPES;
-	}
-	return xhCur.draw > 0 && xhCur.draw % NUM_CROSSHAIRS != 0;
-}
-
-static void CG_CrosshairBaseColor(vec4_t color) {
-	if (cg_crosshairUseRGB.integer) {
-		char text[64];
-		float rgb[3];
-
-		trap_Cvar_VariableStringBuffer("cg_crosshairRGB", text, sizeof(text));
-		CH_ParseRGB(text, rgb);
-		color[0] = rgb[0];
-		color[1] = rgb[1];
-		color[2] = rgb[2];
-	} else if (xhCur.health && cg.snap) {
-		CG_ColorForHealth(color);
-	} else {
-		Vector4Copy(CG_CrosshairPaletteColor(xhCur.color), color);
-	}
-	VectorScale(color, xhCur.brightness, color);
-	color[3] = 1.0f;
-}
-
-static float CG_CrosshairDynamicGap(void) {
-	int mode = cg_crosshairDynamic.integer;
-	float maxGap = cg_crosshairDynamicSize.value, gap = 0.0f;
-
-	if (mode & CH_DYNAMIC_MOVEMENT) {
-		float speed = VectorLength(cg.predictedPlayerState.velocity) / 320.0f;
-
-		if (speed > 1.0f) {
-			speed = 1.0f;
-		}
-		gap += maxGap * speed;
-	}
-	if ((mode & CH_DYNAMIC_FIRING) && cg.predictedPlayerState.weaponstate == WEAPON_FIRING) {
-		gap += maxGap;
-	}
-	return gap;
-}
-
-static void CG_DrawCustomCrosshair(void) {
-	float v[CHV_COUNT];
-	float alpha[CH_NUM_PASSES];
-	chStyle_t style;
-	vec4_t color;
-	const float* override = NULL;
-	float factor, unitScale, offsetScale, cx, cy, f;
-	int pass, i;
-
-	CG_CrosshairValues(v);
-	CH_StyleFromValues(v, &style);
-	if (style.shape <= CH_SHAPE_NONE) {
-		return;
-	}
-	CG_CrosshairBaseColor(color);
-
-	{
-		char text[64];
-
-		trap_Cvar_VariableStringBuffer("cg_crosshairOutlineRGB", text, sizeof(text));
-		CH_ParseRGB(text, style.outlineColor);
-	}
-	style.extraGap = CG_CrosshairDynamicGap();
-
-	factor = CG_CrosshairHitFactor(&override);
-	if (cg.itemPickupBlendTime > cg.crosshairHitTime) {
-		f = (float)(cg.time - cg.itemPickupBlendTime);
-		if (xhCur.pulse && f > 0.0f && f < ITEM_BLOB_TIME) {
-			factor *= 1.0f + f / ITEM_BLOB_TIME;
-		}
-	}
-	if (factor != 1.0f) {
-		style.thickness *= factor;
-		style.gap *= factor;
-		style.length *= factor;
-		style.lengthV *= factor;
-		style.dotSize *= factor;
-		style.outerThickness *= factor;
-		style.outerGap *= factor;
-		style.outerLength *= factor;
-		style.outerLengthV *= factor;
-	}
-
-	unitScale = (float)cgs.glconfig.vidWidth / CH_REFERENCE_WIDTH * CH_Clamp(v[CHV_SCALE], 0.05f, 8.0f);
-	offsetScale = (float)cgs.glconfig.vidWidth / 640.0f;
-	cx = cg.refdef.x + cg.refdef.width * 0.5f + cg_crosshairX.integer * offsetScale;
-	cy = cg.refdef.y + cg.refdef.height * 0.5f + cg_crosshairY.integer * offsetScale;
-	cx = (float)floor(cx) + 0.5f;
-	cy = (float)floor(cy) + 0.5f;
-	CH_BuildPixels(&style, unitScale, cx, cy, &cg_crosshairGeometry);
-
-	alpha[CH_PASS_EDGE] = style.edgeAlpha;
-	alpha[CH_PASS_OUTLINE] = style.outlineAlpha;
-	alpha[CH_PASS_INNER] = style.alpha;
-	alpha[CH_PASS_OUTER] = style.outerAlpha;
-	alpha[CH_PASS_DOT] = style.dotAlpha;
-
-	for (pass = 0; pass < CH_NUM_PASSES; pass++) {
-		vec4_t c;
-		int n = cg_crosshairGeometry.count[pass];
-
-		if (!n || alpha[pass] <= 0.0f) {
-			continue;
-		}
-		if (pass == CH_PASS_EDGE || pass == CH_PASS_OUTLINE) {
-			c[0] = style.outlineColor[0];
-			c[1] = style.outlineColor[1];
-			c[2] = style.outlineColor[2];
-			c[3] = 1.0f;
-		} else if (override) {
-			Vector4Copy(override, c);
-		} else {
-			Vector4Copy(color, c);
-		}
-		c[3] *= alpha[pass];
-		if (c[3] <= 0.0f) {
-			continue;
-		}
-		trap_R_SetColor(c);
-		for (i = 0; i < n; i++) {
-			const float* r = cg_crosshairGeometry.rect[pass][i];
-
-			trap_R_DrawStretchPic(r[0], r[1], r[2], r[3], 0, 0, 0, 0, cgs.media.whiteShader);
-		}
-	}
-	trap_R_SetColor(NULL);
+    float v[A_COUNT];
+    return Aim_Weapon(cg.predictedPlayerState.weapon,v)?v[A_Draw]!=0:cg_drawCrosshair.integer>0;
 }
 
 typedef struct { int amount,time,client; } oqPulse_t;
@@ -2377,7 +2111,7 @@ void CG_LiveVitals(playerState_t *ps,playerState_t *old){
 }
 static void OQ_DrawVitals(void){
     int i;
-    if(!cg.snap || cg.snap->ps.pm_type!=PM_NORMAL)return;
+    if(!cg.snap || (cg.snap->ps.pm_type!=PM_NORMAL && !CG_HudEdit_Active()))return;
     CG_SetWidescreen(WIDESCREEN_CENTER);
     for(i=0;i<2;i++){
         oqPulse_t *p=&pulses[i];
@@ -2386,75 +2120,41 @@ static void OQ_DrawVitals(void){
         float size=Com_Clamp(8,40,i?cg_vampHealSize.value:cg_receivedDamageSize.value)*.018f;
         vec4_t ink={i?.28f:1,i?1:.26f,.34f,1};
         if(!(i?cg_vampHeal.integer:cg_receivedDamage.integer))continue;
-        if(CG_HudEdit_Active()){t=.18f;}
+        if(CG_HudEdit_Active()){t=0.0f;}
         else if(!p->amount || p->client!=cg.snap->ps.clientNum || t<0 || t>=1)continue;
         ink[3]=Com_Clamp(0,1,i?cg_vampHealAlpha.value:cg_receivedDamageAlpha.value)*(1-t*t);
-        CG_DrawText(i?336:273,395-t*Com_Clamp(0,120,i?cg_vampHealTravel.value:cg_receivedDamageTravel.value),1,size,ink,
+        CG_DrawText(Com_Clamp(0,640,i?cg_vampHealX.value:cg_receivedDamageX.value),
+            Com_Clamp(0,480,i?cg_vampHealY.value:cg_receivedDamageY.value)-t*Com_Clamp(0,120,i?cg_vampHealTravel.value:cg_receivedDamageTravel.value),1,size,ink,
             va("%+d",CG_HudEdit_Active()?(i?12:-24):p->amount),0,0,ITEM_TEXTSTYLE_SHADOWED);
     }
 }
 static void CG_DrawCrosshair(void) {
-	vec4_t color;
-	float w, h, x, y, scale, f;
-	int n;
-
-	CG_CrosshairSource();
-	n = xhCur.draw;
-
-	if (cg.renderingThirdPerson) {
-		return;
-	}
-	if (xhCur.style == CH_STYLE_CUSTOM) {
-		CG_DrawCustomCrosshair();
-		return;
-	}
-	if (n <= 0 || n % NUM_CROSSHAIRS == 0) {
-		return;
-	}
-
-	CG_CrosshairBaseColor(color);
-
-	w = h = xhCur.size;
-
-	if (cg.itemPickupBlendTime > cg.crosshairHitTime) {
-		f = (float)(cg.time - cg.itemPickupBlendTime);
-		if (xhCur.pulse && f > 0.0f && f < ITEM_BLOB_TIME) {
-			w = h = xhCur.size * (1.0f + f / ITEM_BLOB_TIME);
-		}
-	} else {
-		CG_CrosshairHitEffect(&w, &h,color);
-	}
-
-	scale = cgs.glconfig.vidWidth / 640.0f;
-	x = cg_crosshairX.integer * scale;
-	y = cg_crosshairY.integer * scale;
-	w *= scale;
-	h *= scale;
-
-    {
-        static qhandle_t masks[NUM_CROSSHAIRS][2];
-        int id=n%NUM_CROSSHAIRS;
-        float rim=CH_Clamp(cg_crosshairOutlineThickness.value,0,1);
-        int k=cg_crosshairOutline.integer && cg_crosshairOutlineAlpha.value>0 && rim>0;
-        x+=cg.refdef.x+.5f*(cg.refdef.width-w);
-        y+=cg.refdef.y+.5f*(cg.refdef.height-h);
-        for(;;k=0){
-            vec4_t ink;
-            if(!masks[id][k])masks[id][k]=trap_R_RegisterShaderNoMip(va("oqcross/%d_%d",id,k));
-            if(k){
-                CH_ParseRGB(cg_crosshairOutlineRGB.string,ink);
-                ink[3]=rim*cg_crosshairOutlineAlpha.value;
-            }else{
-                VectorCopy(color,ink);ink[3]=cg_crosshairInnerAlpha.value;
-            }
-            if(ink[3]>0 && (masks[id][k]||!k)){
-                trap_R_SetColor(ink);
-                trap_R_DrawStretchPic(x,y,w,h,0,0,1,1,masks[id][k]?masks[id][k]:cgs.media.crosshairShader[id]);
-            }
-            if(!k)break;
-        }
+    float v[A_COUNT];
+    vec4_t color;
+    int slot;
+    if(cg.renderingThirdPerson)return;
+    slot=Aim_Weapon(CG_HudEdit_Active()?CG_HudAimWeapon():cg.predictedPlayerState.weapon,v);
+    if(!slot){
+        v[A_Draw]=Aim_Limit(A_Draw,cg_drawCrosshair.value);
+        v[A_Pattern]=Aim_Limit(A_Pattern,cg_crosshairPattern.value);
+        v[A_Scale]=Aim_Limit(A_Scale,cg_crosshairScale.value);
+        v[A_Length]=Aim_Limit(A_Length,cg_crosshairLength.value);
+        v[A_Thickness]=Aim_Limit(A_Thickness,cg_crosshairThickness.value);
+        v[A_Gap]=Aim_Limit(A_Gap,cg_crosshairGap.value);
+        v[A_T]=Aim_Limit(A_T,cg_crosshairT.value);
+        v[A_InnerAlpha]=Aim_Limit(A_InnerAlpha,cg_crosshairInnerAlpha.value);
+        v[A_Dot]=Aim_Limit(A_Dot,cg_crosshairDot.value);
+        v[A_DotSize]=Aim_Limit(A_DotSize,cg_crosshairDotSize.value);
+        v[A_DotAlpha]=Aim_Limit(A_DotAlpha,cg_crosshairDotAlpha.value);
+        v[A_Outline]=Aim_Limit(A_Outline,cg_crosshairOutline.value);
+        v[A_OutlineThickness]=Aim_Limit(A_OutlineThickness,cg_crosshairOutlineThickness.value);
+        v[A_OutlineAlpha]=Aim_Limit(A_OutlineAlpha,cg_crosshairOutlineAlpha.value);
+        CH_ParseRGB(cg_crosshairRGB.string,&v[A_Red]);
+        CH_ParseRGB(cg_crosshairOutlineRGB.string,&v[A_EdgeRed]);
     }
-	trap_R_SetColor(NULL);
+    color[0]=v[A_Red];color[1]=v[A_Green];color[2]=v[A_Blue];color[3]=1;
+    Aim_Draw(v,slot,cg.refdef.x+.5f*cg.refdef.width,
+            cg.refdef.y+.5f*cg.refdef.height,1,color);
 }
 
 void CG_DrawSplitCrosshairs(qboolean second, int other) {
@@ -2466,77 +2166,9 @@ void CG_DrawSplitCrosshairs(qboolean second, int other) {
 	if (second) {
 		cg.refdef.x = full.x + half;
 		cg.refdef.width = full.width - half;
-		xhSplitWho = other;
 		CG_DrawCrosshair();
-		xhSplitWho = -1;
 	}
 	cg.refdef = full;
-}
-
-static void CG_DrawCrosshair3D(void) {
-	float w;
-	qhandle_t hShader;
-	float f;
-	int ca;
-
-	trace_t trace;
-	vec3_t endpos;
-	float stereoSep, zProj, maxdist, xmax;
-	char rendererinfos[128];
-	refEntity_t ent;
-
-	CG_CrosshairSource();
-	if (xhCur.style == CH_STYLE_CUSTOM) {
-		return;
-	}
-
-	if (!xhCur.draw) {
-		return;
-	}
-
-	if (cg.snap->ps.persistant[PERS_TEAM] == TEAM_SPECTATOR) {
-		return;
-	}
-
-	if (cg.renderingThirdPerson) {
-		return;
-	}
-
-	w = xhCur.size;
-
-	f = cg.time - cg.itemPickupBlendTime;
-	if (f > 0 && f < ITEM_BLOB_TIME) {
-		f /= ITEM_BLOB_TIME;
-		w *= (1 + f);
-	}
-
-	ca = xhCur.draw;
-	if (ca < 0) {
-		ca = 0;
-	}
-	hShader = cgs.media.crosshairShader[ca % NUM_CROSSHAIRS];
-
-	trap_Cvar_VariableStringBuffer("r_zProj", rendererinfos, sizeof(rendererinfos));
-	zProj = atof(rendererinfos);
-	trap_Cvar_VariableStringBuffer("r_stereoSeparation", rendererinfos, sizeof(rendererinfos));
-	stereoSep = zProj / atof(rendererinfos);
-
-	xmax = zProj * tan(cg.refdef.fov_x * M_PI / 360.0f);
-
-	maxdist = cgs.glconfig.vidWidth * stereoSep * zProj / (2 * xmax);
-	VectorMA(cg.refdef.vieworg, maxdist, cg.refdef.viewaxis[0], endpos);
-	CG_Trace(&trace, cg.refdef.vieworg, NULL, NULL, endpos, 0, MASK_SHOT);
-
-	memset(&ent, 0, sizeof(ent));
-	ent.reType = RT_SPRITE;
-	ent.renderfx = RF_DEPTHHACK | RF_CROSSHAIR;
-
-	VectorCopy(trace.endpos, ent.origin);
-
-	ent.radius = w / 640 * xmax * trace.fraction * maxdist / zProj;
-	ent.customShader = hShader;
-
-	trap_R_AddRefEntityToScene(&ent);
 }
 
 static void CG_ScanForCrosshairEntity(void) {
@@ -4462,7 +4094,6 @@ static void CG_Draw2D(stereoFrame_t stereoFrame) {
 		CG_DrawSpectatorHud();
 
 		if (cg.snap->ps.pm_flags & PMF_FOLLOW) {
-			if (stereoFrame == STEREO_CENTER)
 				CG_DrawCrosshair();
 
 			CG_DrawCgaz();
@@ -4492,7 +4123,6 @@ static void CG_Draw2D(stereoFrame_t stereoFrame) {
 			CG_DrawProxWarning();
 			CG_SetWidescreen(WIDESCREEN_STRETCH);
 
-			if (stereoFrame == STEREO_CENTER)
 				CG_DrawCrosshair();
 
 			CG_DrawCgaz();
@@ -4583,8 +4213,6 @@ void CG_DrawActive(stereoFrame_t stereoView) {
 
 	CG_TileClear();
 
-	if (stereoView != STEREO_CENTER)
-		CG_DrawCrosshair3D();
 
 	trap_R_BeginBloomScene();
 	if (!CG_SplitRender()) {

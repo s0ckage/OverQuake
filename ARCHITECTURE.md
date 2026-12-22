@@ -117,3 +117,57 @@ Filter changes reuse server rows from the current snapshot. Refreshes discard st
 ## Mesh surface lookup
 
 The three native renderers retain a small table of surface indices per skin. Its lifetime is the zero-initialized skin allocation. Skin lists stay immutable. Each hit requires an exact name match, because another model or detail level can reuse an ordinal. A miss follows the original first-match order and default shader fallback.
+
+## Desktop language selection
+
+The independent launcher resolves System from the Windows UI language or
+the Linux message locale. English is the fallback. The flag menu and Settings
+share a preference for System, English, German, French, Italian or Spanish.
+A saved choice takes precedence on restart. Language changes rebuild the
+interface from the existing options without changing profile, renderer,
+account, local assets or server data. Names and preset identifiers are stable.
+The preferences in desktop.json belong to the user profile.
+
+## Graphics profile round trip
+
+Keep named values in code/qcommon/graphics_profile.inc. Launchers select a
+profile by identifier. Competitive minimises optional passes. Balanced keeps
+weapon detail with a simplified world. Visibility reduces distracting effects.
+Normal retains materials without cinematic focus blur. Cinema selects the
+supported high-quality passes on the active backend. Preserve depth access
+on Vulkan when choosing antialiasing. Keep input, movement, prediction, hit
+registration, networking and display resolution independent.
+
+A changed managed value selects Custom. Capture current or latched values at
+configuration save and before leaving Custom. Each renderer has a separate
+archive slot. Avoid snapshots of intermediate presets during startup.
+An import is consumed once. A later explicit preset wins for display while
+the imported Custom values remain available. Read the game choice back after
+a session. A launcher selection made before play survives unrelated edits.
+
+The MIT desktop editor is shared as a standalone file. Synchronise the
+reviewed source at packaging time. The rotating preview uses model surfaces,
+skins and a common scale for each category. It approximates lighting. Use the
+separate local engine preview for renderer effects. Keep preview configuration,
+captures and imported assets outside distributed files.
+
+## Pixel crosshairs and lighting
+
+The launcher and the game store a global crosshair and optional weapon slots.
+The P format carries twenty bounded fixed-point fields in table order. Each
+optional 28 by 28 mask uses 196 hex characters in a separate local variable.
+Only the launcher reads PNGs. The game decodes at most 280 nonoverlapping
+horizontal spans and caches the last valid pair. It falls back to the pixel
+cross for invalid masks. The menu and HUD share the same whole-pixel drawing
+code. Update the field table, editor and contract tests together.
+
+Rocket light intensity follows elapsed time and distance from the eye.
+The Vulkan material generator limits abrupt height changes while preserving
+continuous grooves. Keep these operations independent of movement, aiming,
+network timing and damage.
+
+## Desktop profiles and previews
+
+The launcher and the game share the active profile. Input changes replace only affected bindings. Local exports use an allowlist of profile files and restore through temporary files with a prior backup. Profile data never belongs in release archives. Graphics preset IDs follow the engine's enumeration. Keys and renderer changes are independent.
+
+The desktop preview uses an isolated SDL context and a GLSL 1.20 lighting pass with normal, roughness and specular channels. Diffuse-only models use locally derived channels. The fixed lighting fallback remains available. Preview bounds are cached by package identity, size and modification time. No model data is cached in the bounds file. The preview uses studio lighting and does not run the map's postprocessing pipeline.

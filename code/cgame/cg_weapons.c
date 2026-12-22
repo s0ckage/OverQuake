@@ -1771,7 +1771,14 @@ void CG_AddPlayerWeapon(refEntity_t* parent, playerState_t* ps, centity_t* cent,
 
         if ((!ps || cg_muzzleFlash.integer) &&
             (weapon->flashDlightColor[0] || weapon->flashDlightColor[1] || weapon->flashDlightColor[2])) {
-            CG_AddEffectLight(flash.origin, 300 + (rand() & 31), weapon->flashDlightColor[0],
+            float radius;
+            if (weaponNum == WP_ROCKET_LAUNCHER) {
+                float u=(float)(cg.time-cent->muzzleFlashTime)/MUZZLE_FLASH_TIME;
+                if (u<0) u=0;
+                if (u>1) u=1;
+                radius=(ps?150.f:315.f)*(1.f-.45f*u*u*(3.f-2.f*u));
+            } else radius=300+(rand() & 31);
+            CG_AddEffectLight(flash.origin, radius, weapon->flashDlightColor[0],
                                    weapon->flashDlightColor[1], weapon->flashDlightColor[2]);
         }
     }

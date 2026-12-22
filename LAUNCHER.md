@@ -1,4 +1,4 @@
-# OverQuake Desktop 1.0.5
+# OverQuake Desktop 1.0.6
 
 The optional desktop front end is an independent program supplied in the client archive. The engine, game modules and command-line tools in this repository are built without the desktop program. The two programs share neither a process nor linked code. The original platform launcher is not a build input.
 
@@ -29,3 +29,14 @@ The desktop starts independent executables for the game, the installer and the p
 The launcher does not own update authority. Never introduce a shortcut around the updater or a fallback to another project's releases. See [release operations](RELEASE-OPERATIONS.md).
 
 Closing before a launch preserves the selected graphics preset. An unrelated profile edit cannot supersede it. After a successful game session the desktop reads back the active preset when the game has written its profile.
+
+## Language
+
+Use the flag at the top right or open Settings. System follows the Windows
+display language or the Linux message locale. Choose English, Deutsch,
+Français, Italiano or Español to override it. The launcher remembers your
+choice, renderer and graphics preset after closing.
+
+## Local editing
+
+The Input and profile commands operate on local files. Weapons previews read the local Quake Live installation and do not import game content. The launcher is a standalone program. It uses the installed engine and does not link against its modules.

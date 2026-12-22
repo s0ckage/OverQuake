@@ -726,7 +726,6 @@ typedef struct {
     int numFoundPlayerServers;
     int nextFindPlayerRefresh;
 
-    int currentCrosshair;
     int startPostGameTime;
     sfxHandle_t newHighScoreSound;
 

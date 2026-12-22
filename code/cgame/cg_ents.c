@@ -926,7 +926,16 @@ static void CG_Missile(centity_t* cent) {
         weapon->missileTrailFunc(cent, weapon);
     }
     if (weapon->missileDlight) {
-        CG_AddEffectLight(cent->lerpOrigin, weapon->missileDlight,
+        /* Ease in the projectile as it clears the near-camera flash. */
+        float light=weapon->missileDlight;
+        if (s1->weapon==WP_ROCKET_LAUNCHER) {
+            float d=Distance(cent->lerpOrigin,cg.refdef.vieworg);
+            if (d<112.f) {
+                float u=d/112.f;
+                light*=.52f+.48f*u*u*(3.f-2.f*u);
+            }
+        }
+        CG_AddEffectLight(cent->lerpOrigin, light,
                                weapon->missileDlightColor[0], weapon->missileDlightColor[1], weapon->missileDlightColor[2]);
     }
 

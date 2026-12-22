@@ -57,14 +57,14 @@ static const gfxOption_t gfxOptions[] = {
     { "r_vkScreenSpaceReflections", GFX_VK, "0", "1", "1" },
     { "r_vkSSAO", GFX_VK, "0", "1", "1" },
     { "r_vkSunRays", GFX_VK, "0", "1", "1" },
-    { "r_depthOfFieldStrength", GFX_VK, "12", "12", "56" },
-    { "r_dofFocusDistance", GFX_VK, "960", "960", "380" },
-    { "r_dofTransitionDistance", GFX_VK, "1150", "1150", "460" },
-    { "r_screenSpaceReflectionStrength", GFX_VK, "32", "28", "46" },
+    { "r_depthOfFieldStrength", GFX_VK, "12", "19", "56" },
+    { "r_dofFocusDistance", GFX_VK, "960", "660", "380" },
+    { "r_dofTransitionDistance", GFX_VK, "1150", "920", "460" },
+    { "r_screenSpaceReflectionStrength", GFX_VK, "32", "46", "88" },
     { "r_ssaoStrength", GFX_VK, "25", "25", "42" },
     { "r_sunRayStrength", GFX_VK, "38", "38", "62" },
     { "r_flareStrength", GFX_VK, "30", "30", "46" },
-    { "r_cinemaStrength", GFX_VK, "36", "36", "74" },
+    { "r_cinemaStrength", GFX_VK, "72", "84", "100" },
     { "r_colorGrade", GFX_VK, "0", "3", "3" },
     { "r_oqScene", GFX_VK, "0", "1", "1" },
     { "r_oqMaterials", GFX_VK, "0", "1", "1" },
@@ -105,6 +105,20 @@ static int Gfx_Backend(void) {
 static const char *Gfx_Value(const gfxOption_t *o, int id, int path) {
     /* Preserve the previous Competitive column as Balanced. Only the
      * FPS profile suppresses the optional rendering and lighting passes. */
+    /* Visibility keeps bright lighting without temporal blur or reflected
+     * detail obscuring silhouettes. Normal retains depth and materials. */
+    if (id==GFX_VISIBILITY && !Q_stricmp(o->name,"r_cinemaStrength")) return "76";
+    if (id==GFX_VISIBILITY || id==GFX_NORMAL) {
+        if (!Q_stricmp(o->name,"r_vkMotionBlur") || !Q_stricmp(o->name,"r_motionBlur") ||
+            !Q_stricmp(o->name,"r_motionBlurStrength") || !Q_stricmp(o->name,"r_vkDepthOfField") ||
+            !Q_stricmp(o->name,"r_depthOfField") || !Q_stricmp(o->name,"r_vkDepthHaze") ||
+            !Q_stricmp(o->name,"r_depthHaze")) return "0";
+        if (id==GFX_VISIBILITY && (!Q_stricmp(o->name,"r_vkScreenSpaceReflections") ||
+            !Q_stricmp(o->name,"r_screenSpaceReflections") || !Q_stricmp(o->name,"r_flares") ||
+            !Q_stricmp(o->name,"r_vkSunRays") || !Q_stricmp(o->name,"r_drawSunRays") ||
+            !Q_stricmp(o->name,"r_vkSSAO") || !Q_stricmp(o->name,"r_ssao") ||
+            !Q_stricmp(o->name,"r_oqContactShadows") || !Q_stricmp(o->name,"r_vkContactShadows"))) return "0";
+    }
     if (id==GFX_COMPETITIVE) {
         if (!Q_stricmp(o->name,"r_lodbias")) return "0";
         if (!Q_stricmp(o->name,"r_ext_max_anisotropy")) return "1";
@@ -123,7 +137,7 @@ static const char *Gfx_Value(const gfxOption_t *o, int id, int path) {
     if (path==GFX_VK && !Q_stricmp(o->name,"r_ext_multisample")) return "0";
     if (id==GFX_VISIBILITY || id==GFX_BALANCED) {
         if (!Q_stricmp(o->name,"r_picmip")) return "16";
-        if (!Q_stricmp(o->name,"r_mapGreyScale")) return "0.2";
+        if (!Q_stricmp(o->name,"r_mapGreyScale")) return "0.25";
         if (path==GFX_VK && !Q_stricmp(o->name,"r_hdr")) return "1";
         if (!Q_stricmp(o->name,"r_gamma")) return "1.25";
         if (!Q_stricmp(o->name,"r_mapOverBrightBits") || !Q_stricmp(o->name,"r_overBrightBits")) return "3";
@@ -166,6 +180,14 @@ static unsigned Gfx_Signature(int path, int count) {
         do { h=h*33u+(unsigned char)*s; } while (*s++);
     }
     return h;
+}
+
+/* Profile state belongs to this installation. Import visual cvars from
+ * ordinary console scripts without accepting somebody else's saved slots. */
+static qboolean Gfx_PrivateKey(const char *key) {
+    return !Q_stricmpn(key,GFX_ID,sizeof(GFX_ID)-1) || !Q_stricmp(key,GFX_REQUEST) ||
+        !Q_stricmp(key,GFX_SCHEMA) || !Q_stricmp(key,GFX_LAST) || !Q_stricmp(key,GFX_BACKEND) ||
+        !Q_stricmp(key,"oq_appliedImport") || !Q_stricmp(key,"ova_pendingImportPicmip");
 }
 
 static void Gfx_SaveCustom(int path) {
@@ -251,10 +273,16 @@ static void Gfx_Apply(int id, qboolean startup) {
     gfxApplying=qtrue;
     if (startup && Cvar_VariableIntegerValue(GFX_ID)==GFX_CUSTOM &&
         Cvar_VariableIntegerValue(GFX_SCHEMA)>=1 &&
-        previous && (id!=GFX_CUSTOM || !*Gfx_Slot(previous)->string))
+        previous && !*Gfx_Slot(previous)->string)
         Gfx_SaveCustom(previous);
+    /* Debug views suppress the reflection pass even with valid scene depth.
+     * Never serialize these switches in a portable Custom slot. */
+    if (id==GFX_CINEMA && path==GFX_VK) {
+        if (Cvar_VariableIntegerValue("r_fullbright")) Cvar_SetLatched("r_fullbright","0");
+        if (Cvar_VariableIntegerValue("r_lightmap")) Cvar_SetLatched("r_lightmap","0");
+    }
     if (id!=GFX_CUSTOM ||
-        ((Cvar_VariableIntegerValue(GFX_ID)!=GFX_CUSTOM || path!=previous) &&
+        ((startup || Cvar_VariableIntegerValue(GFX_ID)!=GFX_CUSTOM || path!=previous) &&
          Gfx_ReadCustom(path,data,sizeof(data),values))) {
         for (i=0;i<ARRAY_LEN(gfxOptions);i++) {
             const gfxOption_t *o=gfxOptions+i;
@@ -278,6 +306,21 @@ static void Gfx_Apply(int id, qboolean startup) {
     Cvar_Set(GFX_BACKEND,va("%d",path));
     Com_Printf("Graphics profile %d (renderer %d)\n",id,path);
 }
+/* On an explicit import, merge into the last edits for this renderer.
+ * This runs before the first visual assignment, never on a profile click. */
+static void Gfx_ConsoleImport(const char *key) {
+    int i, path;
+    if (Q_stricmpn(key,"r_",2) && Q_stricmpn(key,"cg_",3)) return;
+    if (Cvar_VariableIntegerValue(GFX_ID)<=GFX_CUSTOM) return;
+    path=Gfx_Backend();
+    for (i=0;i<ARRAY_LEN(gfxOptions);i++) {
+        if ((gfxOptions[i].paths & path) && !Q_stricmp(key,gfxOptions[i].name)) {
+            Gfx_Apply(GFX_CUSTOM,qfalse);
+            return;
+        }
+    }
+}
+
 static void Gfx_Command(void) {
     if (Cmd_Argc()==2) Gfx_Apply(Gfx_Id(Cmd_Argv(1)),qfalse);
 }
@@ -296,11 +339,13 @@ static void Gfx_Startup(void) {
         id=GFX_NORMAL;
         migrate=qtrue;
     }
+    /* The archived slot includes factory defaults which ARCHIVE_ND omits
+     * from the ordinary config. Never replace that slot with a partial set. */
     if (requested>=0 && (force || requested!=last->integer) &&
         !(migrate && !force && requested==GFX_CUSTOM)) {
         id=requested;
         Gfx_Apply(id,qtrue);
-    } else if (migrate || id!=GFX_CUSTOM || backend->integer!=Gfx_Backend()) {
+    } else if (migrate || id!=GFX_CUSTOM || backend->integer!=Gfx_Backend() || *Gfx_Slot(Gfx_Backend())->string) {
         Gfx_Apply(id,qtrue);
     }
     if (requested>=0) Cvar_Set(GFX_LAST,va("%d",requested));

@@ -1,4 +1,4 @@
-/* Resolve cosmetic variants from the same skin and reticle resources the
+/* Resolve cosmetic variants from the same skin resources the
  * current filesystem permits. No extra PK3s or exceptions to Pure checks.
  * This runs on registration only. The renderer owns all resulting handles. */
 static byte *OQ_LoadRGBA(const char *path, int *w, int *h) {
@@ -74,52 +74,4 @@ static shader_t *OQ_StyleSurface(const char *path, int style) {
     }
     handle = OQ_StyleImage(key, pic, width, height, LIGHTMAP_NONE);
     return handle ? R_GetShaderByHandle(handle) : R_FindShader(path, LIGHTMAP_NONE, qtrue);
-}
-
-/* Alpha masks for classic crosshairs. Separate the outline from the fill so
- * changing transparency cannot expose a second solid crosshair underneath. */
-qhandle_t OQ_CrosshairMask(const char *name) {
-    shader_t *found;
-    char path[MAX_QPATH];
-    const char *p = name + 8;
-    int id, radius, w, h, x, y, i, any = 0;
-    byte *pic;
-    if (*p < '1' || *p > '9') return 0;
-    id = *p++ - '0';
-    if (*p >= '0' && *p <= '9') id = 10 * id + *p++ - '0';
-    if (*p++ != '_' || *p < '0' || *p > '8' || p[1]) return 0;
-    radius = *p - '0';
-    found = R_FindShaderByName(name);
-    if (found && found != tr.defaultShader) return found->index;
-    Com_sprintf(path, sizeof(path), "gfx/2d/crosshair%d", id);
-    pic = OQ_LoadRGBA(path, &w, &h);
-    if (!pic) return 0;
-    if (w > 1024 || h > 1024) { ri.Free(pic); return 0; }
-    for (i = 0; i < w*h; ++i) {
-        byte *q = pic + i*4;
-        int lum = (77*q[0] + 150*q[1] + 29*q[2] + 128) >> 8;
-        q[0] = lum*q[3] / 255;
-        any |= q[0];
-    }
-    if (!any) for (i = 0; i < w*h; ++i) pic[4*i] = pic[4*i+3];
-    if (radius) {
-        for (y = 0; y < h; ++y) for (x = 0; x < w; ++x) {
-            byte peak = 0;
-            for (i=x-radius; i<=x+radius; ++i)
-                if ((unsigned)i < (unsigned)w && pic[(y*w+i)*4] > peak) peak = pic[(y*w+i)*4];
-            pic[4*(y*w+x)+1] = peak;
-        }
-        for (y = 0; y < h; ++y) for (x = 0; x < w; ++x) {
-            byte peak = 0;
-            for (i=y-radius; i<=y+radius; ++i)
-                if ((unsigned)i < (unsigned)h && pic[(i*w+x)*4+1] > peak) peak = pic[(i*w+x)*4+1];
-            pic[4*(y*w+x)+3] = peak - pic[4*(y*w+x)];
-        }
-    }
-    for (i = 0; i < w*h; ++i) {
-        byte *q = pic + i*4;
-        if (!radius) q[3] = q[0];
-        q[0] = q[1] = q[2] = 255;
-    }
-    return OQ_StyleImage(name, pic, w, h, LIGHTMAP_2D);
 }

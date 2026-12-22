@@ -1,6 +1,16 @@
-# OverQuake 1.0.5
+# OverQuake 1.0.6
 
-Competitive FPS client and replay editor based on Quake Zero. Requires your own installed copy of Steam App 282440.
+Competitive FPS client and replay editor for Quake Live.
+
+## Online play and anti-cheat
+
+**Play online at your own risk.** OverQuake is an independent client based on Quake Zero. It requires your own [Quake Live installation](https://store.steampowered.com/app/282440/Quake_Live/). Do not assume approval by Valve or id Software. The maintainer knows of no confirmed VAC ban attributable to OverQuake. This is no guarantee against bans or other penalties. Read [Valve's VAC guidance](https://help.steampowered.com/en/faqs/view/571A-97DA-70E9-FF74) and check server and tournament rules. If in doubt, use the official client.
+
+OverQuake follows Quake Zero's approach to client-side rendering with additional visibility safeguards. In regular matches lightning beams retain their shader opacity, explosion materials marked `nopicmip` keep their detail, and player outlines respect depth and skip invisible players. These measures do not establish exact visual parity with Quake Live.
+
+[OverQuake source and installation](https://github.com/s0ckage/OverQuake) | [OpenVampArena](https://github.com/s0ckage/OpenVampArena) (standalone game)
+
+Optional Quake Live Workshop items include [Weapons](https://steamcommunity.com/sharedfiles/filedetails/?id=3860461630) and [Two Tone Flesh (Gibs)](https://steamcommunity.com/sharedfiles/filedetails/?id=3860922386) (public listing pending).
 
 ## Install
 
@@ -10,10 +20,25 @@ Competitive FPS client and replay editor based on Quake Zero. Requires your own 
 
 Use **Players** and **Video** to adjust models and graphics. Replays can use maps already installed through Steam Workshop.
 
-[GPL v2](https://github.com/s0ckage/OverQuake/blob/v1.0.5/COPYING.txt) | [Credits and licenses](https://github.com/s0ckage/OverQuake/blob/v1.0.5/THIRD-PARTY.md)
+[GPL v2](https://github.com/s0ckage/OverQuake/blob/v1.0.6/COPYING.txt) | [Credits and licenses](https://github.com/s0ckage/OverQuake/blob/v1.0.6/THIRD-PARTY.md)
 
 [Architecture and release procedure](ARCHITECTURE.md)
+
+## Crosshair
+
+Open **Crosshair** in the launcher. Edit **Global** or select a weapon to override its settings. **Use global** removes that weapon's override. Save before starting the game.
+
+- Choose **Pixel cross** for length, thickness, gap, center dot and T shape. Set fill and outline colors, opacity and border width. Integer scale 1 to 4 keeps edges sharp.
+- Choose **Save PNG template** and edit the transparent image on its 28 by 28 grid. Paint the fill white and the border red. Leave out red for an automatic border. **Import PNG** reads a square image locally. The mask replaces the arm and dot geometry. Adjust color, opacity and scale in the editor. No image is uploaded.
 
 ## Client updates
 
 Close the game and choose **Update** in the launcher. It verifies the signed download before installation. Keep your profiles and recordings backed up. For a fresh install extract the full Update archive to a new writable folder. Private drafts are excluded from the update channel.
+
+## Controls and profiles
+
+Use **Input** to bind movement, weapons and mouse buttons. Choose **CFG** to open the active game configuration or **Autoexec** to open or create your startup commands. Save edits in the text editor before making changes in the launcher.
+
+**Save as...** exports launcher preferences, local configuration, bindings, HUD settings and autoexec to a private `.oqprofile` file. **Load...** backs up your current settings before restoring. Only load your own trusted files. They can contain personal paths, commands and passwords from your CFG. Keep them private.
+
+Project author and maintainer — **s0cke**

@@ -2001,8 +2001,9 @@ static void Com_ApplyImportSettings(qboolean keepGraphics) {
         if (end==v || (*end!='\n' && *end!='\r') || level < -1 || level>16) return;
         applied=Cvar_Get("oq_appliedImport","",CVAR_ARCHIVE);
         if (!strcmp(applied->string,token)) return;
-        Cvar_Set("com_maxfps","0");
-        if (!keepGraphics) {
+        {
+            int selected=Cvar_VariableIntegerValue(GFX_ID);
+            if (selected!=GFX_CUSTOM) Gfx_Apply(GFX_CUSTOM,qtrue);
             /* One new import selects Custom even for an input-only CFG.
              * A subsequent explicit preset wins over this same token. */
             Cvar_Set(GFX_ID,"0");
@@ -2027,6 +2028,12 @@ static void Com_ApplyImportSettings(qboolean keepGraphics) {
                 {"r_dofTransitionDistance",0,4095},
                 {"r_vkSSAO",0,1},
                 {"r_vkScreenSpaceReflections",0,1},
+                {"r_screenSpaceReflectionStrength",0,100},
+                {"r_ssaoStrength",0,100},
+                {"r_cinemaStrength",0,100},
+                {"r_colorGrade",0,4},
+                {"r_oqScene",0,1},
+                {"r_oqMaterials",0,1},
             };
             if (level>=0) Cvar_Set("r_picmip",va("%ld",level));
             line=strchr(end,'\n');
@@ -2035,6 +2042,7 @@ static void Com_ApplyImportSettings(qboolean keepGraphics) {
                 int index;
                 if (!next) break;
                 *next=0;
+                if (next>line && next[-1]=='\r') next[-1]=0;
                 line+=7;
                 value=strchr(line,' ');
                 if (!value) break;
@@ -2052,6 +2060,7 @@ static void Com_ApplyImportSettings(qboolean keepGraphics) {
                 line=next;
             }
             Gfx_CheckCustom();
+            if (keepGraphics && selected>GFX_CUSTOM) Gfx_Apply(selected,qtrue);
         }
         Cvar_Set("oq_appliedImport",token);
         return;

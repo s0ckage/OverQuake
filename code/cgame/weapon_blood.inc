@@ -103,5 +103,11 @@ static void CG_Deposit(const refEntity_t *gun,int owner,int weapon,qboolean barr
     }
     coat.skinNum=0;
     coat.shaderRGBA[0]=72;coat.shaderRGBA[1]=6;coat.shaderRGBA[2]=10;coat.shaderRGBA[3]=(barrel && weapon==WP_GAUNTLET)?230:255;
+    /* The legacy renderer attenuates tier 3 only for its original RGB
+     * triplet. Keep that alpha here when using the darker, less saturated coat. */
+    if(weapon==WP_ROCKET_LAUNCHER){
+        coat.shaderRGBA[0]=54;coat.shaderRGBA[1]=11;coat.shaderRGBA[2]=13;
+        coat.shaderRGBA[3]=tier==3?191:255;
+    }
     if(coat.customShader)trap_R_AddRefEntityToScene(&coat);
 }

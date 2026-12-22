@@ -179,11 +179,13 @@ vmCvar_t cg_showPreRound;
 vmCvar_t cg_barX;
 vmCvar_t cg_barY;
 vmCvar_t cg_receivedDamage;
+vmCvar_t cg_receivedDamageX, cg_receivedDamageY;
 vmCvar_t cg_receivedDamageSize;
 vmCvar_t cg_receivedDamageAlpha;
 vmCvar_t cg_receivedDamageDuration;
 vmCvar_t cg_receivedDamageTravel;
 vmCvar_t cg_vampHeal;
+vmCvar_t cg_vampHealX, cg_vampHealY;
 vmCvar_t cg_vampHealSize;
 vmCvar_t cg_vampHealAlpha;
 vmCvar_t cg_vampHealDuration;
@@ -191,10 +193,6 @@ vmCvar_t cg_vampHealTravel;
 vmCvar_t cg_drawCrosshair;
 vmCvar_t cg_drawRewards;
 vmCvar_t cg_drawRewardsRowSize;
-vmCvar_t cg_crosshairSize;
-vmCvar_t cg_crosshairX;
-vmCvar_t cg_crosshairY;
-vmCvar_t cg_crosshairHealth;
 vmCvar_t cg_healthColorLevels;
 vmCvar_t cg_healthLow;
 vmCvar_t cg_healthMid;
@@ -278,25 +276,12 @@ vmCvar_t cg_bob;
 vmCvar_t cg_fallKick;
 vmCvar_t cg_bubbleTrail;
 vmCvar_t cg_buzzerSound;
-vmCvar_t cg_crosshairBrightness;
-vmCvar_t cg_crosshairColor;
-vmCvar_t cg_crosshairHitColor;
-vmCvar_t cg_crosshairHitStyle;
-vmCvar_t cg_crosshairHitTime;
-vmCvar_t cg_crosshairPulse;
-vmCvar_t cg_crosshairStyle;
-vmCvar_t cg_crosshairShape;
-vmCvar_t cg_crosshairSides;
+vmCvar_t cg_crosshairPattern, cg_crosshairT;
 vmCvar_t cg_crosshairScale;
 vmCvar_t cg_crosshairThickness;
 vmCvar_t cg_crosshairGap;
 vmCvar_t cg_crosshairLength;
 vmCvar_t cg_crosshairInnerAlpha;
-vmCvar_t cg_crosshairOuter;
-vmCvar_t cg_crosshairOuterThickness;
-vmCvar_t cg_crosshairOuterGap;
-vmCvar_t cg_crosshairOuterLength;
-vmCvar_t cg_crosshairOuterAlpha;
 vmCvar_t cg_crosshairDot;
 vmCvar_t cg_crosshairDotSize;
 vmCvar_t cg_crosshairDotAlpha;
@@ -305,15 +290,6 @@ vmCvar_t cg_crosshairOutlineThickness;
 vmCvar_t cg_crosshairOutlineAlpha;
 vmCvar_t cg_crosshairOutlineRGB;
 vmCvar_t cg_crosshairRGB;
-vmCvar_t cg_crosshairUseRGB;
-vmCvar_t cg_crosshairDynamic;
-vmCvar_t cg_crosshairDynamicSize;
-vmCvar_t cg_crosshairPreset;
-vmCvar_t cg_crosshairInner;
-vmCvar_t cg_crosshairVertical;
-vmCvar_t cg_crosshairVerticalLength;
-vmCvar_t cg_crosshairOuterVertical;
-vmCvar_t cg_crosshairOuterVerticalLength;
 vmCvar_t cg_damagePlum;
 vmCvar_t cg_damagePlumColorStyle;
 vmCvar_t cg_damagePlumStack;
@@ -495,7 +471,6 @@ vmCvar_t cg_followPowerup;
 vmCvar_t cg_specDuelHealthArmor;
 vmCvar_t cg_specDuelHealthColor;
 vmCvar_t cg_specFov;
-vmCvar_t cg_specCrosshair;
 vmCvar_t cg_specItemTimers;
 vmCvar_t cg_specItemTimersSize;
 vmCvar_t cg_specItemTimersX;
@@ -661,25 +636,25 @@ static cvarTable_t cvarTable[] = {
     { &cg_barX, "cg_barX", "0", CVAR_ARCHIVE | CVAR_USERSAVE | CVAR_VM_CREATED },
     { &cg_barY, "cg_barY", "0", CVAR_ARCHIVE | CVAR_USERSAVE | CVAR_VM_CREATED },
     { &cg_receivedDamage, "cg_receivedDamage", "1", CVAR_ARCHIVE | CVAR_USERSAVE | CVAR_VM_CREATED },
+    { &cg_receivedDamageX, "cg_receivedDamageX", "273", CVAR_ARCHIVE | CVAR_USERSAVE | CVAR_VM_CREATED },
+    { &cg_receivedDamageY, "cg_receivedDamageY", "395", CVAR_ARCHIVE | CVAR_USERSAVE | CVAR_VM_CREATED },
     { &cg_receivedDamageSize, "cg_receivedDamageSize", "20", CVAR_ARCHIVE | CVAR_USERSAVE | CVAR_VM_CREATED },
     { &cg_receivedDamageAlpha, "cg_receivedDamageAlpha", "1", CVAR_ARCHIVE | CVAR_USERSAVE | CVAR_VM_CREATED },
     { &cg_receivedDamageDuration, "cg_receivedDamageDuration", "700", CVAR_ARCHIVE | CVAR_USERSAVE | CVAR_VM_CREATED },
     { &cg_receivedDamageTravel, "cg_receivedDamageTravel", "42", CVAR_ARCHIVE | CVAR_USERSAVE | CVAR_VM_CREATED },
     { &cg_vampHeal, "cg_vampHeal", "1", CVAR_ARCHIVE | CVAR_USERSAVE | CVAR_VM_CREATED },
+    { &cg_vampHealX, "cg_vampHealX", "336", CVAR_ARCHIVE | CVAR_USERSAVE | CVAR_VM_CREATED },
+    { &cg_vampHealY, "cg_vampHealY", "395", CVAR_ARCHIVE | CVAR_USERSAVE | CVAR_VM_CREATED },
     { &cg_vampHealSize, "cg_vampHealSize", "20", CVAR_ARCHIVE | CVAR_USERSAVE | CVAR_VM_CREATED },
     { &cg_vampHealAlpha, "cg_vampHealAlpha", "1", CVAR_ARCHIVE | CVAR_USERSAVE | CVAR_VM_CREATED },
     { &cg_vampHealDuration, "cg_vampHealDuration", "700", CVAR_ARCHIVE | CVAR_USERSAVE | CVAR_VM_CREATED },
     { &cg_vampHealTravel, "cg_vampHealTravel", "42", CVAR_ARCHIVE | CVAR_USERSAVE | CVAR_VM_CREATED },
-    { &cg_drawCrosshair, "cg_drawCrosshair", "2", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "29"},
+    { &cg_drawCrosshair, "cg_drawCrosshair", "1", CVAR_CG_CROSSHAIR_FLAGS, "0", "1"},
     {&cg_drawRewards, "cg_drawRewards", "1", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "1"},
     {&cg_drawRewardsRowSize, "cg_drawRewardsRowSize", "1", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "1", "9"},
-    {&cg_crosshairSize, "cg_crosshairSize", "32", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "320"},
     {&cg_healthColorLevels, "cg_healthColorLevels", "0", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "1"},
     {&cg_healthLow, "cg_healthLow", "80", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "200"},
     {&cg_healthMid, "cg_healthMid", "200", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "300"},
-    {&cg_crosshairHealth, "cg_crosshairHealth", "0", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "1"},
-    {&cg_crosshairX, "cg_crosshairX", "0", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "-320", "320"},
-    {&cg_crosshairY, "cg_crosshairY", "0", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "-240", "240"},
     {&cg_brassTime, "cg_brassTime", "2500", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "10000"},
     {&cg_simpleItems, "cg_simpleItems", "0", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "1"},
     {&cg_skipItems, "cg_skipItems", "0", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "1"},
@@ -750,42 +725,21 @@ static cvarTable_t cvarTable[] = {
     {&cg_fallKick, "cg_fallKick", "1", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "1"},
     {&cg_bubbleTrail, "cg_bubbleTrail", "1", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "1"},
     {&cg_buzzerSound, "cg_buzzerSound", "1", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "1"},
-    {&cg_crosshairBrightness, "cg_crosshairBrightness", "1.0", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0.0", "1.0"},
-    {&cg_crosshairColor, "cg_crosshairColor", "25", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "1", "26"},
-    {&cg_crosshairHitColor, "cg_crosshairHitColor", "1", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "1", "26"},
-    {&cg_crosshairHitStyle, "cg_crosshairHitStyle", "1", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "8"},
-    {&cg_crosshairHitTime, "cg_crosshairHitTime", "200.0", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0.0", "1000.0"},
-    {&cg_crosshairPulse, "cg_crosshairPulse", "1", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "1"},
-    {&cg_crosshairStyle, "cg_crosshairStyle", "0", CVAR_CG_CROSSHAIR_FLAGS, "0", "1"},
-    {&cg_crosshairShape, "cg_crosshairShape", "1", CVAR_CG_CROSSHAIR_FLAGS, "0", "10"},
-    {&cg_crosshairSides, "cg_crosshairSides", "15", CVAR_CG_CROSSHAIR_FLAGS, "0", "15"},
-    {&cg_crosshairScale, "cg_crosshairScale", "1", CVAR_CG_CROSSHAIR_FLAGS, "0.25", "4"},
-    {&cg_crosshairThickness, "cg_crosshairThickness", "2", CVAR_CG_CROSSHAIR_FLAGS, "0.5", "16"},
-    {&cg_crosshairGap, "cg_crosshairGap", "4", CVAR_CG_CROSSHAIR_FLAGS, "0", "64"},
-    {&cg_crosshairLength, "cg_crosshairLength", "6", CVAR_CG_CROSSHAIR_FLAGS, "0", "64"},
+    {&cg_crosshairPattern, "cg_crosshairPattern", "0", CVAR_CG_CROSSHAIR_FLAGS, "0", "1"},
+    {&cg_crosshairScale, "cg_crosshairScale", "1", CVAR_CG_CROSSHAIR_FLAGS, "1", "4"},
+    {&cg_crosshairLength, "cg_crosshairLength", "6", CVAR_CG_CROSSHAIR_FLAGS, "0", "32"},
+    {&cg_crosshairThickness, "cg_crosshairThickness", "2", CVAR_CG_CROSSHAIR_FLAGS, "1", "12"},
+    {&cg_crosshairGap, "cg_crosshairGap", "4", CVAR_CG_CROSSHAIR_FLAGS, "0", "32"},
+    {&cg_crosshairT, "cg_crosshairT", "0", CVAR_CG_CROSSHAIR_FLAGS, "0", "1"},
     {&cg_crosshairInnerAlpha, "cg_crosshairInnerAlpha", "1", CVAR_CG_CROSSHAIR_FLAGS, "0", "1"},
-    {&cg_crosshairOuter, "cg_crosshairOuter", "0", CVAR_CG_CROSSHAIR_FLAGS, "0", "1"},
-    {&cg_crosshairOuterThickness, "cg_crosshairOuterThickness", "1.5", CVAR_CG_CROSSHAIR_FLAGS, "0.5", "16"},
-    {&cg_crosshairOuterGap, "cg_crosshairOuterGap", "9", CVAR_CG_CROSSHAIR_FLAGS, "0", "64"},
-    {&cg_crosshairOuterLength, "cg_crosshairOuterLength", "3", CVAR_CG_CROSSHAIR_FLAGS, "0", "64"},
-    {&cg_crosshairOuterAlpha, "cg_crosshairOuterAlpha", "0.6", CVAR_CG_CROSSHAIR_FLAGS, "0", "1"},
     {&cg_crosshairDot, "cg_crosshairDot", "0", CVAR_CG_CROSSHAIR_FLAGS, "0", "1"},
-    {&cg_crosshairDotSize, "cg_crosshairDotSize", "2", CVAR_CG_CROSSHAIR_FLAGS, "0.5", "16"},
+    {&cg_crosshairDotSize, "cg_crosshairDotSize", "2", CVAR_CG_CROSSHAIR_FLAGS, "1", "12"},
     {&cg_crosshairDotAlpha, "cg_crosshairDotAlpha", "1", CVAR_CG_CROSSHAIR_FLAGS, "0", "1"},
     {&cg_crosshairOutline, "cg_crosshairOutline", "1", CVAR_CG_CROSSHAIR_FLAGS, "0", "1"},
-    {&cg_crosshairOutlineThickness, "cg_crosshairOutlineThickness", "1", CVAR_CG_CROSSHAIR_FLAGS, "0", "1"},
-    {&cg_crosshairOutlineAlpha, "cg_crosshairOutlineAlpha", "0.65", CVAR_CG_CROSSHAIR_FLAGS, "0", "1"},
+    {&cg_crosshairOutlineThickness, "cg_crosshairOutlineThickness", "1", CVAR_CG_CROSSHAIR_FLAGS, "1", "4"},
+    {&cg_crosshairOutlineAlpha, "cg_crosshairOutlineAlpha", "0.8", CVAR_CG_CROSSHAIR_FLAGS, "0", "1"},
     {&cg_crosshairOutlineRGB, "cg_crosshairOutlineRGB", "0x000000FF", CVAR_CG_CROSSHAIR_FLAGS},
     {&cg_crosshairRGB, "cg_crosshairRGB", "0xFFFFFFFF", CVAR_CG_CROSSHAIR_FLAGS},
-    {&cg_crosshairUseRGB, "cg_crosshairUseRGB", "0", CVAR_CG_CROSSHAIR_FLAGS, "0", "1"},
-    {&cg_crosshairDynamic, "cg_crosshairDynamic", "0", CVAR_CG_CROSSHAIR_FLAGS, "0", "3"},
-    {&cg_crosshairDynamicSize, "cg_crosshairDynamicSize", "6", CVAR_CG_CROSSHAIR_FLAGS, "0", "32"},
-    {&cg_crosshairPreset, "cg_crosshairPreset", "", CVAR_CG_CROSSHAIR_FLAGS},
-    {&cg_crosshairInner, "cg_crosshairInner", "1", CVAR_CG_CROSSHAIR_FLAGS, "0", "1"},
-    {&cg_crosshairVertical, "cg_crosshairVertical", "0", CVAR_CG_CROSSHAIR_FLAGS, "0", "1"},
-    {&cg_crosshairVerticalLength, "cg_crosshairVerticalLength", "6", CVAR_CG_CROSSHAIR_FLAGS, "0", "64"},
-    {&cg_crosshairOuterVertical, "cg_crosshairOuterVertical", "0", CVAR_CG_CROSSHAIR_FLAGS, "0", "1"},
-    {&cg_crosshairOuterVerticalLength, "cg_crosshairOuterVerticalLength", "3", CVAR_CG_CROSSHAIR_FLAGS, "0", "64"},
     {&cg_damagePlum, "cg_damagePlum", "g mg sg gl rl lg rg pg bfg gh cg ng pl hmg", CVAR_USERSAVE | CVAR_REPLICATE | CVAR_ARCHIVE},
     {&cg_damagePlumColorStyle, "cg_damagePlumColorStyle", "1", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "1", "4"},
     {&cg_damagePlumStack, "cg_damagePlumStack", "0", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "3"},
@@ -970,7 +924,6 @@ static cvarTable_t cvarTable[] = {
     {&cg_specDuelHealthArmor, "cg_specDuelHealthArmor", "1", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "3"},
     {&cg_specDuelHealthColor, "cg_specDuelHealthColor", "0", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "1"},
     {&cg_specFov, "cg_specFov", "1", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "2"},
-    {&cg_specCrosshair, "cg_specCrosshair", "1", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "1"},
     {&cg_specItemTimers, "cg_specItemTimers", "7", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "15"},
     {&cg_specItemTimersSize, "cg_specItemTimersSize", "0.24", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0.12", "0.35"},
     {&cg_specItemTimersX, "cg_specItemTimersX", "10", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "640"},
@@ -1115,6 +1068,12 @@ void CG_RegisterCvars(void) {
         }
     }
 
+    for (int slot = 0; slot <= 14; ++slot) {
+        const int local = CVAR_ARCHIVE | CVAR_USERSAVE | CVAR_VM_CREATED;
+        if (slot) trap_Cvar_Register(NULL, va("cg_aimProfile%d",slot), "", local);
+        trap_Cvar_Register(NULL, va("cg_aimFill%d",slot), "", local);
+        trap_Cvar_Register(NULL, va("cg_aimFrame%d",slot), "", local);
+    }
     trap_Cvar_Register(NULL, "cg_version", "1069 win-x86 May 25 2016 15:18:10", CVAR_ROM);
 
     trap_Cvar_Set("ui_voteactive", "0");
@@ -1979,9 +1938,6 @@ static void CG_RegisterGraphics(void) {
     cgs.media.weaponBarIdleShader[1] = trap_R_RegisterShader("ui/assets/hud/weapidle2.tga");
     cgs.media.infiniteAmmoShader = trap_R_RegisterShader("icons/infinite.tga");
 
-    for (i = 1; i < NUM_CROSSHAIRS; i++) {
-        cgs.media.crosshairShader[i] = trap_R_RegisterShader(va("gfx/2d/crosshair%i", i));
-    }
 
     cgs.media.backTileShader = trap_R_RegisterShader("gfx/2d/backtile");
     cgs.media.noammoShader = trap_R_RegisterShader("icons/noammo");

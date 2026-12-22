@@ -74,6 +74,7 @@ static qboolean Cfg_Protected(const char *name,qboolean external) {
         "cg_marks","cg_wallSparks","cg_muzzleFlash","cg_shadows","cg_bloodDecals","cg_impactMarkTime","cvar_restart","resetall"
     };
     int i;
+    if (external && Gfx_PrivateKey(name)) return qtrue;
     for (i=0;i<ARRAY_LEN(reserved);i++) if(!Q_stricmp(name,reserved[i]))return qtrue;
     if(!Q_stricmpn(name,"r_",2)) {
         static const char *const display[]={"r_mode","r_customwidth","r_customheight","r_fullscreen","r_displayRefresh",
@@ -101,7 +102,7 @@ static char *Cfg_Word(char *s,char *end,char *word,int cap) {
     word[len]=0;
     return s;
 }
-static void Cfg_Filter(char *s,char *end,qboolean external,int depth) {
+static void Cfg_Filter(char *s,char *end,qboolean external,int depth,qboolean console) {
     while(s<end) {
         char verb[64],key[128],*e,*tail,*body;
         qboolean quoted=qfalse;
@@ -114,7 +115,13 @@ static void Cfg_Filter(char *s,char *end,qboolean external,int depth) {
         }
         tail=Cfg_Word(s,e,verb,sizeof(verb));
         body=Cfg_Word(tail,e,key,sizeof(key));
-        if(depth>6 || quoted || Cfg_Protected(verb,external) ||
+        if(console) {
+            qboolean setter=!Q_stricmp(verb,"set") || !Q_stricmp(verb,"seta") ||
+                !Q_stricmp(verb,"setu") || !Q_stricmp(verb,"sets");
+            const char *setting=setter ? key : verb;
+            if(Gfx_PrivateKey(setting)) memset(s,' ',e-s);
+            else if(!quoted && *key && (!setter || body<e)) Gfx_ConsoleImport(setting);
+        } else if(depth>6 || quoted || Cfg_Protected(verb,external) ||
            ((!Q_stricmp(verb,"set") || !Q_stricmp(verb,"seta") || !Q_stricmp(verb,"setu") ||
              !Q_stricmp(verb,"sets") || !Q_stricmp(verb,"toggle") || !Q_stricmp(verb,"reset") ||
              !Q_stricmp(verb,"cycle") || !Q_stricmp(verb,"inc") || !Q_stricmp(verb,"dec")) &&
@@ -125,7 +132,7 @@ static void Cfg_Filter(char *s,char *end,qboolean external,int depth) {
             while(body<stop && (unsigned char)*body<=32)body++;
             while(stop>body && (unsigned char)stop[-1]<=32)stop--;
             if(stop-body>=2 && *body=='"' && stop[-1]=='"'){body++;stop--;}
-            Cfg_Filter(body,stop,qtrue,depth+1);
+            Cfg_Filter(body,stop,qtrue,depth+1,qfalse);
         } else if(!Q_stricmp(verb,"exec") || !Q_stricmp(verb,"execq") || !Q_stricmp(verb,"vstr")){
             memset(s,' ',tail-s);
             memcpy(s,!Q_stricmp(verb,"vstr")?"xVar":"xCfg",4);
@@ -153,7 +160,7 @@ static void Cfg_FilterText(char *text,qboolean external){
             }
         } else ++p;
     }
-    Cfg_Filter(text,p,external,0);
+    Cfg_Filter(text,p,external,0,qfalse);
 }
 
 void Com_FilterOldFile(const char *name, char *text,qboolean nested) {
@@ -161,5 +168,8 @@ void Com_FilterOldFile(const char *name, char *text,qboolean nested) {
        !Q_stricmp(name,"oq-import.cfg"))Cfg_FilterText(text,qtrue);
     else if(cfgLegacyArchive && (!Q_stricmp(name,QZCONFIG_CFG) || !Q_stricmp(name,REPCONFIG_CFG)))
         Cfg_FilterText(text,qfalse);
+    else if(com_fullyInitialized && com_dedicated && !com_dedicated->integer && !com_gameRestarting &&
+            !Q_stricmp(COM_GetExtension(name),"cfg") && Q_stricmp(name,"default.cfg"))
+        Cfg_Filter(text,text+strlen(text),qfalse,0,qtrue);
 }
 #endif

@@ -1446,12 +1446,9 @@ static void HV_Line1(float x, float y, float w, float h) {
 
 static void HV_PreviewCrosshair(void) {
     float scale = hvW / 640.0f;
-    float cx = hvX + 0.5f * hvW + HV_Cvar("cg_crosshairX") * scale;
-    float cy = hvY + 0.5f * hvH + HV_Cvar("cg_crosshairY") * scale;
-    if ((int)HV_Cvar("cg_crosshairStyle") == CH_STYLE_CUSTOM)
-        UI_CustomCrosshair_DrawPx(cx, cy, hvW / CH_REFERENCE_WIDTH);
-    else
-        UI_ClassicCrosshair_DrawPx(cx, cy, HV_Cvar("cg_crosshairSize") * scale);
+    float cx = hvX + 0.5f * hvW;
+    float cy = hvY + 0.5f * hvH;
+    UI_CustomCrosshair_DrawPx(cx,cy,1);
 }
 
 static void HV_PreviewLagometer(void) {
@@ -1539,7 +1536,7 @@ static void HV_PreviewSpeedometer(void) {
         anchor = WIDESCREEN_RIGHT;
     } else {
         rx = gx = 256.0f;
-        ry = gy = (float)((int)HV_Cvar("cg_crosshairY") / 2 + 241);
+        ry = gy = 241;
         rw = 128.0f;
         rh = 32.0f;
         anchor = WIDESCREEN_CENTER;
