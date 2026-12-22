@@ -77,3 +77,5 @@ Flare visibility transitions start at the current intensity in all three rendere
 ## 1.0.3
 
 Vulkan muzzle spray coverage follows model position across adjacent faces. Face normals affect lighting only. Rebuild both fog variants with compile_finish.py. Keep gameplay and PK3 content unchanged for pure client compatibility.
+
+The third local rocket launcher spray stage uses 191/255 maximum alpha across renderers. Only the renderer copy changes. The first two stages and the gameplay modules are unchanged.

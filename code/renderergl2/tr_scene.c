@@ -20,6 +20,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 ===========================================================================
 */
 #include "tr_local.h"
+#include "../renderercommon/rocket_spray.h"
 
 int r_firstSceneDrawSurf;
 
@@ -158,6 +159,7 @@ void RE_AddRefEntityToScene(const refEntity_t* ent) {
     }
 
     backEndData->entities[r_numentities].e = *ent;
+	R_AdjustRocketSpray(&backEndData->entities[r_numentities].e);
     backEndData->entities[r_numentities].lightingCalculated = qfalse;
 
     CrossProduct(ent->axis[0], ent->axis[1], cross);
