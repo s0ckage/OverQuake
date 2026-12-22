@@ -147,6 +147,10 @@ client archive and release notes. Link the official Valve FAQ. Never promise
 VAC compatibility. Build Windows modules with /PDBALTPATH:%_PDB% and verify
 the final qzbin archive rather than intermediate project archives.
 
-## Desktop regression for 1.0.6
+## Desktop regression for 1.0.7
 
 Check all five languages, key reassignment, an export and restore with an existing autoexec, the CFG action, HUD edits, both outline colours, model rotation and material fallback. Use a disposable profile. Verify the shipped attribution for the desktop editor and keep the repository URL unchanged. Compare the previous launcher's signed upgrade path on both platforms before promoting the channel.
+
+## Launcher regression checks
+
+Test playing and joining while an update probe is stalled. Cancel before consent and confirm that no installation begins. After consent the updater owns the transaction. Check a weapon with one sensitivity override, another with the same override, then one without it. Saving the active profile must preserve the base sensitivity. Exercise both chat channels and the local character picker.

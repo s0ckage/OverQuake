@@ -1072,22 +1072,30 @@ static void CG_WeaponConfig(void) {
         &cg_weaponConfig_bfg, &cg_weaponConfig_gh, &cg_weaponConfig_ng, &cg_weaponConfig_pl,
         &cg_weaponConfig_cg, &cg_weaponConfig_hmg,
     };
-    const char* config;
-
-    if (cg.weaponSelect == cg.weaponConfigSelect) {
+    static int commonChange=-1, localChange=-1;
+    static qboolean scoped;
+    int slot = cg.weaponSelect;
+    const vmCvar_t *config;
+    if (cg.demoPlayback || !cg.snap || cg.snap->ps.pm_type == PM_SPECTATOR ||
+        (cg.snap->ps.pm_flags & PMF_FOLLOW) || cg.snap->ps.pm_type == PM_INTERMISSION ||
+        slot < WP_GAUNTLET || slot > WP_HMG) {
+        if (scoped) trap_SendConsoleCommand("wpScopeBegin\nwpScopeEnd\n");
+        scoped = qfalse;
+        cg.weaponConfigSelect = WP_NONE;
         return;
     }
-    cg.weaponConfigSelect = cg.weaponSelect;
-    if (cg.weaponSelect < WP_GAUNTLET || cg.weaponSelect > WP_HMG) {
-        return;
-    }
-    config = configs[cg.weaponSelect - WP_GAUNTLET]->string;
-    if (!config[0]) {
-        config = cg_weaponConfig.string;
-    }
-    if (config[0]) {
-        trap_SendConsoleCommand(va("%s\n", config));
-    }
+    config = configs[slot - WP_GAUNTLET];
+    if (slot == cg.weaponConfigSelect && commonChange == cg_weaponConfig.modificationCount &&
+        localChange == config->modificationCount) return;
+    cg.weaponConfigSelect = slot;
+    commonChange = cg_weaponConfig.modificationCount;
+    localChange = config->modificationCount;
+    if (!scoped && !cg_weaponConfig.string[0] && !config->string[0]) return;
+    scoped = cg_weaponConfig.string[0] || config->string[0];
+    trap_SendConsoleCommand("wpScopeBegin\n");
+    if (cg_weaponConfig.string[0]) trap_SendConsoleCommand(va("%s\n",cg_weaponConfig.string));
+    if (config->string[0]) trap_SendConsoleCommand(va("%s\n",config->string));
+    trap_SendConsoleCommand("wpScopeEnd\n");
 }
 
 static void CG_ModeConfig(void) {

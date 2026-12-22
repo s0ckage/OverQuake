@@ -1,4 +1,4 @@
-# OverQuake 1.0.6
+# OverQuake 1.0.7
 
 Competitive FPS client and replay editor for Quake Live.
 
@@ -20,7 +20,7 @@ Optional Quake Live Workshop items include [Weapons](https://steamcommunity.com/
 
 Use **Players** and **Video** to adjust models and graphics. Replays can use maps already installed through Steam Workshop.
 
-[GPL v2](https://github.com/s0ckage/OverQuake/blob/v1.0.6/COPYING.txt) | [Credits and licenses](https://github.com/s0ckage/OverQuake/blob/v1.0.6/THIRD-PARTY.md)
+[GPL v2](https://github.com/s0ckage/OverQuake/blob/v1.0.7/COPYING.txt) | [Credits and licenses](https://github.com/s0ckage/OverQuake/blob/v1.0.7/THIRD-PARTY.md)
 
 [Architecture and release procedure](ARCHITECTURE.md)
 
@@ -42,3 +42,12 @@ Use **Input** to bind movement, weapons and mouse buttons. Choose **CFG** to ope
 **Save as...** exports launcher preferences, local configuration, bindings, HUD settings and autoexec to a private `.oqprofile` file. **Load...** backs up your current settings before restoring. Only load your own trusted files. They can contain personal paths, commands and passwords from your CFG. Keep them private.
 
 Project author and maintainer — **s0cke**
+
+## Launcher controls
+
+- In **Input**, switch acceleration on or off and adjust strength, power, offset and the sensitivity cap. A cap of zero removes the limit. **Chat binds** adds coloured messages for public or team chat. Apply each message, then save Input.
+- Open **Weapons** > **Weapon CFG**. Select a row and insert commands using the mouse, zoom or weapon menus. For example, put `cg_fov 105; sensitivity 3` in the Railgun row. The common row runs first. The weapon row overrides it. Mouse, FOV and weapon position settings return to their previous values when no longer specified. Other console commands can have lasting effects. Only run scripts you trust.
+- **Crosshair** stores per-weapon designs independently. Weapon CFG shows the saved design. No extra script is needed.
+- Playing, joining or opening a recording can cancel the update check. Installations you approved must finish before you play.
+
+**Player name** shows your Steam name and a live colour preview. Select text and pick a colour, or insert characters from the Unicode picker. This changes the local in-game name only. Choose **Use Steam name** to reset it. Server rules and fonts may limit what other players see.

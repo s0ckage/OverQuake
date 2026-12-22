@@ -366,6 +366,7 @@ static void CL_MatchAlert(qboolean start) {
 }
 
 void CL_ShutdownCGame(void) {
+    Cvar_ClearWeaponSettings();
     Key_SetCatcher(Key_GetCatcher() & ~KEYCATCH_CGAME);
     CL_MatchAlert(qfalse);
     cls.cgameStarted = qfalse;

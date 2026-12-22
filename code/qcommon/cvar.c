@@ -476,8 +476,13 @@ extern void Com_GraphicsEdited(const cvar_t *var);
 #endif
 static cvar_t *Cvar_SetInternal(const char *var_name, const char *value, qboolean force);
 
+#include "weapon_settings.inc"
 cvar_t *Cvar_Set2(const char *var_name, const char *value, qboolean force) {
-    cvar_t *result=Cvar_SetInternal(var_name,value,force);
+    cvar_t *result;
+#ifndef DEDICATED
+    if(weaponDepth && !force && var_name && (result=WeaponQueue(var_name,value))!=NULL)return result;
+#endif
+    result=Cvar_SetInternal(var_name,value,force);
 #ifndef DEDICATED
     if (!force) Com_GraphicsEdited(result);
 #endif
@@ -808,7 +813,7 @@ void Cvar_WriteVariables(fileHandle_t f_hw, fileHandle_t f_rep, int clientOnly) 
         if (clientOnly) {
             if (!(var->flags & CVAR_USERSAVE))
                 continue;
-            value = var->latchedString ? var->latchedString : var->string;
+            value = var->latchedString ? var->latchedString : WeaponStored(var,var->string);
             if (!Q_stricmp(value, var->resetString))
                 continue;
         }
@@ -816,7 +821,7 @@ void Cvar_WriteVariables(fileHandle_t f_hw, fileHandle_t f_rep, int clientOnly) 
         if (!((var->flags & CVAR_ARCHIVE) || (var->flags & CVAR_REPLICATE)))
             continue;
 
-        value = var->factoryString ? var->factoryString : var->latchedString ? var->latchedString : var->string;
+        value = var->factoryString ? var->factoryString : var->latchedString ? var->latchedString : WeaponStored(var,var->string);
 
         if (strlen(var->name) + strlen(value) + 10 > sizeof(buffer)) {
             Com_Printf(S_COLOR_YELLOW
@@ -1446,6 +1451,10 @@ void Cvar_Init(void) {
 
     cvar_cheats = Cvar_Get("sv_cheats", "1", CVAR_ROM | CVAR_SYSTEMINFO);
 
+    #ifndef DEDICATED
+    Cmd_AddCommand("wpScopeBegin",WeaponBegin);
+    Cmd_AddCommand("wpScopeEnd",WeaponEnd);
+#endif
     Cmd_AddCommand("toggle", Cvar_Toggle_f);
     Cmd_SetCommandCompletionFunc("toggle", Cvar_CompleteCvarName);
     Cmd_AddCommand("set", Cvar_Set_f);

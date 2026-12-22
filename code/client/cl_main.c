@@ -3978,7 +3978,16 @@ void CL_Init(void) {
     steamName = Steam_PlayerName();
     Cvar_Get("name", steamName ? steamName : "UnnamedPlayer", CVAR_USERINFO | CVAR_ARCHIVE);
     if (steamName) {
-        Cvar_Set("name", steamName);
+        /* Local display override only. A different Steam account or a change
+         * of persona name falls back to Steam until the player saves again. */
+        const char *owner = Cvar_Get("oq_nameBase", "", CVAR_ARCHIVE)->string;
+        const char *display = Cvar_Get("oq_nameStyle", "", CVAR_ARCHIVE)->string;
+        if (*display && !strcmp(owner, steamName) && strlen(display) < MAX_NAME_LENGTH &&
+            !strpbrk(display, "\";\\\n\r")) {
+            Cvar_Set("name", display);
+        } else {
+            Cvar_Set("name", steamName);
+        }
     }
     cl_rate = Cvar_Get("rate", "25000", CVAR_USERINFO | CVAR_ARCHIVE);
     Cvar_CheckRange(cl_rate, 8000, 25000, qtrue);

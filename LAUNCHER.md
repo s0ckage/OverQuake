@@ -1,4 +1,4 @@
-# OverQuake Desktop 1.0.6
+# OverQuake Desktop 1.0.7
 
 The optional desktop front end is an independent program supplied in the client archive. The engine, game modules and command-line tools in this repository are built without the desktop program. The two programs share neither a process nor linked code. The original platform launcher is not a build input.
 
@@ -40,3 +40,12 @@ choice, renderer and graphics preset after closing.
 ## Local editing
 
 The Input and profile commands operate on local files. Weapons previews read the local Quake Live installation and do not import game content. The launcher is a standalone program. It uses the installed engine and does not link against its modules.
+
+## Launcher controls
+
+- In **Input**, switch acceleration on or off and adjust strength, power, offset and the sensitivity cap. A cap of zero removes the limit. **Chat binds** adds coloured messages for public or team chat. Apply each message, then save Input.
+- Open **Weapons** > **Weapon CFG**. Select a row and insert commands using the mouse, zoom or weapon menus. For example, put `cg_fov 105; sensitivity 3` in the Railgun row. The common row runs first. The weapon row overrides it. Mouse, FOV and weapon position settings return to their previous values when no longer specified. Other console commands can have lasting effects. Only run scripts you trust.
+- **Crosshair** stores per-weapon designs independently. Weapon CFG shows the saved design. No extra script is needed.
+- Playing, joining or opening a recording can cancel the update check. Installations you approved must finish before you play.
+
+**Player name** shows your Steam name and a live colour preview. Select text and pick a colour, or insert characters from the Unicode picker. This changes the local in-game name only. Choose **Use Steam name** to reset it. Server rules and fonts may limit what other players see.

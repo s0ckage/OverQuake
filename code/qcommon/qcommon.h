@@ -339,6 +339,7 @@ void Cvar_Update(vmCvar_t* vmCvar);
 
 void Cvar_Set(const char* var_name, const char* value);
 
+void Cvar_ClearWeaponSettings(void);
 cvar_t* Cvar_Set2(const char* var_name, const char* value, qboolean force);
 
 void Cvar_SetSafe(const char* var_name, const char* value);

@@ -17,12 +17,13 @@ import sys
 import tarfile
 import tempfile
 import time
+import threading
 import urllib.error
 import urllib.request
 import zipfile
 
 PROJECT = "OverQuake"
-VERSION = (1, 0, 6)
+VERSION = (1, 0, 7)
 OVA = PROJECT == "OpenVampArena"
 WINDOWS = os.name == "nt"
 ROOT = Path(__file__).resolve().parents[1]
@@ -188,14 +189,34 @@ class Progress:
         create = u.CreateWindowExW
         create.restype = w.HWND
         create.argtypes = [w.DWORD,w.LPCWSTR,w.LPCWSTR,w.DWORD]+[c.c_int]*4+[w.HWND,w.HMENU,w.HINSTANCE,c.c_void_p]
-        win = create(0,"STATIC",PROJECT+" Update",0x10c00000,
-                     (u.GetSystemMetrics(0)-440)//2,(u.GetSystemMetrics(1)-125)//2,
-                     440,125,None,None,None,None)
+        # A top-level STATIC draws its caption again inside the client area.
+        # Use a native dialog, with exactly one status line and one progress bar.
+        style = 0x82C00000  # WS_POPUP | WS_CAPTION | WS_CLIPCHILDREN
+        dpi = getattr(u, "GetDpiForSystem", lambda: 96)() or 96
+        def px(n):
+            return (n*dpi + 48)//96
+        bounds = w.RECT(0, 0, px(440), px(84))
+        u.AdjustWindowRect(c.byref(bounds), style, False)
+        width, height = bounds.right-bounds.left, bounds.bottom-bounds.top
+        win = create(0,"#32770",PROJECT+" Update",style,
+                     (u.GetSystemMetrics(0)-width)//2,(u.GetSystemMetrics(1)-height)//2,
+                     width,height,None,None,None,None)
         if not win:
             return
+        font = None
         try:
-            label = create(0,"STATIC","",0x50000001,5,12,424,24,win,None,None,None)
-            bar = create(0,"msctls_progress32","",0x50000000,18,48,398,20,win,None,None,None)
+            # SS_CENTER | SS_CENTERIMAGE | SS_NOPREFIX
+            label = create(0,"STATIC","",0x50000281,px(12),px(6),px(416),px(32),win,None,None,None)
+            bar = create(0,"msctls_progress32","",0x50000000,px(18),px(44),px(404),px(20),win,None,None,None)
+            if not label or not bar:
+                return
+            gdi = c.WinDLL("gdi32")
+            gdi.CreateFontW.restype = w.HANDLE
+            font = gdi.CreateFontW(-px(15),0,0,0,400,0,0,0,1,0,0,5,0,"Segoe UI")
+            if font:
+                u.SendMessageW(w.HWND(label),0x30,w.WPARAM(font),0)
+            u.SetWindowTextW(w.HWND(label), self.state[1])
+            u.ShowWindow(w.HWND(win),4)
             msg = w.MSG()
             last = None
             while not self.stop.is_set():
@@ -211,6 +232,8 @@ class Progress:
                 self.stop.wait(.06)
         finally:
             u.DestroyWindow(w.HWND(win))
+            if font:
+                gdi.DeleteObject(w.HANDLE(font))
 
 
 progress = Progress()
@@ -843,12 +866,47 @@ def install(root, asset, version, private, args):
             shutil.rmtree(work,ignore_errors=True)
 
 
+def probe_ticket(args):
+    if getattr(args, "cancellable", False) and args.launcher_pid:
+        return ROOT / "runtime" / f"check-{args.launcher_pid}.pending"
+    return None
+
+
+def probe(args, ticket, timeout=12):
+    # Only read the public feed in this thread. Never interrupt installation,
+    # transaction recovery or signature verification.
+    done = threading.Event()
+    result = []
+    def fetch():
+        try:
+            result.append(lookup(args.startup))
+        except Exception as exc:
+            result.append(exc)
+        finally:
+            done.set()
+    if ticket and not ticket.is_dir():
+        return None
+    threading.Thread(target=fetch, daemon=True).start()
+    deadline = time.monotonic() + timeout
+    while not done.wait(0.10):
+        if ticket and not ticket.is_dir():
+            return None
+        if time.monotonic() >= deadline:
+            raise TimeoutError("Update check timed out.")
+    if ticket and not ticket.is_dir():
+        return None
+    if isinstance(result[0], Exception):
+        raise result[0]
+    return result[0]
+
+
 def check(args):
-    if args.startup:
-        version, asset, private = lookup(True)
-    else:
-        with progress:
-            version, asset, private = lookup(False)
+    ticket = probe_ticket(args)
+    with contextlib.nullcontext() if args.startup else progress:
+        found = probe(args, ticket)
+    if not found:
+        return
+    version, asset, private = found
     if not asset or version+(0,)*(4-len(version)) <= VERSION+(0,)*(4-len(VERSION)):
         if not args.startup:
             message("This client is up to date." if asset else "No stable client release is available.")
@@ -872,7 +930,15 @@ def check(args):
                 "Jetzt herunterladen, prüfen und installieren? Der Launcher startet danach neu. "
                 "Profile und lokale Spieldaten bleiben erhalten.\\n\\n"
                 "Mit Nein kannst du das Update später über die Schaltfläche im Launcher starten.")
+    if ticket and not ticket.is_dir():
+        return
     if message(text,ask=True):
+        if ticket:
+            # Atomic claim: either Play cancels the check, or installation wins.
+            try:
+                ticket.rmdir()
+            except FileNotFoundError:
+                return
         args.startup = False  # After consent, always report failures.
         with progress:
             install(ROOT,asset,version,private,args)
@@ -882,6 +948,7 @@ def main():
     parser=argparse.ArgumentParser()
     parser.add_argument("--launcher-pid",type=int,default=0)
     parser.add_argument("--startup",action="store_true")
+    parser.add_argument("--cancellable",action="store_true",help=argparse.SUPPRESS)
     parser.add_argument("--portable",action="store_true")
     global GERMAN
     parser.add_argument("--de",action="store_true")
