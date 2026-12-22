@@ -3427,10 +3427,8 @@ static int CL_RefInflate(void* dest, uint32_t* destLen, const void* src, uint32_
     return result == Z_STREAM_END ? 0 : -1;
 }
 
-static qboolean CL_AllowsLocalMaterials(void) {
-    return clc.demoplaying || (com_sv_running && com_sv_running->integer &&
-                             clc.serverAddress.type == NA_LOOPBACK);
-}
+/* Retain the interface slot for existing renderer modules. The filesystem enforces Pure. */
+static qboolean CL_MaterialRegistration(void) { return qtrue; }
 
 void CL_InitRef(void) {
     refimport_t ri;
@@ -3482,7 +3480,7 @@ void CL_InitRef(void) {
     ri.Milliseconds = CL_ScaledMilliseconds;
     ri.Microseconds = Sys_Microseconds;
     ri.SleepMicroseconds = Sys_SleepMicroseconds;
-    ri.CL_AllowsLocalMaterials = CL_AllowsLocalMaterials;
+    ri.CL_AllowsLocalMaterials = CL_MaterialRegistration;
     ri.Inflate = CL_RefInflate;
     ri.JobsSubmit = Com_JobsSubmit;
     ri.JobWorkers = Com_JobWorkers;

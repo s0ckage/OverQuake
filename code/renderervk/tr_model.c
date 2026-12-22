@@ -78,7 +78,7 @@ static qhandle_t R_RegisterMD3(const char *name, model_t *mod)
 	}
 
     // Keep the stock model and tags intact. Choose local tiers only for permitted views.
-    if(mod->numLods && ri.CL_AllowsLocalMaterials() && !Q_stricmpn(name,"models/weapons2/",16) &&
+    if(mod->numLods && !Q_stricmpn(name,"models/weapons2/",16) &&
        !strstr(name,"..") && strlen(name)+4<MAX_QPATH){
         static const char *tiers[]={"hq","h0","h1","h2"};
         int tier,valid=0;

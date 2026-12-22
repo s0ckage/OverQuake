@@ -79,3 +79,17 @@ Flare visibility transitions start at the current intensity in all three rendere
 Vulkan muzzle spray coverage follows model position across adjacent faces. Face normals affect lighting only. Rebuild both fog variants with compile_finish.py. Keep gameplay and PK3 content unchanged for pure client compatibility.
 
 The third local rocket launcher spray stage uses 191/255 maximum alpha across renderers. Only the renderer copy changes. The first two stages and the gameplay modules are unchanged.
+
+### Derived Vulkan materials
+
+The renderer uses the same material selection in remote games, practice and replays. All model and material loads use the standard filesystem with the server Pure rules intact. Missing companion meshes fall back to native geometry. The Normal and Cinema presets select the HQ weapon tier at -2. Competitive keeps picmip 16 and disables additional material shading.
+
+The base pass reads the locally prepared normal, specular, roughness, metal and baked contact occlusion channels. Reflection bands approximate light from the surroundings. These are not real-time ray tracing. Eligible opaque world textures derive relief during upload, once per texture, within a 48 MiB estimate and a 384 material cap. Existing supplied materials take priority. Dynamic lighting uses the same packed material channels.
+
+## Cumulative launcher updates
+
+Ship a full installable Update archive for each platform on every stable release.
+The launcher chooses the highest stable matching version and downloads only
+that payload after checking the signed channel policy. Never require intermediate
+archives. Preserve migration support from the first signed client. Manual checks
+show progress, including downloaded bytes and verification and installation phases.

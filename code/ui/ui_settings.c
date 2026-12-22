@@ -507,6 +507,9 @@ static void ST_Set(int i, const char* value) {
         if (!head[0] || !Q_stricmp(head,st.values[i])) trap_Cvar_Set("headmodel",value);
     }
     trap_Cvar_Set(stCvars[i].cvar, value);
+    if(stCvars[i].tab==ST_TAB_VIDEO)
+        for(int k=0;k<ST_NUM_CVARS;++k)
+            if(stCvars[k].cvar && !Q_stricmp(stCvars[k].cvar,"oq_graphicsProfile")) ST_Read(k);
     if (value != st.values[i]) Q_strncpyz(st.values[i], value, sizeof(st.values[i]));
     /* Keep duplicate controls and related switches in sync without rebuilding the menu. */
     if (stCvars[i].widget != ST_RANGE || stCvars[i].tab == ST_TAB_CROSSHAIR) {

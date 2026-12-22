@@ -281,7 +281,7 @@ void R_AddMD3Surfaces( trRefEntity_t *ent ) {
 	}
 
 	lod = R_ComputeLOD( ent );
-    if(tr.viewParms.allowLocalMaterials && r_lodbias->integer<=1){
+    if(r_lodbias->integer<=1){
         const int tier=MD3_MAX_LODS+(int)Com_Clamp(0,3,2+r_lodbias->integer);
         if(tr.currentModel->md3[tier])lod=tier;
     }

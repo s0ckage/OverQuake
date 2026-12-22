@@ -93,7 +93,7 @@ def main():
         n=load('n')
         smooth,metal,_=load('p').split()
         ambient=load('a').getchannel(0)
-        spec=load('s').getchannel(0).resize(n.size).point(lambda v:min(174,92+v*82/41))
+        spec=load('s').getchannel(0).resize(n.size).point(lambda v:min(254,129+round(v*126/41)))
         n.putalpha(spec)
         ormh=Image.merge('RGBA',(ambient,ImageOps.invert(smooth),metal,Image.new('L',n.size,128)))
         target=args.profile/'oqwm'/stem

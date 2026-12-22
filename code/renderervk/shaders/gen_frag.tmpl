@@ -134,6 +134,8 @@ float deposition() {
 #endif
 #ifdef MODEL_FINISH
 layout(location=10) in vec3 finishAxis;
+layout(set=2,binding=0) uniform sampler2D weaponNormals;
+layout(set=3,binding=0) uniform sampler2D weaponOrm;
 #else
 layout(set=2,binding=0) uniform sampler2D deposit;
 #endif
@@ -158,6 +160,15 @@ vec3 finishSurface(vec3 colour, vec2 uv) {
     colour*=.96/(1.+.21*peak);
     float gloss=mix(.008,.078,alloy);
     float rough=mix(.72,.31,alloy);
+    vec4 packedNormal=texture(weaponNormals,uv);
+    vec3 orm=texture(weaponOrm,uv).rgb;
+    bool prepared=packedNormal.a>.5 && packedNormal.a<.999;
+    if(prepared){
+        slope=.28*slope+.72*(packedNormal.xy*2.-1.);
+        rough=clamp(orm.g,.44,.90);
+        gloss=clamp((packedNormal.a*255.-128.)*(.16/126.),.008,.09);
+        colour*=mix(.64,1.,orm.r);
+    }
 #else
     vec3 geometric=cross(px,py);
     vec3 n=geometric*inversesqrt(max(1e-18,dot(geometric,geometric)));
@@ -186,7 +197,17 @@ vec3 finishSurface(vec3 colour, vec2 uv) {
     float sparkle=pow(max(0.,dot(reflect(-v,surface),key)),mix(99.,7.,rough));
     float fresnel=pow(1.0-nv,4.);
     float shine=gloss*(.034+.18*fresnel+1.14*sparkle)*(1.-.53*rough);
-#ifndef MODEL_FINISH
+#ifdef MODEL_FINISH
+    if(prepared){
+        // Broad, view-dependent sky and floor bands on machined metal.
+        vec3 reflection=reflect(-v,surface);
+        float width=.13+.48*rough;
+        float band=exp(-pow(abs(reflection.z-.43)/width,2.));
+        float rim=exp(-pow(abs(reflection.z+.34)/(width*1.45),2.));
+        float polish=(1.-rough)*(.34+.66*orm.b)*orm.r;
+        shine+=polish*(.35*band+.14*rim+.08*fresnel)*(.55+5.*gloss);
+    }
+#else
     // The unlit deposit still needs to read the bevel under it. Shape the
     // diffuse term with the receiving surface, never a constant red fill.
     float face=clamp(.5+.5*dot(surface,key),0.,1.);

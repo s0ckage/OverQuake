@@ -415,10 +415,10 @@ void RE_SubmitView( const renderViewSubmission_t *view ) {
 	tr.numDrawSurfCmds = 0;
 #endif
 
-	parms.allowLocalMaterials = ri.CL_AllowsLocalMaterials();
+	parms.allowLocalMaterials = r_oqMaterials->integer != 0;
 #ifdef USE_PMLIGHT
     // A soft key only on first-person surfaces. Exclude the world, players,
-    // shadows and mirrors. Never reserve a light on a remote server.
+    // shadows and mirrors. Use only an available light slot.
     if(parms.allowLocalMaterials && r_oqMaterials->integer && r_oqWeaponLight->value>0 &&
        r_dynamiclight->integer && r_dlightMode->integer==2 && !(tr.refdef.rdflags & RDF_NOWORLDMODEL) &&
        r_numdlights<ARRAY_LEN(backEndData->dlights) && tr.refdef.num_dlights<MAX_DLIGHTS &&

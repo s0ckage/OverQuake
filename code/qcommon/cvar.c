@@ -471,7 +471,20 @@ void Cvar_Print(cvar_t* v) {
 
 }
 
-cvar_t* Cvar_Set2(const char* var_name, const char* value, qboolean force) {
+#ifndef DEDICATED
+extern void Com_GraphicsEdited(const cvar_t *var);
+#endif
+static cvar_t *Cvar_SetInternal(const char *var_name, const char *value, qboolean force);
+
+cvar_t *Cvar_Set2(const char *var_name, const char *value, qboolean force) {
+    cvar_t *result=Cvar_SetInternal(var_name,value,force);
+#ifndef DEDICATED
+    if (!force) Com_GraphicsEdited(result);
+#endif
+    return result;
+}
+
+static cvar_t *Cvar_SetInternal(const char *var_name, const char *value, qboolean force) {
     cvar_t* var;
 
     if (!Cvar_ValidateString(var_name)) {
@@ -592,7 +605,14 @@ void Cvar_SetSafe(const char* var_name, const char* value) {
                       var_name);
         return;
     }
-    Cvar_Set(var_name, value);
+    {
+        cvar_t *updated=Cvar_Set2(var_name,value,qtrue);
+#ifndef DEDICATED
+        Com_GraphicsEdited(updated);
+#else
+        (void)updated;
+#endif
+    }
 }
 
 void Cvar_SetLatched(const char* var_name, const char* value) {

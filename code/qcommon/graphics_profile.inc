@@ -20,7 +20,7 @@ static const gfxOption_t gfxOptions[] = {
     { "r_intensity", GFX_ALL, "1", "1", "1" },
     { "r_nomip", GFX_VK|GFX_GL1, "0", "0", "0" },
     { "r_picmip", GFX_ALL, "16", "0", "0" },
-    { "r_lodbias", GFX_ALL, "-1", "-1", "-1" },
+    { "r_lodbias", GFX_ALL, "-1", "-2", "-2" },
     { "r_ignorehwgamma", GFX_ALL, "1", "1", "1" },
     { "r_gamma", GFX_ALL, "1.45", "1.38", "1.32" },
     { "r_mapOverBrightBits", GFX_ALL, "2", "2", "2" },
@@ -78,7 +78,7 @@ static const gfxOption_t gfxOptions[] = {
     { "r_bloomSceneIntensity", GFX_VK, "1", "1", "1" },
     { "r_bloomSceneSaturation", GFX_VK, "1", "1", "1" },
     { "r_bloomSaturation", GFX_VK, "0.8", "0.8", "0.8" },
-    { "r_oqFXAA", GFX_VK, "0", "0", "0" },
+    { "r_oqFXAA", GFX_VK, "0", "0", "1" },
     { "r_oqContactShadows", GFX_VK, "0", "18", "34" },
     { "r_dlightMode", GFX_VK, "2", "2", "2" },
     { "r_mapGreyScale", GFX_ALL, "0.25", "0.25", "0.25" },
@@ -91,6 +91,9 @@ static const gfxOption_t gfxOptions[] = {
     { "r_contrast", GFX_GL1|GFX_GL2, "0.9", "1", "1" },
     { "r_bloomBrightThreshold", GFX_GL1|GFX_GL2, "1", "0.25", "0.25" },
     { "r_bloomSceneIntensity", GFX_GL1|GFX_GL2, "0.2", "1", "1" },
+    { "r_oqWeaponLight", GFX_VK, "0", "0.58", "0.72" },
+    { "r_oqNatural", GFX_VK, "0", "1", "1" },
+    { "r_oqSoftLightmaps", GFX_VK, "-1", "0", "0" },
 };
 static int Gfx_Backend(void) {
     const cvar_t *renderer=Cvar_Find("cl_renderer");
@@ -198,7 +201,7 @@ static qboolean Gfx_ReadCustom(int path, char *data, int size, const char **valu
     *next++=0;
     if (strcmp(data,va("%u",Gfx_Signature(path,count)))) {
         /* Earlier profiles stored only the prefix. Never shift user values. */
-        static const int savedCounts[]={71,67,66};
+        static const int savedCounts[]={74,71,67,66};
         for (i=0;i<ARRAY_LEN(savedCounts);i++) {
             count=savedCounts[i];
             if (!strcmp(data,va("%u",Gfx_Signature(path,count)))) break;
@@ -218,17 +221,37 @@ static qboolean Gfx_ReadCustom(int path, char *data, int size, const char **valu
     return !next;
 }
 
+static qboolean gfxApplying;
 static void Gfx_CheckCustom(void);
+/* A manual change only marks state here. The existing archive path or a
+ * subsequent preset change captures the complete per-renderer snapshot. */
+void Com_GraphicsEdited(const cvar_t *var) {
+    int i,id,path;
+    if (!var || gfxApplying || !com_fullyInitialized || !com_dedicated || com_dedicated->integer) return;
+    if (Q_stricmpn(var->name,"r_",2) && Q_stricmpn(var->name,"cg_",3)) return;
+    id=Cvar_VariableIntegerValue(GFX_ID);
+    if (id<=GFX_CUSTOM || id>GFX_BALANCED) return;
+    path=Cvar_VariableIntegerValue(GFX_BACKEND);
+    for (i=0;i<ARRAY_LEN(gfxOptions);i++) {
+        const gfxOption_t *opt=&gfxOptions[i];
+        if ((opt->paths & path) && !Q_stricmp(var->name,opt->name)) {
+            const char *val=var->latchedString ? var->latchedString : var->string;
+            if (atof(val)!=atof(Gfx_Value(opt,id,path))) Cvar_Set(GFX_ID,"0");
+            return;
+        }
+    }
+}
 static void Gfx_Apply(int id, qboolean startup) {
     int i, path=Gfx_Backend();
     int previous=Cvar_VariableIntegerValue(GFX_BACKEND);
     char data[960];
     const char *values[ARRAY_LEN(gfxOptions)];
     if (id<0 || id>GFX_BALANCED) return;
-    if (!startup) Gfx_CheckCustom();
+    if (!startup && Cvar_VariableIntegerValue(GFX_ID)==GFX_CUSTOM) Gfx_SaveCustom(previous);
+    gfxApplying=qtrue;
     if (startup && Cvar_VariableIntegerValue(GFX_ID)==GFX_CUSTOM &&
         Cvar_VariableIntegerValue(GFX_SCHEMA)>=1 &&
-        previous && !*Gfx_Slot(previous)->string)
+        previous && (id!=GFX_CUSTOM || !*Gfx_Slot(previous)->string))
         Gfx_SaveCustom(previous);
     if (id!=GFX_CUSTOM ||
         ((Cvar_VariableIntegerValue(GFX_ID)!=GFX_CUSTOM || path!=previous) &&
@@ -244,12 +267,13 @@ static void Gfx_Apply(int id, qboolean startup) {
                  * factory defaults. Otherwise ARCHIVE_ND forgets this value. */
                 if (Cvar_Flags(o->name)==CVAR_NONEXISTENT) Cvar_SetLatched(o->name,v);
                 else Cvar_Set(o->name,v);
-                Com_StartupVariable(o->name);
+                if (id==GFX_CUSTOM) Com_StartupVariable(o->name);
             } else {
                 Cvar_SetLatched(o->name,v);
             }
         }
     }
+    gfxApplying=qfalse;
     Cvar_Set(GFX_ID,va("%d",id));
     Cvar_Set(GFX_BACKEND,va("%d",path));
     Com_Printf("Graphics profile %d (renderer %d)\n",id,path);
@@ -276,7 +300,7 @@ static void Gfx_Startup(void) {
         !(migrate && !force && requested==GFX_CUSTOM)) {
         id=requested;
         Gfx_Apply(id,qtrue);
-    } else if (migrate || id==GFX_CINEMA || id==GFX_BALANCED || id==GFX_VISIBILITY || id==GFX_COMPETITIVE || backend->integer!=Gfx_Backend()) {
+    } else if (migrate || id!=GFX_CUSTOM || backend->integer!=Gfx_Backend()) {
         Gfx_Apply(id,qtrue);
     }
     if (requested>=0) Cvar_Set(GFX_LAST,va("%d",requested));

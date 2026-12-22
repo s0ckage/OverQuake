@@ -130,6 +130,92 @@ def message(text, ask=False):
     return bool(ask and sys.stdin.isatty() and input("Update now? [y/N] ").lower() == "y")
 
 
+
+class Progress:
+    def __init__(self):
+        self.state = None
+
+    def update(self, value, en, de):
+        self.state = value, de if globals().get("GERMAN") else en
+
+    def __enter__(self):
+        import threading
+        self.stop = threading.Event()
+        self.update(1, "Checking signed update...", "Update wird geprüft...")
+        self.thread = threading.Thread(target=self.run, daemon=True)
+        self.thread.start()
+
+    def __exit__(self, *exc):
+        self.stop.set()
+        self.thread.join(2)
+        self.state = None
+
+    def run(self):
+        import subprocess
+        import shutil
+        try:
+            if WINDOWS:
+                self.window()
+                return
+            proc = None
+            if shutil.which("zenity") and (os.getenv("DISPLAY") or os.getenv("WAYLAND_DISPLAY")):
+                proc = subprocess.Popen(["zenity","--progress","--no-cancel","--auto-close",
+                                         "--width=420","--title",PROJECT], stdin=subprocess.PIPE,text=True)
+            last = None
+            try:
+                while not self.stop.is_set():
+                    current = self.state
+                    if last != current:
+                        value, label = current
+                        if proc:
+                            print(f"# {label}\n{value}", file=proc.stdin, flush=True)
+                        elif sys.stderr:
+                            print(f"\r{value:3}% {label:<54}", end="", file=sys.stderr, flush=True)
+                        last = current
+                    self.stop.wait(.1)
+            finally:
+                if proc:
+                    proc.stdin.close()
+                    proc.wait(timeout=2)
+        except (OSError, ValueError, subprocess.TimeoutExpired):
+            pass  # Display errors must never interrupt a transaction.
+
+    def window(self):
+        import ctypes as c
+        from ctypes import wintypes as w
+        u = c.WinDLL("user32")
+        c.WinDLL("comctl32").InitCommonControls()
+        create = u.CreateWindowExW
+        create.restype = w.HWND
+        create.argtypes = [w.DWORD,w.LPCWSTR,w.LPCWSTR,w.DWORD]+[c.c_int]*4+[w.HWND,w.HMENU,w.HINSTANCE,c.c_void_p]
+        win = create(0,"STATIC",PROJECT+" Update",0x10c00000,
+                     (u.GetSystemMetrics(0)-440)//2,(u.GetSystemMetrics(1)-125)//2,
+                     440,125,None,None,None,None)
+        if not win:
+            return
+        try:
+            label = create(0,"STATIC","",0x50000001,5,12,424,24,win,None,None,None)
+            bar = create(0,"msctls_progress32","",0x50000000,18,48,398,20,win,None,None,None)
+            msg = w.MSG()
+            last = None
+            while not self.stop.is_set():
+                current = self.state
+                if current != last:
+                    value, text = current
+                    u.SetWindowTextW(w.HWND(label), text)
+                    u.SendMessageW(w.HWND(bar),0x402,value,0)
+                    last = current
+                while u.PeekMessageW(c.byref(msg),None,0,0,1):
+                    u.TranslateMessage(c.byref(msg))
+                    u.DispatchMessageW(c.byref(msg))
+                self.stop.wait(.06)
+        finally:
+            u.DestroyWindow(w.HWND(win))
+
+
+progress = Progress()
+
+
 def newest(releases):
     suffix = "-Windows-x64-Update.zip" if WINDOWS else "-Linux-x64-Update.tar.gz"
     pattern = re.compile(re.escape(PROJECT) + r"-v([0-9]+(?:\.[0-9]+){1,3})" + re.escape(suffix))
@@ -166,6 +252,10 @@ def request(route, output, limit, binary=False, private=False):
             if output.tell() + len(block) > limit:
                 raise ValueError("Unexpected response size.")
             output.write(block)
+            if binary and progress.state and getattr(output, "name", None) and not isinstance(output.name, int):
+                done = output.tell()
+                label = f"Download {done*100//limit}%   {done/1048576:.1f} / {limit/1048576:.1f} MiB"
+                progress.update(4+done*70//limit, label, label)
 
 
 SUMS = "SHA256SUMS.txt"
@@ -242,6 +332,8 @@ def download(asset, file, private):
         raise ValueError("Release has no valid size or SHA-256 digest.")
     with file.open("xb") as stream:
         request("/assets/"+str(int(asset["id"])), stream, size, binary=True, private=private)
+    if progress.state:
+        progress.update(75,"Checking SHA-256...", "Prüfe SHA-256...")
     if file.stat().st_size != size or "sha256:"+sha(file) != expected:
         raise ValueError("Download failed integrity verification.")
 
@@ -728,12 +820,15 @@ def install(root, asset, version, private, args):
     try:
         archive = work/"release"
         download(asset, archive, private)
+        progress.update(79,"Unpacking and verifying files...", "Entpacke und prüfe Dateien...")
         new = extract(archive, stage, version)
         if new[MANIFEST] != authorization["manifest"] or time.time() >= min(authorization["expires"],authorization["policy_expires"]):
             raise ValueError("Unexpected or expired release.")
         old = read_manifest(root, VERSION)
         changes(root,old,new,preflight=True)
+        progress.update(91,"Restarting launcher...", "Launcher wird neu gestartet...")
         close_launcher(args.launcher_pid)
+        progress.update(94,"Installing update...", "Installiere Update...")
         plan = changes(root,old,new)
         try:
             transact(root,work,plan,new,lambda:restart_launcher(root,args.portable))
@@ -749,7 +844,11 @@ def install(root, asset, version, private, args):
 
 
 def check(args):
-    version, asset, private = lookup(args.startup)
+    if args.startup:
+        version, asset, private = lookup(True)
+    else:
+        with progress:
+            version, asset, private = lookup(False)
     if not asset or version+(0,)*(4-len(version)) <= VERSION+(0,)*(4-len(VERSION)):
         if not args.startup:
             message("This client is up to date." if asset else "No stable client release is available.")
@@ -775,7 +874,8 @@ def check(args):
                 "Mit Nein kannst du das Update später über die Schaltfläche im Launcher starten.")
     if message(text,ask=True):
         args.startup = False  # After consent, always report failures.
-        install(ROOT,asset,version,private,args)
+        with progress:
+            install(ROOT,asset,version,private,args)
 
 
 def main():

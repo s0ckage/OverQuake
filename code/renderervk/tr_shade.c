@@ -897,6 +897,13 @@ static void RB_IterateStagesGeneric( const shaderCommands_t *input )
         if(pStage->detailPipeline[fog_stage] && backEnd.viewParms.portalView==PV_NONE && !r_lightmap->integer &&
            (!pStage->wetFinish || cg_bloodMaterials->integer)) {
             if(pStage->wetFinish)vk_update_descriptor(VK_DESC_TEXTURE1,pStage->wetFinish->descriptor);
+            else {
+                const image_t *base=pStage->bundle[0].image[0];
+                const qboolean mapped=base && base->oqNormal && base->oqOrmh &&
+                    !Q_stricmpn(base->imgName,"models/weapons2/",16);
+                vk_update_descriptor(VK_DESC_TEXTURE1,(mapped?base->oqNormal:tr.whiteImage)->descriptor);
+                vk_update_descriptor(VK_DESC_TEXTURE2,(mapped?base->oqOrmh:tr.whiteImage)->descriptor);
+            }
             pipeline=pStage->detailPipeline[fog_stage]-1;
         }
 		vk_bind_pipeline( pipeline );

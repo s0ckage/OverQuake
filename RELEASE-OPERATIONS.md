@@ -85,3 +85,11 @@ Compare first-person next, next, previous with two eligible targets. Check held 
 ## 1.0.2
 
 Ship the local weapon mesh and material preparation scripts together. Never package generated local game content. Publish signed platform policies only after the immutable archives match their digests.
+
+## Cumulative launcher updates
+
+Ship a full installable Update archive for each platform on every stable release.
+The launcher chooses the highest stable matching version and downloads only
+that payload after checking the signed channel policy. Never require intermediate
+archives. Preserve migration support from the first signed client. Manual checks
+show progress, including downloaded bytes and verification and installation phases.

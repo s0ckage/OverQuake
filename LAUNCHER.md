@@ -1,4 +1,4 @@
-# OverQuake Desktop 1.0.1
+# OverQuake Desktop 1.0.3
 
 The optional desktop front end is an independent program supplied in the client archive. The engine, game modules and command-line tools in this repository are built without the desktop program. The two programs share neither a process nor linked code. The original platform launcher is not a build input.
 
@@ -13,7 +13,8 @@ Windows profiles live in profiles/quakezero. Linux profiles live under the XDG d
 ## Using the client
 
 - Play opens the main menu. Vanilla, PQL and HUD Editor start offline practice on Campgrounds.
-- Servers queries the public [Quake Club directory](https://quakeclub.com/docs/api). Direct connection and favorites work without that directory. The Steam buttons open the Steam client's server and friends windows. Joining is subject to server access rules.
+- Home and Servers use the [public server directory](https://ql.syncore.org/apidoc/) and fall back to [Quake Club](https://quakeclub.com/docs/api). The list is a snapshot. Use #ca or #minqlx for exact tags and add words for a map, name or location. Direct connections and favorites still work without a directory.
+- Hover to send a single A2S_INFO query to the public game endpoint and measure round trip time. Team information, where available, comes from the directory's rankings service. The directory and game endpoint can see the requesting IP address. Scores are distinct from kills and deaths. Missing fields are left blank or marked with a dash. Shift and the mouse wheel page through longer rosters.
 - Demos lists recordings in the local profile and, for an identified active Windows account, in the associated game folder. Open demo imports an external file using a safe local filename. The engine handles map lookup.
 - Commands searches the separately generated engine reference. Double-click copies a command name. It does not execute commands.
 - Settings controls the startup update check, server directory and language. Update client starts the same standalone signature-verifying program used at startup. Only stable published releases are available to the normal client.

@@ -1579,6 +1579,59 @@ void R_PrefetchFinish( void ) {
 }
 
 /* These files are explicitly staged into the local profile by the material tool. */
+static int R_ReliefTap(const byte *y, int w, int h, int x, int row, int player) {
+    if (player) {
+        x = MAX(0, MIN(x,w-1));
+        row = MAX(0, MIN(row,h-1));
+    } else {
+        x = (x+w)%w;
+        row = (row+h)%h;
+    }
+    return y[row*w+x];
+}
+
+static void R_BakeRelief(byte *dst, const byte *y, int w, int h, int player, int metal) {
+    int x, row;
+    for (row=0; row<h; ++row) for (x=0; x<w; ++x) {
+        const int i = row*w+x;
+        byte *n = dst+4*i, *p = n+4*w*h;
+#define SAMPLE(dx,dy) R_ReliefTap(y,w,h,x+(dx),row+(dy),player)
+        int l=SAMPLE(-1,0), r=SAMPLE(1,0), u=SAMPLE(0,-1), d=SAMPLE(0,1);
+        int local = (l+r+u+d+SAMPLE(-3,0)+SAMPLE(3,0)+SAMPLE(0,-3)+SAMPLE(0,3)+4)/8;
+        int cavity = MAX(-44, MIN(44, local-y[i]));
+        float k = player ? .0026f : .0034f;
+        float dx = k*(2*(l-r)+SAMPLE(-2,0)-SAMPLE(2,0));
+        float dy = k*(2*(u-d)+SAMPLE(0,-2)-SAMPLE(0,2));
+        float z = 127.f/sqrtf(1.f+dx*dx+dy*dy);
+#undef SAMPLE
+        n[0]=(byte)(128.f+dx*z); n[1]=(byte)(128.f+dy*z);
+        n[2]=(byte)(128.f+z);
+        n[3]=(byte)(metal?170:156);
+        /* Bind the OVA relief field in the native OQ_AO / roughness / metal / height layout. */
+        p[0]=(byte)(255-2*MAX(0,cavity));
+        p[1]=(byte)(255-((metal?106:40)+y[i]/6-cavity/2));
+        p[2]=metal?22:0;
+        p[3]=(byte)(128-cavity*2);
+    }
+}
+
+static void R_OqWorldRelief(image_t *image, const byte *luma, int w, int h) {
+    int count=w*h;
+    char name[MAX_QPATH];
+    byte *maps=ri.Malloc(count*8);
+    const imgFlags_t flags=IMGFLAG_NOLIGHTSCALE|IMGFLAG_NO_COMPRESSION|IMGFLAG_MIPMAP|IMGFLAG_NOSCALE;
+    const char *s=image->imgName;
+    int metal=Q_stristr(s,"metal") || Q_stristr(s,"steel") || Q_stristr(s,"chrome");
+    R_BakeRelief(maps,luma,w,h,0,metal);
+    Com_sprintf(name,sizeof(name),"*oq_relief_n%d",tr.numImages);
+    image->oqNormal=R_CreateImage(name,NULL,maps,w,h,flags);
+    Com_sprintf(name,sizeof(name),"*oq_relief_m%d",tr.numImages);
+    image->oqOrmh=R_CreateImage(name,NULL,maps+4*count,w,h,flags);
+    ri.Free(maps);
+    tr.oqReliefBytes+=count*11;
+    tr.oqReliefCount++;
+}
+
 static void R_LoadOqMaterial( image_t *image, const char *source )
 {
 	char normalPath[MAX_QPATH], ormhPath[MAX_QPATH];
@@ -1714,11 +1767,36 @@ image_t	*R_FindImageFile( const char *name, imgFlags_t flags )
             for(int k=0;k<3;k++)p[k]=(byte)((p[k]*(256-chroma)+chroma*l+128)>>8);
         }
     }
-    image = R_CreateImage( name, localName, pic, width, height, flags );
-	ri.Free( pic );
-	if ( VK_UseMaterialMaps() && !(flags & (IMGFLAG_LIGHTMAP | IMGFLAG_UI)) )
-		R_LoadOqMaterial( image, localName );
-	return image;
+    {
+        byte *luma=NULL;
+        char path[MAX_QPATH];
+        int i;
+        const qboolean materials=(VK_UseMaterialMaps() || (r_oqMaterials->integer && !Q_stricmpn(name,"models/weapons2/",16))) && !(flags & (IMGFLAG_LIGHTMAP|IMGFLAG_UI));
+        Q_strncpyz(path,localName?localName:name,sizeof(path));
+        // Upload32 can overwrite the source. Save only luminance, once per opaque map image.
+        if(materials && !r_picmip->integer && tr.mapLoading && !blur && !Q_stricmpn(path,"textures/",9) &&
+           width>=16 && height>=16 && width<=2048 && height<=2048 &&
+           tr.numImages+3<MAX_DRAWIMAGES && tr.oqReliefCount<384 &&
+           tr.oqReliefBytes+width*height*11<=48*1024*1024 &&
+           !Q_stristr(path,"sky") && !Q_stristr(path,"glass") && !Q_stristr(path,"water") &&
+           !Q_stristr(path,"lava") && !Q_stristr(path,"fog") && !Q_stristr(path,"light") &&
+           !Q_stristr(path,"flame") && !Q_stristr(path,"portal") && !Q_stristr(path,"decal")) {
+            luma=ri.Malloc(width*height);
+            for(i=0;i<width*height;i++){
+                const byte *s=pic+4*i;
+                if(s[3]<255){ri.Free(luma);luma=NULL;break;}
+                luma[i]=(byte)((54*s[0]+183*s[1]+19*s[2]+128)>>8);
+            }
+        }
+        image=R_CreateImage(name,path,pic,width,height,flags);
+        ri.Free(pic);
+        if(materials && tr.numImages+2<MAX_DRAWIMAGES) R_LoadOqMaterial(image,path);
+        if(luma) {
+            if(!image->oqNormal && !image->oqOrmh) R_OqWorldRelief(image,luma,width,height);
+            ri.Free(luma);
+        }
+    }
+    return image;
 }
 
 #define	DLIGHT_SIZE	16
@@ -1929,7 +2007,7 @@ static void R_CreateBuiltinImages( void ) {
 
 	Com_Memset( data, 255, sizeof( data ) );
 	tr.whiteImage = R_CreateImage( "*white", NULL, (byte *)data, 8, 8, IMGFLAG_NONE );
-	if ( VK_UseMaterialMaps() ) {
+	if ( r_oqMaterials->integer ) {
 		byte fallback[4] = {128, 128, 255, 0};
 		tr.oqMaterialFallback = R_CreateImage( "*oq-material-fallback", NULL, fallback, 1, 1,
 			IMGFLAG_NOLIGHTSCALE | IMGFLAG_NO_COMPRESSION );

@@ -1616,7 +1616,7 @@ static void R_Register( void )
     RI_Cvar_CheckRange(r_oqWeaponLight,"0","1.5",CV_FLOAT);
     r_oqMaterials = ri.Cvar_Get( "r_oqMaterials", "0", CVAR_ARCHIVE | CVAR_LATCH );
 	r_oqDirectRaw = ri.Cvar_Get( "r_oqDirectRaw", "0", CVAR_LATCH );
-	ri.Cvar_SetDescription( r_oqMaterials, "Bind local material maps for FP16 dynamic lights in offline and replay views." );
+	ri.Cvar_SetDescription( r_oqMaterials, "Use locally available material maps for Vulkan surfaces and weapons." );
 	ri.Cvar_SetDescription( r_oqDirectRaw, "Allow uncorrected direct swapchain output when r_fbo is zero." );
 	ri.Cvar_SetDescription(r_hdr, "Enables high dynamic range frame buffer texture format. Requires \\r_fbo 1.\n -1: 4-bit, for testing purposes, heavy color banding, might not work on all systems\n  0: 8 bit, default, moderate color banding with multi-stage shaders\n  1: 16 bit UNORM, enhanced blending precision\n  2: FP16 scene and SDR output tone mapping (experimental)\n" );
 	r_bloom = ri.Cvar_Get( "r_bloom", "0", CVAR_ARCHIVE_ND | CVAR_LATCH );
