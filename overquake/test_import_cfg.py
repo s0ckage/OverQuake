@@ -47,3 +47,10 @@ seta cg_weaponBar 3;seta cl_mouseAccelPower 2;alias loop loop; bind F9 "loop"
                     "999","NaN","cg_marks","in_mouse","exec ","loop"):
             assert bad.lower() not in cfg.lower(),bad
     print("CFG import passed for UTF-8, UTF-16 and legacy text.")
+
+with TemporaryDirectory() as work:
+    source = Path(work) / "graphics.cfg"
+    source.write_text('seta r_gamma 1.8; r_gamma 1.2; r_gamma 40; r_gamma NaN; r_gamma "1;quit"\n')
+    imported, _ = LegacyImport([source]).run()
+    assert imported.splitlines()[1:] == ["// OQG r_gamma 1.2"], imported
+    assert imported.splitlines()[0] != LegacyImport([source]).run()[0].splitlines()[0]

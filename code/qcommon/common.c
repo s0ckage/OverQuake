@@ -1982,7 +1982,7 @@ static void Com_CheckCrash(void) {
 static void Com_ApplyImportSettings(qboolean keepGraphics) {
     for (int i=0; i<com_numConsoleLines; ++i) {
         fileHandle_t file=0;
-        char header[48], *token=header+10, *v=header+27, *end;
+        char header[1536], *token=header+10, *v=header+27, *end;
         cvar_t *applied;
         int n;
         long level;
@@ -2006,7 +2006,52 @@ static void Com_ApplyImportSettings(qboolean keepGraphics) {
             /* One new import selects Custom even for an input-only CFG.
              * A subsequent explicit preset wins over this same token. */
             Cvar_Set(GFX_ID,"0");
+            char *line;
+            static const struct {const char *key; double low,high;} allowed[]={
+                {"r_gamma",0.5,3},
+                {"r_mapGreyScale",0,1},
+                {"r_overBrightBits",0,3},
+                {"r_mapOverBrightBits",0,3},
+                {"r_contrast",0.1,2},
+                {"r_lodbias",-3,3},
+                {"r_neatWeapons",0,1},
+                {"r_enablePostProcess",0,1},
+                {"r_enableColorCorrect",0,1},
+                {"r_enableBloom",0,1},
+                {"r_bloomSceneIntensity",0,2},
+                {"r_bloomBrightThreshold",0,2},
+                {"r_flares",0,1},
+                {"r_vkDepthOfField",0,1},
+                {"r_depthOfFieldStrength",0,100},
+                {"r_dofFocusDistance",0,4095},
+                {"r_dofTransitionDistance",0,4095},
+                {"r_vkSSAO",0,1},
+                {"r_vkScreenSpaceReflections",0,1},
+            };
             if (level>=0) Cvar_Set("r_picmip",va("%ld",level));
+            line=strchr(end,'\n');
+            while (line && !strncmp(++line,"// OQG ",7)) {
+                char *next=strchr(line,'\n'), *value;
+                int index;
+                if (!next) break;
+                *next=0;
+                line+=7;
+                value=strchr(line,' ');
+                if (!value) break;
+                *value++=0;
+                if (strlen(value)<16 && Q_isanumber(value) &&
+                    strspn(value,"0123456789.-")==strlen(value)) {
+                    for (index=0;index<ARRAY_LEN(allowed);++index) {
+                        double d=atof(value);
+                        if (!Q_stricmp(line,allowed[index].key) && d>=allowed[index].low && d<=allowed[index].high) {
+                            Cvar_Set(allowed[index].key,value);
+                            break;
+                        }
+                    }
+                }
+                line=next;
+            }
+            Gfx_CheckCustom();
         }
         Cvar_Set("oq_appliedImport",token);
         return;

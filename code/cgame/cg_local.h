@@ -199,7 +199,8 @@ typedef enum {
     LEF_SOUND1 = 0x0004,
     LEF_SOUND2 = 0x0008,
     LEF_PUFF_DONT_SCALE_NOT_KIDDING_MAN = 0x0010,
-    LEF_WALL_SPARK = 0x0020
+    LEF_WALL_SPARK = 0x0020,
+    LEF_CASING = 0x0040
 } leFlag_t;
 
 typedef enum {
@@ -775,6 +776,8 @@ typedef struct {
 
     float bobfracsin;
     int bobcycle;
+    int gunClockValid, gunClock, gunClient, gunSpawn, gunTeleport, gunPhase;
+    float gunSwing;
     float xyspeed;
     int nextOrbitTime;
 
@@ -1665,6 +1668,7 @@ extern vmCvar_t cg_recordSPDemo;
 extern vmCvar_t cg_recordSPDemoName;
 extern vmCvar_t cg_obeliskRespawnDelay;
 extern vmCvar_t cg_lightningStyle;
+extern vmCvar_t cg_drawScreenDamage;
 extern vmCvar_t cg_screenDamage;
 extern vmCvar_t cg_kickScale;
 

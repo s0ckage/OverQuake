@@ -105,6 +105,25 @@ void CG_ReflectVelocity(localEntity_t* le, trace_t* trace) {
     }
 }
 
+// Both shell models have their long axis along local Z. Put local Y
+// against the contact plane, preserving the last tangential direction.
+static void CG_RestCasing(localEntity_t *le, const trace_t *hit) {
+    refEntity_t *ref = &le->refEntity;
+    vec3_t mins, maxs;
+    VectorCopy(hit->plane.normal, ref->axis[1]);
+    if (VectorNormalize(ref->axis[1]) < 0.001f)
+        VectorSet(ref->axis[1], 0, 0, 1);
+    CrossProduct(ref->axis[1], ref->axis[2], ref->axis[0]);
+    if (VectorNormalize(ref->axis[0]) < 0.001f)
+        PerpendicularVector(ref->axis[0], ref->axis[1]);
+    CrossProduct(ref->axis[0], ref->axis[1], ref->axis[2]);
+    trap_R_ModelBounds(ref->hModel, mins, maxs);
+    VectorMA(hit->endpos, 0.015625f - mins[1], ref->axis[1], ref->origin);
+    VectorCopy(ref->origin, ref->oldorigin);
+    VectorCopy(ref->origin, le->pos.trBase);
+    le->leFlags &= ~LEF_TUMBLE;
+}
+
 void CG_AddFragment(localEntity_t* le) {
     vec3_t newOrigin;
     trace_t trace;
@@ -117,6 +136,10 @@ void CG_AddFragment(localEntity_t* le) {
             trap_R_AddRefEntityToScene(&le->refEntity);
             return;
         }
+    }
+    if ((le->leFlags & LEF_CASING) && le->pos.trType == TR_STATIONARY) {
+        trap_R_AddRefEntityToScene(&le->refEntity);
+        return;
     }
     if (le->pos.trType == TR_STATIONARY) {
         int t;
@@ -169,6 +192,8 @@ void CG_AddFragment(localEntity_t* le) {
     le->leBounceSoundType = LEBS_NONE;
 
     CG_ReflectVelocity(le, &trace);
+    if ((le->leFlags & LEF_CASING) && le->pos.trType == TR_STATIONARY)
+        CG_RestCasing(le, &trace);
     if (le->leFlags & LEF_WALL_SPARK) {
         if (trace.allsolid || trace.startsolid || (trace.surfaceFlags & SURF_NOIMPACT)) {
             CG_FreeLocalEntity(le);

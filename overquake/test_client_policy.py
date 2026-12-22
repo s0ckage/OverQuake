@@ -25,7 +25,6 @@ class ClientPolicyTests(unittest.TestCase):
 
     def test_visibility_consumers(self):
         for file, signature in (
-            ('cg_players.c', 'static void CG_AddPlayerOutline('),
             ('cg_weapons.c', 'void CG_BrightWeaponOutline('),
             ('cg_weapons.c', 'qboolean CG_BrightWeapon('),
             ('cg_weapons.c', 'static float CG_LightningOpacity('),
@@ -39,6 +38,14 @@ class ClientPolicyTests(unittest.TestCase):
             for suffix in ('', 'Color', 'Edge'):
                 self.assertIn(f'cg_{role}Outline{suffix}.integer', outline)
         self.assertIn('own && !cg.renderingThirdPerson', outline)
+        weapons = source('cgame/cg_weapons.c')
+        carried = weapons.split('outlined = !ps &&', 1)[1].split(';', 1)[0]
+        for block in (outline, carried, function(weapons, 'static void CG_WeaponOutlineForRole(')):
+            self.assertNotIn('CG_PresentationExtras()', block)
+            self.assertNotIn('RF_DEPTHHACK', block)
+        for guard in ('PW_INVIS', 'PW_FREEZE', 'EF_DEAD'):
+            self.assertIn(guard, outline)
+            self.assertIn(guard, carried)
         self.assertIn('cg_skipItems.integer && CG_PresentationExtras()', source('cgame/cg_ents.c'))
         for path in ('renderergl1', 'renderergl2', 'renderervk'):
             text = source(path + '/tr_shader.c')
@@ -61,6 +68,7 @@ class ClientPolicyTests(unittest.TestCase):
 #include <strings.h>
 #define Q_stricmp strcasecmp
 #endif
+#define Q_stristr strstr
 #define ID_INLINE inline
 #define qfalse 0
 #define qtrue 1
@@ -120,13 +128,15 @@ int main(void) {
         "r_overBrightBits","r_mapOverBrightBits","r_enablePostProcess",
         "r_enableColorCorrect","r_enableBloom","r_bloomBrightThreshold"};
     const double expected[]={1.25,0.4,0.9,0.2,3,3,1,1,1,1};
-    for(int path=1;path<=4;path*=2) for(int id=2;id<=4;id+=2)
+    for(int path=1;path<=4;path*=2) for(int id=GFX_VISIBILITY;id<=GFX_BALANCED;id++)
       for(int i=0;i<10;i++){
         int found=0;
         for(size_t j=0;j<sizeof(gfxOptions)/sizeof(gfxOptions[0]);j++){
             const gfxOption_t *o=&gfxOptions[j];
             if((o->paths&path) && !Q_stricmp(o->name,names[i])){
                 assert(atof(Gfx_Value(o,id,path))==expected[i]);
+                if(i>=6 && i<=8) assert(atof(Gfx_Value(o,GFX_COMPETITIVE,path))==0);
+                if(i>=6 && i<=8) assert(atof(Gfx_Value(o,GFX_CINEMA,path))==1);
                 found++;
             }
         }

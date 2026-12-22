@@ -38,6 +38,14 @@ static qboolean R_IsMarkImage( const char *name ) {
 /* Resolve flags before lookup and before loading DDS mip chains. The same
  * shader can first be encountered on the map, in the menu or in first person. */
 static qboolean R_OQKeepDetail(const char *name) {
+    /* These sprites use the texture itself as an additive mask. At
+     * picmip 16 a single averaged texel would light the whole quad. */
+    if (Q_stristr(name, "flare") || Q_stristr(name,"/halo") ||
+        Q_stristr(name,"/corona") || Q_stristr(name,"/glare") ||
+        !Q_stricmpn(name,"sprites/",8) || !Q_stricmpn(name,"gfx/fx/",7) ||
+        !Q_stricmpn(name,"gfx/misc/",9) || !Q_stricmpn(name,"gfx/effects/",12) ||
+        !Q_stricmpn(name,"gfx/particles/",14) || !Q_stricmpn(name,"models/weaphits/",16))
+        return qtrue;
     if (R_IsMarkImage(name) ||
         !Q_stricmpn(name,"models/players/",sizeof("models/players/")-1) ||
         !Q_stricmpn(name,"gfx/2d/",sizeof("gfx/2d/")-1) ||

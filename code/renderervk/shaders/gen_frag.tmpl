@@ -123,6 +123,18 @@ vec2 spraySide() {
     return vec2(.775,.47) + vec2(-.0625*sprayPosition.x-.009*sprayPosition.y,
                                    .058*sprayPosition.z-.034*sprayPosition.y);
 }
+// The two longitudinal masks collapse on the recessed barrel end faces.
+// Work in model space so moving the camera cannot move the droplets.
+vec2 sprayEnd() {
+    vec3 p=sprayPosition;
+    return vec2(.51,.48)+mat2(.067,.024,-.024,.067)*p.yz+
+           .012*vec2(sin(2.3*p.z+1.7*p.x),cos(1.9*p.y-1.4*p.x));
+}
+float endWeight() {
+    vec3 area=cross(dFdx(sprayPosition),dFdy(sprayPosition));
+    float axial=abs(area.x)*inversesqrt(max(dot(area,area),1e-24));
+    return smoothstep(.26,.86,axial);
+}
 float deposition() {
     // A single continuous film wraps over lips and recesses. Triangle
     // normals still shade the film, but cannot cut holes in coverage.
@@ -164,9 +176,9 @@ vec3 finishSurface(vec3 colour, vec2 uv) {
     vec3 orm=texture(weaponOrm,uv).rgb;
     bool prepared=packedNormal.a>.5 && packedNormal.a<.999;
     if(prepared){
-        slope=.28*slope+.72*(packedNormal.xy*2.-1.);
-        rough=clamp(orm.g,.44,.90);
-        gloss=clamp((packedNormal.a*255.-128.)*(.16/126.),.008,.09);
+        slope=.14*slope+.96*(packedNormal.xy*2.-1.);
+        rough=clamp(orm.g,.28,.94);
+        gloss=clamp((packedNormal.a*255.-128.)*(.16/126.),.008,.16);
         colour*=mix(.64,1.,orm.r);
     }
 #else
@@ -181,6 +193,11 @@ vec3 finishSurface(vec3 colour, vec2 uv) {
     dx=mix(dx,dFdx(alt),selectSide);
     dy=mix(dy,dFdy(alt),selectSide);
     coat=mix(coat,second,selectSide);
+    vec2 endUV=sprayEnd();
+    float endBlend=endWeight();
+    dx=mix(dx,dFdx(endUV),endBlend);
+    dy=mix(dy,dFdy(endUV),endBlend);
+    coat=mix(coat,texture(deposit,endUV),endBlend);
 #endif
     vec2 slope=2.0*coat.xy-1.0;
     float gloss=coat.z;
@@ -198,14 +215,18 @@ vec3 finishSurface(vec3 colour, vec2 uv) {
     float fresnel=pow(1.0-nv,4.);
     float shine=gloss*(.034+.18*fresnel+1.14*sparkle)*(1.-.53*rough);
 #ifdef MODEL_FINISH
+    float footprint=length(fwidth(reflect(-v,surface)));
     if(prepared){
         // Broad, view-dependent sky and floor bands on machined metal.
         vec3 reflection=reflect(-v,surface);
-        float width=.13+.48*rough;
+        // Broaden the reflection on minified facets instead of sharpening
+        // their highlights into a row of flickering specks.
+        float width=.105+.40*rough+min(.17,footprint*.32);
         float band=exp(-pow(abs(reflection.z-.43)/width,2.));
         float rim=exp(-pow(abs(reflection.z+.34)/(width*1.45),2.));
-        float polish=(1.-rough)*(.34+.66*orm.b)*orm.r;
-        shine+=polish*(.35*band+.14*rim+.08*fresnel)*(.55+5.*gloss);
+        float polish=(1.-rough)*(.26+.88*orm.b)*orm.r;
+        float sheen=polish*(.53*band+.22*rim+.12*fresnel)*(.64+4.6*gloss);
+        shine+=sheen/(1.+.66*sheen);
     }
 #else
     // The unlit deposit still needs to read the bevel under it. Shape the
@@ -234,7 +255,10 @@ void main() {
     vec4 front = texture(texture0, sprayCoord());
     vec4 side = texture(texture0, spraySide());
     vec4 color0 = mix(front,side,smoothstep(-.08,.08,side.a-front.a)) * frag_color0;
-    color0.a = (1.-(1.-front.a)*(1.-side.a))*frag_color0.a*deposition();
+    vec4 endFilm=texture(texture0,sprayEnd());
+    float endBlend=endWeight();
+    color0.rgb=mix(color0.rgb,endFilm.rgb*frag_color0.rgb,endBlend);
+    color0.a=mix(1.-(1.-front.a)*(1.-side.a),endFilm.a,endBlend)*frag_color0.a*deposition();
 #else
 	vec4 color0 = texture(texture0, frag_tex_coord0) * frag_color0;
 #endif

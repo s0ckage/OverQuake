@@ -493,6 +493,9 @@ void CG_Draw3DModel(float x, float y, float w, float h, qhandle_t model, qhandle
 	ent.renderfx = RF_NOSHADOW;
 	if (color) {
 		memcpy(ent.shaderRGBA, color, sizeof(ent.shaderRGBA));
+	} else {
+		/* Entity-coloured head skins must have a neutral opaque multiplier. */
+		memset(ent.shaderRGBA, 255, sizeof(ent.shaderRGBA));
 	}
 
 	refdef.rdflags = RDF_NOWORLDMODEL;

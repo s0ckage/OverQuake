@@ -216,6 +216,29 @@ def safe_actions(action, scripts, depth=0, budget=None):
     return "; ".join(accepted) if budget[0]>=0 else ""
 
 
+# Numeric, bounded data only. Never execute graphics commands on every launch.
+GRAPHICS = {
+    "r_gamma": (0.5, 3),
+    "r_mapgreyscale": (0, 1),
+    "r_overbrightbits": (0, 3),
+    "r_mapoverbrightbits": (0, 3),
+    "r_contrast": (0.1, 2),
+    "r_lodbias": (-3, 3),
+    "r_neatweapons": (0, 1),
+    "r_enablepostprocess": (0, 1),
+    "r_enablecolorcorrect": (0, 1),
+    "r_enablebloom": (0, 1),
+    "r_bloomsceneintensity": (0, 2),
+    "r_bloombrightthreshold": (0, 2),
+    "r_flares": (0, 1),
+    "r_vkdepthoffield": (0, 1),
+    "r_depthoffieldstrength": (0, 100),
+    "r_doffocusdistance": (0, 4095),
+    "r_doftransitiondistance": (0, 4095),
+    "r_vkssao": (0, 1),
+    "r_vkscreenspacereflections": (0, 1),
+}
+
 class LegacyImport:
     def __init__(self, sources):
         self.sources = [Path(source).resolve(strict=True) for source in sources]
@@ -228,6 +251,7 @@ class LegacyImport:
         self.bindings = []
         self.read_count = 0
         self.picmip = -1
+        self.graphics = {}
 
     def run(self):
         if not self.sources or any(p.suffix.lower() != ".cfg" for p in self.sources):
@@ -240,12 +264,13 @@ class LegacyImport:
                 self.append(f"bind {cfg_quote(key)} {cfg_quote(action)}")
             else:
                 self.events.append(dict(action="bind-skipped",key=key))
-        if len(self.lines) == 1 and self.picmip < 0:
+        if len(self.lines) == 1 and self.picmip < 0 and not self.graphics:
             raise ValueError("No compatible settings or bindings in this CFG.")
         # Consume profile exceptions once before renderer initialization. A
         # subsequent explicit preset selection supersedes this import.
         import secrets
         self.lines[0] = f"// OQCFG2 {secrets.token_hex(8)} {self.picmip}"
+        self.lines[1:1] = [f"// OQG {name} {v}" for name, v in self.graphics.items()]
         self.events.append(dict(action="startup", com_maxfps=0, r_picmip=self.picmip))
         return "\n".join(self.lines) + "\n", {
             "files": self.files, "events": self.events,
@@ -319,6 +344,11 @@ class LegacyImport:
         elif key in REPLACED:
             self.events.append(dict(event, action="legacy-fps-or-timing", cvar=name,
                                     value=value, legacy_250x=(key == FPS_CVAR and value.lower() == "250x")))
+        elif key in GRAPHICS and re.fullmatch(r"-?(?:[0-9]{1,5}(?:\.[0-9]{0,6})?|\.[0-9]{1,6})", value):
+            low, high = GRAPHICS[key]
+            if low <= float(value) <= high:
+                self.graphics[key] = value
+                self.events.append(dict(event, action="custom-graphics", cvar=name))
         elif protected(key):
             self.events.append(dict(event, action="protected-graphics-or-hud", cvar=name))
         elif compatible(REMAP.get(key,key),value):

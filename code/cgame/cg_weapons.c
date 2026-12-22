@@ -85,7 +85,7 @@ static void CG_MachineGunEjectBrass(centity_t* cent) {
     le->angles.trDelta[1] = 1;
     le->angles.trDelta[2] = 0;
 
-    le->leFlags = LEF_TUMBLE;
+    le->leFlags = LEF_TUMBLE | LEF_CASING;
     le->leBounceSoundType = LEBS_BRASS;
     le->leMarkType = LEMT_NONE;
 }
@@ -156,7 +156,7 @@ static void CG_ShotgunEjectBrass(centity_t* cent) {
         le->angles.trDelta[1] = 0.5;
         le->angles.trDelta[2] = 0;
 
-        le->leFlags = LEF_TUMBLE;
+        le->leFlags = LEF_TUMBLE | LEF_CASING;
         le->leBounceSoundType = LEBS_BRASS;
         le->leMarkType = LEMT_NONE;
     }
@@ -1066,15 +1066,15 @@ static void CG_CalculateWeaponPosition(vec3_t origin, vec3_t angles) {
         return;
     }
 
-    if (cg.bobcycle & 1) {
+    if (cg.gunPhase & 1024) {
         scale = -cg.xyspeed;
     } else {
         scale = cg.xyspeed;
     }
 
-    angles[ROLL] += scale * cg.bobfracsin * 0.005;
-    angles[YAW] += scale * cg.bobfracsin * 0.01;
-    angles[PITCH] += cg.xyspeed * cg.bobfracsin * 0.005;
+    angles[ROLL] += scale * cg.gunSwing * 0.005;
+    angles[YAW] += scale * cg.gunSwing * 0.01;
+    angles[PITCH] += cg.xyspeed * cg.gunSwing * 0.005;
 
     delta = cg.time - cg.landTime;
     if (delta < LAND_DEFLECT_TIME) {
@@ -1512,7 +1512,7 @@ static void CG_WeaponOutlineForRole(const refEntity_t* ent, int role) {
     qboolean edge;
 
     level = (role == 2 ? cg_ownWeaponOutline.integer : role == 0 ? cg_teamWeaponOutline.integer : cg_brightWeaponsOutline.integer);
-    if (level <= 0 || !CG_PresentationExtras() || !ent->hModel) {
+    if (level <= 0 || !ent->hModel) {
         return;
     }
     if (level > 3) {
@@ -1551,7 +1551,8 @@ static void CG_WeaponOutlineForRole(const refEntity_t* ent, int role) {
 
 /* World pickups have no player role. Preserve their previous appearance. */
 void CG_BrightWeaponOutline(const refEntity_t* ent) {
-    CG_WeaponOutlineForRole(ent, 1);
+    /* Ground pickups are separate from player equipment. */
+    if (CG_PresentationExtras()) CG_WeaponOutlineForRole(ent, 1);
 }
 
 void CG_AddPlayerWeapon(refEntity_t* parent, playerState_t* ps, centity_t* cent, int team) {
@@ -1659,7 +1660,7 @@ void CG_AddPlayerWeapon(refEntity_t* parent, playerState_t* ps, centity_t* cent,
     CG_BrightWeapon(&gun, weaponNum, cent->currentState.clientNum, ps ? BRIGHTWEAPON_OWN_VIEW : BRIGHTWEAPON_CARRIED);
     outlined = !ps && (!own || cg.renderingThirdPerson) &&
         !(cent->currentState.powerups & ((1 << PW_INVIS) | (1 << PW_FREEZE))) &&
-        !(cent->currentState.eFlags & EF_DEAD) && CG_PresentationExtras();
+        !(cent->currentState.eFlags & EF_DEAD);
     if (outlined) {
         int owner = cent->currentState.clientNum;
         int viewerTeam = cgs.clientinfo[cg.snap->ps.clientNum].team;

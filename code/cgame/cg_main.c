@@ -265,6 +265,7 @@ vmCvar_t cg_recordSPDemoName;
 vmCvar_t ui_singlePlayerActive;
 vmCvar_t cg_obeliskRespawnDelay;
 vmCvar_t cg_lightningStyle;
+vmCvar_t cg_drawScreenDamage;
 vmCvar_t cg_screenDamage;
 vmCvar_t cg_kickScale;
 
@@ -736,6 +737,7 @@ static cvarTable_t cvarTable[] = {
 
     {&cg_trueLightning, "cg_trueLightning", "1", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "1"},
     {&cg_lightningStyle, "cg_lightningStyle", "1", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "1", "14"},
+    {&cg_drawScreenDamage, "cg_drawScreenDamage", "0", CVAR_USERSAVE | CVAR_ARCHIVE, "0", "1"},
     {&cg_screenDamage, "cg_screenDamage", "0x700000C8", CVAR_USERSAVE | CVAR_REPLICATE | CVAR_ARCHIVE},
     {&cg_kickScale, "cg_kickScale", "0.25", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "1"},
 

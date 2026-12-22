@@ -2443,7 +2443,7 @@ static void CG_AddPlayerOutline(const refEntity_t* part, const centity_t* cent, 
 
     qboolean own = cent->currentState.number == cg.snap->ps.clientNum;
     int edge;
-    if (!CG_PresentationExtras() || !part->hModel || (own && !cg.renderingThirdPerson) ||
+    if (!part->hModel || (own && !cg.renderingThirdPerson) ||
         (cent->currentState.eFlags & EF_DEAD) ||
         (cent->currentState.powerups & ((1 << PW_INVIS) | (1 << PW_FREEZE)))) {
         return;

@@ -93,3 +93,9 @@ The launcher chooses the highest stable matching version and downloads only
 that payload after checking the signed channel policy. Never require intermediate
 archives. Preserve migration support from the first signed client. Manual checks
 show progress, including downloaded bytes and verification and installation phases.
+
+## Preflight for 1.0.4
+
+Run test_weapon_clock.py with a C compiler on PATH. Compare Vulkan weapon highlights and check an in-game profile change. Use isolated profiles for editor and import checks. Validate all final signed files and run an upgrade with the previous client before promoting the channel.
+
+Run overquake/test_client_policy.py and overquake/test_import_cfg.py. Check for correct player outline depth, disabled screen damage on a new profile, and intact lamp sprites at high picmip. Verify that the standalone editor license accompanies the desktop. Do not include the private game data used for renderer tests.
