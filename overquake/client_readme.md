@@ -1,4 +1,4 @@
-# OverQuake 1.0.7
+# OverQuake 1.0.8
 
 ## Online play and anti-cheat
 

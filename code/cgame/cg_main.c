@@ -2670,6 +2670,13 @@ qboolean CG_Load_Menu(char** p) {
             return qfalse;
         }
 
+        /* An incomplete custom list must not silently load testhud.menu. */
+        {
+            fileHandle_t child = 0;
+            int size = trap_FS_FOpenFile(token, &child, FS_READ);
+            if (child) trap_FS_FCloseFile(child);
+            if (!child || size <= 0) return qfalse;
+        }
         CG_ParseMenu(token);
     }
     return qfalse;
@@ -2708,6 +2715,7 @@ void CG_LoadMenus(const char* menuFile) {
     char* p;
     int len, start;
     fileHandle_t f;
+    const char *fallback = "ui/qz/oq_hud.txt";
     static char buf[MAX_MENUDEFFILE];
 
     start = trap_Milliseconds();
@@ -2717,23 +2725,14 @@ void CG_LoadMenus(const char* menuFile) {
 
     /* The editor reads the same list as the renderer, including hidden items. */
     if (!Q_stricmp(menuFile, "ui/hud.txt")) menuFile = "ui/qz/oq_hud.txt";
+retry:
+    f = 0;
     len = trap_FS_FOpenFile(menuFile, &f, FS_READ);
     Q_strncpyz(cg_hudListFile, menuFile, sizeof(cg_hudListFile));
-    if (!f) {
-        Com_Printf(S_COLOR_YELLOW "menu file not found: %s, using default\n", menuFile);
-        len = trap_FS_FOpenFile("ui/hud.txt", &f, FS_READ);
-        Q_strncpyz(cg_hudListFile, "ui/hud.txt", sizeof(cg_hudListFile));
-        if (!f) {
-            CG_Error(S_COLOR_RED "default menu file not found: ui/hud.txt, unable to continue!");
-        }
+    if (!f || len <= 0 || len >= MAX_MENUDEFFILE) {
+        if (f) trap_FS_FCloseFile(f);
+        goto invalid;
     }
-
-    if (len >= MAX_MENUDEFFILE) {
-        trap_FS_FCloseFile(f);
-        CG_Error(S_COLOR_RED "menu file too large: %s is %i, max allowed is %i", menuFile, len, MAX_MENUDEFFILE);
-        return;
-    }
-
     trap_FS_Read(buf, len, f);
     buf[len] = 0;
     trap_FS_FCloseFile(f);
@@ -2755,17 +2754,26 @@ void CG_LoadMenus(const char* menuFile) {
         }
 
         if (Q_stricmp(token, "loadmenu") == 0) {
-            if (CG_Load_Menu(&p)) {
-                continue;
-            } else {
-                break;
-            }
+            if (!CG_Load_Menu(&p)) goto invalid;
         }
     }
 
+    if (!Menu_Count()) goto invalid;
     cg_hudMenuCount = Menu_Count();
     cg_hudLoadCount++;
     Com_Printf("UI menu load time = %d milli seconds\n", trap_Milliseconds() - start);
+    return;
+invalid:
+    if (!Q_stricmp(menuFile, fallback)) {
+        CG_Error(S_COLOR_RED "Built-in HUD unavailable: %s", fallback);
+        return;
+    }
+    Com_Printf(S_COLOR_YELLOW "HUD list or menu unavailable: %s, using OverQuake HUD\n", menuFile);
+    trap_Cvar_Set("cg_hudFiles", "ui/hud.txt");
+    trap_Cvar_Update(&cg_hudFiles);
+    cg_hudFilesModCount = cg_hudFiles.modificationCount;
+    menuFile = fallback;
+    goto retry;
 }
 
 static qboolean CG_OwnerDrawHandleKey(int ownerDraw, int flags, float* special, int key) {

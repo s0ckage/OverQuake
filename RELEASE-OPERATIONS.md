@@ -147,7 +147,7 @@ client archive and release notes. Link the official Valve FAQ. Never promise
 VAC compatibility. Build Windows modules with /PDBALTPATH:%_PDB% and verify
 the final qzbin archive rather than intermediate project archives.
 
-## Desktop regression for 1.0.7
+## Desktop regression for 1.0.8
 
 Check all five languages, key reassignment, an export and restore with an existing autoexec, the CFG action, HUD edits, both outline colours, model rotation and material fallback. Use a disposable profile. Verify the shipped attribution for the desktop editor and keep the repository URL unchanged. Compare the previous launcher's signed upgrade path on both platforms before promoting the channel.
 

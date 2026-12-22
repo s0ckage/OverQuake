@@ -1,4 +1,4 @@
-# OverQuake Desktop 1.0.7
+# OverQuake Desktop 1.0.8
 
 The optional desktop front end is an independent program supplied in the client archive. The engine, game modules and command-line tools in this repository are built without the desktop program. The two programs share neither a process nor linked code. The original platform launcher is not a build input.
 
@@ -49,3 +49,9 @@ The Input and profile commands operate on local files. Weapons previews read the
 - Playing, joining or opening a recording can cancel the update check. Installations you approved must finish before you play.
 
 **Player name** shows your Steam name and a live colour preview. Select text and pick a colour, or insert characters from the Unicode picker. This changes the local in-game name only. Choose **Use Steam name** to reset it. Server rules and fonts may limit what other players see.
+
+## HUD files and graphics preview
+
+Save an editable Quake Live HUD as a list (.txt) with its .menu files. Keep them together in the profile HUD directory. Load previews a list or an individual menu. Save applies the selection through cg_hudFiles. Back up both files before changing them. If a menu goes missing, the built-in HUD is available.
+
+Graphics preview renders a fresh local scene with the selected renderer, preset, HUD and shotgun. The shotgun crosshair takes priority over the global one. Arbitrary scripts and network connections are excluded from the scene. In the server browser, enter multiple terms and press Enter or select Filter.
