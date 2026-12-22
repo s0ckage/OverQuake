@@ -1,18 +1,18 @@
 {
-  "expires": 1800544909,
-  "issued": 1797952909,
-  "key": "7028a2731fccbc5e7ca733a261af5ff0543e6b4b84b0ff15aac78de0cae05b04",
+  "expires": 1800558760,
+  "issued": 1797966760,
+  "key": "f2c52f034aa9131d328b14147f6306f8c2b04477e6d67d27b099a847490e1bd7",
   "platform": "Linux",
   "project": "OverQuake",
-  "release": "40cd8d8ca712f3d042033e75b04fac8bd4923f9d1725cfab88bd68ef7b398e45",
+  "release": "f638e8358e1284cabed5e7ec5969897889e4e5352bcff021c872651046476230",
   "repo": "s0ckage/OverQuake",
   "revoked": [],
-  "sequence": 8,
-  "signature": "ccca7e10909ca5dec1d1a026926643e0be108a9251c733fcd10b5968af3c8998c0082919d9e655b7bfb3ee63a6599222b75ba97b0011a2148ff205030881060f",
+  "sequence": 9,
+  "signature": "0feb7856fdbdb4041f3ce87f3e68b963b252db1204a72cd7c8e557073e388b1d4321f0beb05566727f77b7a33e016823e3ddc6a0ff23366e8b3f1df68881c406",
   "type": "release-policy-v1",
   "version": [
     1,
     0,
-    8
+    9
   ]
 }
