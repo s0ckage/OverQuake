@@ -107,3 +107,13 @@ The independent launcher offers name, player and HUD dialogs without launching t
 Cinema uses local weapon maps for view-dependent metallic highlights. The Vulkan pass widens highlights on smaller facets and retains the existing competitive opt-out. Protect translucent effects from world texture reduction. Screen damage is opt-in. Ground pickups retain the presentation-only outline restriction.
 
 The match setup and server browser share a bounded local thumbnail cache. Preload one small map shot per setup frame. Resolve missing web shots via local preview and levelshot paths. Never fetch untrusted URLs supplied as map names.
+
+## Desktop header
+
+The independent desktop uses a single right-aligned owner illustration across the title and navigation rows. Draw account text and buttons above the artwork. Keep the profile shortcut beside the title so the barrel is visible. The server panel covers the lower edge. No launcher artwork is required by the game.
+
+Filter changes reuse server rows from the current snapshot. Refreshes discard stale entries. These desktop policies do not control game frame pacing.
+
+## Mesh surface lookup
+
+The three native renderers retain a small table of surface indices per skin. Its lifetime is the zero-initialized skin allocation. Skin lists stay immutable. Each hit requires an exact name match, because another model or detail level can reuse an ordinal. A miss follows the original first-match order and default shader fallback.

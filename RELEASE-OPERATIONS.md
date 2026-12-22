@@ -101,3 +101,9 @@ Run test_weapon_clock.py with a C compiler on PATH. Compare Vulkan weapon highli
 Run overquake/test_client_policy.py and overquake/test_import_cfg.py. Check for correct player outline depth, disabled screen damage on a new profile, and intact lamp sprites at high picmip. Verify that the standalone editor license accompanies the desktop. Do not include the private game data used for renderer tests.
 
 Check that all six graphics choices survive a desktop restart and unrelated player edits. Open Create Match and the server browser with the local provider. Check cold and repeated thumbnail lookups.
+
+## Desktop header
+
+Check the desktop header at minimum width, standard width and a wide window, in German and English. Verify the barrel crosses both rows without a seam, the account label is readable, the profile shortcut opens and the server panel covers the muzzle. Confirm the desktop starts if the optional image is absent.
+
+For 1.0.5, compile and run tests/skin_lookup.c with optimizations enabled. Check duplicate names, missing surfaces, model changes and collisions against linear lookup. Build all three renderers. Check filtering and clearing a populated server list, then refresh it.

@@ -553,6 +553,7 @@ typedef struct skin_s {
 	char		name[MAX_QPATH];
 	int			numSurfaces;
 	skinSurface_t	*surfaces;
+	unsigned short surfaceHint[16];	// Zeroed by the hunk, private to this skin.
 } skin_t;
 
 typedef struct {

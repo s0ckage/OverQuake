@@ -1,4 +1,4 @@
-# OverQuake 1.0.4
+# OverQuake 1.0.5
 
 Competitive FPS client and replay editor based on Quake Zero. Requires your own installed copy of Steam App 282440.
 
@@ -10,7 +10,7 @@ Competitive FPS client and replay editor based on Quake Zero. Requires your own 
 
 Use **Players** and **Video** to adjust models and graphics. Replays can use maps already installed through Steam Workshop.
 
-[GPL v2](https://github.com/s0ckage/OverQuake/blob/v1.0.4/COPYING.txt) | [Credits and licenses](https://github.com/s0ckage/OverQuake/blob/v1.0.4/THIRD-PARTY.md)
+[GPL v2](https://github.com/s0ckage/OverQuake/blob/v1.0.5/COPYING.txt) | [Credits and licenses](https://github.com/s0ckage/OverQuake/blob/v1.0.5/THIRD-PARTY.md)
 
 [Architecture and release procedure](ARCHITECTURE.md)
 

@@ -20,6 +20,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 ===========================================================================
 */
 #include "tr_local.h"
+#include "../renderercommon/skin_lookup.h"
 
 static float ProjectRadius(float r, vec3_t location) {
     float pr;
@@ -269,18 +270,8 @@ void R_AddMD3Surfaces(trRefEntity_t* ent) {
         if (ent->e.customShader) {
             shader = R_GetShaderByHandle(ent->e.customShader);
         } else if (ent->e.customSkin > 0 && ent->e.customSkin < tr.numSkins) {
-            skin_t* skin;
-            int j;
-
-            skin = R_GetSkinByHandle(ent->e.customSkin);
-
-            shader = tr.defaultShader;
-            for (j = 0; j < skin->numSurfaces; j++) {
-                if (!strcmp(skin->surfaces[j].name, surface->name)) {
-                    shader = skin->surfaces[j].shader;
-                    break;
-                }
-            }
+            skin_t *skin = R_GetSkinByHandle( ent->e.customSkin );
+            shader = R_MeshSkinShader( skin, i, surface->name, tr.defaultShader );
             if (shader == tr.defaultShader) {
                 ri.Printf(PRINT_DEVELOPER, "WARNING: no shader for surface %s in skin %s\n", surface->name, skin->name);
             } else if (shader->defaultShader) {
