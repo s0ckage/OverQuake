@@ -1,18 +1,18 @@
 {
-  "expires": 1800543195,
-  "issued": 1797951195,
-  "key": "737ec30696664e227727a33f20c17674e7e0d18be651b404f7306e0ee453bff8",
+  "expires": 1800544909,
+  "issued": 1797952909,
+  "key": "68b7b4e21c4b7948e3807288144cbbdb422195613d70bc63fe07be2f1c6041f8",
   "platform": "Windows",
   "project": "OverQuake",
-  "release": "b7daad9616e4eccd16db4e4a582915e5fbbdd300a39c86a313f36659015090f4",
+  "release": "c97f40c9aef8f631eb76c346aff002666df4ee48d3b85c42ad24a15d9d7f7d9b",
   "repo": "s0ckage/OverQuake",
   "revoked": [],
-  "sequence": 7,
-  "signature": "43bdcfcc596435b5cfd9a74468134dec04432bb884afae0ea259e7e008f4bc16ae85a77c393389dbbd9c44c547d4febb2d5470d43d8cdb0765b28ae0e86be604",
+  "sequence": 8,
+  "signature": "57c1abfdea8e22b964ac2eecf638ef1690fb6753df5f28131a2ca6270ea8f707d1304fdf99e42fc30c8429eb846b1c8f84a6523b2eeb8597cab2e2e1fa6e8907",
   "type": "release-policy-v1",
   "version": [
     1,
     0,
-    7
+    8
   ]
 }
