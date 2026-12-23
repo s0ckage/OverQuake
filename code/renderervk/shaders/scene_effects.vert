@@ -7,7 +7,7 @@ layout(set = 1, binding = 0) uniform sampler2D sceneDepth;
 layout(location = 0) in vec4 projectedLights[SCENE_LAMPS];
 layout(location = 0) out vec2 frag_tex_coord;
 layout(location = 1) flat out uvec4 screenLights[SCENE_LAMPS];
-layout(location = 15) flat out vec2 sunCoverage;
+layout(location = 15) flat out vec3 sunCoverage;
 out gl_PerVertex { vec4 gl_Position; };
 
 float eyeDepth(float raw) {
@@ -58,7 +58,13 @@ vec2 solarCoverage() {
 }
 
 void main() {
-    sunCoverage = solarCoverage();
+    sunCoverage.xy = solarCoverage();
+    // Detect openings even when the solar disc lies above the viewport.
+    sunCoverage.z = 0.;
+    if (camera.previousView[3].w != 0. && ((camera.atmosphere >> 16) & 255u) != 0u) {
+        float farDepth = camera.projectionZ.x > 0.0 ? 0.0 : 1.0;
+        sunCoverage.z = skyCoverage(vec2(.5,.17),vec2(.60,.29),farDepth,384);
+    }
 	vec2 corner = vec2(gl_VertexIndex >> 1, 1 - (gl_VertexIndex & 1));
 	gl_Position = vec4(corner * 2.0 - 1.0, 0.0, 1.0);
 	frag_tex_coord = corner;

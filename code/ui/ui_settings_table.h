@@ -398,6 +398,7 @@ static const stCvar_t stCvars[] = {
     {ST_TAB_VIDEO, "Reflection strength", "r_screenSpaceReflectionStrength", ST_RANGE, 0, 100, 1, NULL, 0, "Intensity of screen-space reflections.", 0, 0, 1, 1},
     {ST_TAB_VIDEO, "DOF / Depth of field", "r_vkDepthOfField", ST_BOOL, 0, 1, 1, NULL, 0, "Blur areas away from the focus distance. Enabling this replaces MSAA.", 0, 0, 1, 1},
     {ST_TAB_VIDEO, "DOF strength", "r_depthOfFieldStrength", ST_RANGE, 0, 100, 1, NULL, 0, "Intensity of focus blur.", 0, 0, 1, 1},
+    {ST_TAB_VIDEO, "Camera motion blur", "r_motionBlurStrength", ST_RANGE, 0, 100, 1, NULL, 0, "Camera movement only. Zero disables the effect.", 0, 0, 1, 1},
     {ST_TAB_VIDEO, "Focus distance", "r_dofFocusDistance", ST_RANGE, 0, 4095, 5, NULL, 0, "Distance to the sharp plane in game units.", 0, 0, 1, 1},
     {ST_TAB_VIDEO, "Focus transition", "r_dofTransitionDistance", ST_RANGE, 0, 4095, 5, NULL, 0, "Depth interval over which blur builds up.", 0, 0, 1, 1},
     {ST_TAB_VIDEO, "SSAO / Occlusion", "r_vkSSAO", ST_BOOL, 0, 1, 1, NULL, 0, "Darken corners and surface contacts using scene depth.", 1, 0, 1, 1},

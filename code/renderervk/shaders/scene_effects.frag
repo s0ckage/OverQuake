@@ -36,7 +36,7 @@ layout(set = 2, binding = 0) uniform PLAYER_VELOCITY_SAMPLER playerVelocity;
 layout(location = 0) in vec2 frag_tex_coord;
 #ifndef OVA_HALF_DOF_GATHER
 layout(location = 1) flat in uvec4 screenLights[SCENE_LAMPS];
-layout(location = 15) flat in vec2 sunCoverage;
+layout(location = 15) flat in vec3 sunCoverage;
 #endif
 layout(location = 0) out vec4 out_color;
 
@@ -935,13 +935,52 @@ void sceneEffects() {
                 scatter = .16 * rays * clear / (1. + dot(offset,offset) / 470.);
             }
             float core = .28 * exp(-240. * t*t);
-            float bloom = .105 * exp(-12. * t*t);
-            float veil = (1. - smoothstep(.48,1.,t)) * visibility;
+            float bloom = .12 * exp(-10. * t*t);
+            float veil = (1. - smoothstep(.35,1.,t)) * visibility;
             lampGlow += radiance.rgb * 1.3 * veil * (scatter + flare * (core + bloom));
 		}
 		out_color.rgb += lampGlow / (1.0 + 2.0 * max(lampGlow.r, max(lampGlow.g, lampGlow.b)));
 	}
-	if (any(greaterThan(sunCoverage, vec2(0.0)))) {
+	// Sky shafts extend below a visible skylight, without moving the lens flare.
+    // Trace up to the frame boundary. The depth mask breaks the shafts at roof beams.
+    if (rays > 0. && sunCoverage.z > 0. && distance > 80. && !isSkyDepth(centerDepth)) {
+        vec2 uv = frag_tex_coord;
+        float opening = smoothstep(0.,.055,sunCoverage.z)*(1.-smoothstep(.48,.96,sunCoverage.z));
+        float fade = smoothstep(80.,440.,distance) * exp(-3.6*uv.y*uv.y);
+        float weight = fade*opening*(1.-smoothstep(.18,.75,sunCoverage.x));
+        if (weight > .001) {
+            vec2 axis=vec2(.5+.32*sunDirection.x,-.58)-uv;
+            // Integrate a smooth aperture across each row. Refine occluder
+            // edges instead of shifting the sample pattern between pixels.
+            float sky=0.;
+            const float stepY=.60/32.;
+            for(int j=0;j<32;j++){
+                float y=(float(j)+.5)*stepY;
+                float travel=uv.y-y;
+                if(travel<=0.) break;
+                vec2 q=uv+axis*(travel/-axis.y);
+                float radius=(texel.x/texel.y)*(.006+.135*travel);
+                float center=skyVisibility(q);
+                float coverage=center;
+                for(int side=-1;side<=1;side+=2){
+                    vec2 offset=vec2(float(side)*radius,0.);
+                    float edge=skyVisibility(q+offset);
+                    if(edge==center) continue;
+                    float lo=0.,hi=1.;
+                    for(int k=0;k<4;k++){
+                        float mid=.5*(lo+hi);
+                        if(skyVisibility(q+offset*mid)==center) lo=mid;
+                        else hi=mid;
+                    }
+                    coverage+=(edge-center)*(1.-smoothstep(-1.,1.,.5*(lo+hi)));
+                }
+                sky+=coverage*smoothstep(0.,.075,y)*smoothstep(0.,.036,travel)*exp(-2.6*travel);
+            }
+            float beam=1.-exp(-sky*(8.*stepY/max(.1,uv.y)));
+            out_color.rgb+=vec3(1.,.88,.71)*(.24*rays*weight*beam);
+        }
+    }
+    if (any(greaterThan(sunCoverage.xy, vec2(0.0)))) {
 		vec2 sunUV = projectedUV(sunDirection);
 		vec2 ray = sunUV - frag_tex_coord;
 		vec2 aspect = vec2(texel.y / texel.x, 1.0);

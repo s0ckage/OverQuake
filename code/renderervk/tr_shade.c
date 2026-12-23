@@ -883,6 +883,11 @@ static void RB_IterateStagesGeneric( const shaderCommands_t *input )
             uniform.light.color[2]=pStage->worldFinish==2 ? 1.f : 0.f;
             uniform.light.pos[3] = 0.f;
             if (tess.depthRange == DEPTH_RANGE_WEAPON && backEnd.currentEntity) {
+                const float *key=backEnd.currentEntity->directedLight;
+                const float lit=MIN(1.f,MAX(0.f,(key[0]+key[1]+key[2])/480.f));
+                const float finish=MIN(1.f,MAX(0.f,(r_oqWeaponLight->value-.46f)/.22f));
+                uniform.light.color[0]*=1.f+.10f*finish;
+                uniform.light.color[1]*=1.f+finish*(.36f*lit-.045f);
                 VectorCopy(backEnd.currentEntity->lightDir, uniform.light.pos);
                 uniform.light.pos[3] = 1.f;
             }

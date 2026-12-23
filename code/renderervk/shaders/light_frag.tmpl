@@ -130,6 +130,8 @@ void main() {
 
 	if (intensFactor <= 0.0)
 		discard;
+	// Taper the outer radius to zero slope for both point and line lights.
+	intensFactor *= smoothstep(0.0, 0.46, intensFactor);
 	vec3 intens = lightColorRadius.rgb * intensFactor;
 
 #ifdef USE_FOG

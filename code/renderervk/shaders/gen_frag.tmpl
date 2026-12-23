@@ -184,6 +184,30 @@ layout(set=2,binding=0) uniform sampler2D deposit;
 #endif
 // A tangent basis from actual UV gradients also supports mirrored islands.
 // Degenerate UVs and edge-on triangles fade to the undisturbed base.
+
+#if defined(MODEL_FINISH) || defined(USE_ENTITY_MATERIAL)
+// Texture-space machining marks. Fade each octave before the pixel
+// footprint reaches its grid spacing, including at grazing angles.
+float metalCell(vec2 cell) {
+    vec3 p=fract(cell.xyx*vec3(.1031,.1030,.0973));
+    p+=dot(p,p.yzx+33.33);
+    return fract((p.x+p.y)*p.z)-.5;
+}
+float metalBand(vec2 uv,vec2 frequency) {
+    vec2 p=uv*frequency;
+    float area=max(length(dFdx(p)),length(dFdy(p)));
+    vec2 cell=floor(p), f=smoothstep(vec2(0.),vec2(1.),fract(p));
+    float a=mix(metalCell(cell),metalCell(cell+vec2(1,0)),f.x);
+    float b=mix(metalCell(cell+vec2(0,1)),metalCell(cell+vec2(1,1)),f.x);
+    return mix(a,b,f.y)*(1.-smoothstep(.32,1.,area));
+}
+vec2 metalGrain(vec2 uv) {
+    float broad=metalBand(uv,vec2(37.,43.));
+    float brushed=metalBand(uv,vec2(173.,31.));
+    float fine=metalBand(uv,vec2(211.,193.));
+    return vec2(broad+.82*brushed,.65*fine-.45*broad);
+}
+#endif
 vec3 finishSurface(vec3 colour, vec2 uv) {
     vec3 v = normalize(finishEye);
     vec3 px=-dFdx(finishEye), py=-dFdy(finishEye);
@@ -203,11 +227,11 @@ vec3 finishSurface(vec3 colour, vec2 uv) {
     colour*=.96/(1.+.21*peak);
     float gloss=mix(.008,.078,alloy);
     float rough=mix(.72,.31,alloy);
-    vec4 packedNormal=texture(weaponNormals,uv);
-    vec3 orm=texture(weaponOrm,uv).rgb;
+    vec4 packedNormal=texture(weaponNormals,uv,.35);
+    vec3 orm=texture(weaponOrm,uv,.35).rgb;
     bool prepared=packedNormal.a>.5 && packedNormal.a<.999;
     if(prepared){
-        slope=.14*slope+.96*(packedNormal.xy*2.-1.);
+        slope=.32*slope+1.08*(packedNormal.xy*2.-1.);
         rough=clamp(orm.g,.28,.94);
         gloss=clamp((packedNormal.a*255.-128.)*(.16/126.),.008,.16);
         colour*=mix(.64,1.,orm.r);
@@ -240,6 +264,24 @@ vec3 finishSurface(vec3 colour, vec2 uv) {
 #ifdef MODEL_FINISH
     perturb*=lightColor.x;
 #endif
+#ifdef MODEL_FINISH
+    vec2 tooling=metalGrain(uv);
+    float metalMask=smoothstep(.005,.065,gloss);
+    float wear=dot(tooling,vec2(.75,.55))*metalMask;
+    slope+=.17*tooling*metalMask;
+    rough=clamp(rough+.21*wear,.24,1.);
+    gloss*=1.-.41*wear;
+    colour*=1.+.14*wear;
+    // Integrate subpixel relief into roughness. Keep resolved grooves intact.
+    vec2 sizePx=vec2(textureSize(texture0,0));
+    float spanPx=max(length(dx*sizePx),length(dy*sizePx));
+    float unresolved=smoothstep(.85,3.5,spanPx);
+    float variance=dot(dFdx(perturb),dFdx(perturb))+dot(dFdy(perturb),dFdy(perturb));
+    float scatter=smoothstep(.001,.075,variance);
+    perturb*=1.-.42*unresolved-.24*scatter;
+    rough=mix(rough,1.,.24*unresolved+.18*scatter);
+    gloss*=1.-.18*scatter;
+#endif
     vec3 surface=normalize(n+perturb);
     vec3 key=normalize(vec3(.38,-.42,.82));
 #if defined(MODEL_FINISH) && !defined(USE_ENT_COLOR)
@@ -263,7 +305,7 @@ vec3 finishSurface(vec3 colour, vec2 uv) {
         float band=pow(max(0.,dot(reflection,key)),mix(14.,2.,width));
         float rim=smoothstep(.1,.95,dot(surface,key));
         float polish=(1.-rough)*(.26+.88*orm.b)*orm.r;
-        float sheen=polish*(.39*band+.14*rim+.08*fresnel)*(.60+3.4*gloss);
+        float sheen=polish*(.38*band+.105*rim+.065*fresnel)*(.60+3.4*gloss);
         shine+=sheen/(1.+.66*sheen);
     }
     shine*=lightColor.y;

@@ -46,6 +46,7 @@ static struct {
     VkPipelineLayout layout;
     qboolean supported, reported;
 } oqfx;
+static cvar_t *motionAmount;
 static cvar_t *fx,*oqAA,*oqSharpen,*contactPower,*focus,*dof,*focusDistance,*transition,*ao,*aoPower,*ssr,*gloss,*rays,*rayPower,*flarePower,*grade,*strength;
 static cvar_t *OQ_Option(const char *name,const char *value,const char *maxValue) {
     cvar_t *c=ri.Cvar_Get(name,value,CVAR_ARCHIVE);
@@ -53,6 +54,7 @@ static cvar_t *OQ_Option(const char *name,const char *value,const char *maxValue
     return c;
 }
 void OQ_InitEffects(void) {
+    motionAmount=OQ_Option("r_motionBlurStrength","0","100");
     fx=ri.Cvar_Get("r_oqScene","1",CVAR_ARCHIVE|CVAR_LATCH);
     ri.Cvar_Get("r_oqWeaponMapsActive","0",CVAR_ROM|CVAR_TEMP);
     ri.Cvar_Get("r_oqWorldMapsActive","0",CVAR_ROM|CVAR_TEMP);
@@ -9076,6 +9078,38 @@ static void OQ_DepthBarrier(qboolean sample) {
     qvkCmdPipelineBarrier(vk.cmd->command_buffer,depthStages|shaderStages|VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,
         depthStages|shaderStages|VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,0,1,&c,0,NULL,1,&b);
 }
+/* Reproject the eye-space position into the preceding main view.
+ * Keep packed lighting in the fourth row untouched. */
+static void OQ_CameraExposure(vkSceneEffects_t *out, const viewParms_t *v) {
+    static viewParms_t last;
+    static int stamp;
+    const int now=backEnd.refdef.time;
+    const int64_t dt=(int64_t)now-stamp;
+    const int axis[3]={1,2,0};
+    const float sense[3]={-1,1,1};
+    vec3_t shift;
+    VectorSubtract(v->or.origin,last.or.origin,shift);
+    if (motionAmount->integer && dt>0 && dt<=50 &&
+        (int64_t)v->frameCount-last.frameCount==1 &&
+        v->viewportWidth==last.viewportWidth && v->viewportHeight==last.viewportHeight &&
+        last.projectionMatrix[0]==out->lens[0] && last.projectionMatrix[5]==out->lens[1] &&
+        DotProduct(shift,shift)<4096.f &&
+        DotProduct(v->or.axis[0],last.or.axis[0])>.92f &&
+        DotProduct(v->or.axis[1],last.or.axis[1])>.92f &&
+        (DotProduct(shift,shift)>.00001f || !VectorCompare(v->or.axis[0],last.or.axis[0]) ||
+         !VectorCompare(v->or.axis[1],last.or.axis[1]))) {
+        for (int i=0;i<3;i++) {
+            const float *basis=last.or.axis[axis[i]];
+            out->motion[12+i]=sense[i]*DotProduct(basis,shift);
+            for (int j=0;j<3;j++)
+                out->motion[4*j+i]=sense[i]*sense[j]*DotProduct(basis,v->or.axis[axis[j]]);
+        }
+        out->lens[2]=8.f/(float)dt;
+        out->focusMotion|=(uint32_t)motionAmount->integer;
+    }
+    last=*v;
+    stamp=now;
+}
 void OQ_SceneEffects(void) {
     vkSceneEffects_t effects={0};
     vec4_t lamps[VK_SCENE_LAMPS] = {{0}};
@@ -9094,12 +9128,13 @@ void OQ_SceneEffects(void) {
     effects.reflectionView[3]=grade->integer==3?strength->integer*.01f:grade->integer==4?-strength->integer*.01f:0;
     effects.focusSettings=128u|(oqSharpen->integer ? 1u << 14 : 0u)|(focus->integer?dof->integer:0)|(r_flares->integer?(flarePower->integer<<16):0);
     effects.focusMotion=((uint32_t)focusDistance->integer<<7)|((uint32_t)transition->integer<<19);
+    OQ_CameraExposure(&effects,view);
     effects.atmosphere = (oqAA->integer ? 1u << 31 : 0u)
         | ((uint32_t)contactPower->integer << 24)
         | (ao->integer ? aoPower->integer : 0)
         | (rays->integer ? rayPower->integer << 16 : 0);
-    if (backEnd.skyRenderedThisView && DotProduct(tr.sunDirection,view->or.axis[0])>.12f) {
-        effects.motion[15]=(float)0xB8DCFF;
+    if (backEnd.skyRenderedThisView) {
+        effects.motion[15]=DotProduct(tr.sunDirection,view->or.axis[0])>.12f ? (float)0xB8DCFF : -1.f;
         effects.sunDirectionXY[0]=-DotProduct(tr.sunDirection,view->or.axis[1]);
         effects.sunDirectionXY[1]=DotProduct(tr.sunDirection,view->or.axis[2]);
     }
@@ -9136,6 +9171,7 @@ void OQ_SceneEffects(void) {
     if(!oqfx.reported) {
         ri.Printf(PRINT_DEVELOPER,"OQ Vulkan scene active: DOF %d SSR %d AO %d grade %d rays %d flares %d FXAA %d\n",
             focus->integer,ssr->integer,ao->integer,grade->integer,rays->integer,r_flares->integer,oqAA->integer);
+        ri.Printf(PRINT_DEVELOPER,"OQ sun direction %.3f %.3f %.3f\n",tr.sunDirection[0],tr.sunDirection[1],tr.sunDirection[2]);
         ri.Printf(PRINT_DEVELOPER,"OQ material maps: %d, generated surfaces: %d, reflection strength: %.2f\n",
             VK_UseMaterialMaps(),tr.oqReliefCount,effects.depthProjection[3]);
         oqfx.reported=qtrue;

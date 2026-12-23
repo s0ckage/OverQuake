@@ -28,7 +28,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 #define BASEGAME                "baseqz"
 #define BASEGAME_DIR            "baseqz"
 #define BASEGAME_DIR_RETAIL     "baseq3"
-#define CLIENT_WINDOW_TITLE     "OverQuake v1.1.1"
+#define CLIENT_WINDOW_TITLE     "OverQuake v1.1.2"
 #define HOMEPATH_NAME_UNIX      ".quakezero"
 #define HOMEPATH_NAME_WIN       "quakezero"
 #define HOMEPATH_NAME_LEGACY    "ioquakelive"
@@ -38,7 +38,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 #define STEAMPATH_APPID         "282440"
 
 #ifndef PRODUCT_VERSION
-#define PRODUCT_VERSION "1.1.1"
+#define PRODUCT_VERSION "1.1.2"
 #endif
 
 #ifndef PRODUCT_DATE

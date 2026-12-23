@@ -225,7 +225,7 @@ static int ST_PendingInt(const char *name) {
 }
 
 static qboolean ST_SceneSwitch(const char *name) {
-    return !Q_stricmp(name,"r_vkScreenSpaceReflections") || !Q_stricmp(name,"r_vkDepthOfField") ||
+    return !Q_stricmp(name,"r_motionBlurStrength") || !Q_stricmp(name,"r_vkScreenSpaceReflections") || !Q_stricmp(name,"r_vkDepthOfField") ||
            !Q_stricmp(name,"r_vkSSAO") || !Q_stricmp(name,"r_vkSunRays") || !Q_stricmp(name,"r_oqFXAA") ||
            !Q_stricmp(name,"r_adaptiveSharpening");
 }
