@@ -320,6 +320,22 @@ static void ST_Set(int i, const char* value) {
                 return; // Never pass 0 to the sampler. Keep the previous limit.
             }
         }
+        /* Older Competitive profiles stored zero intensities. Restore
+         * the default on explicit activation, without touching other sliders. */
+        if (atoi(value)) {
+            const char *strength = NULL;
+            if (!Q_stricmp(name,"r_enableBloom")) strength="r_bloomIntensity";
+            else if (st.backend==1) {
+                if (!Q_stricmp(name,"r_vkDepthOfField")) strength="r_depthOfFieldStrength";
+                if (!Q_stricmp(name,"r_vkScreenSpaceReflections")) strength="r_screenSpaceReflectionStrength";
+                if (!Q_stricmp(name,"r_vkSSAO")) strength="r_ssaoStrength";
+                if (!Q_stricmp(name,"r_vkSunRays")) strength="r_sunRayStrength";
+                if (!Q_stricmp(name,"r_flares")) strength="r_flareStrength";
+                if (!Q_stricmp(name,"r_colorGrade")) strength="r_cinemaStrength";
+            }
+            if (strength && trap_Cvar_VariableValue(strength)==0)
+                trap_Cvar_Reset(strength);
+        }
         if (!Q_stricmp(name,"r_enableBloom") && st.backend!=2)
             trap_Cvar_Set("r_bloom","0"); // Disabling bloom must not reactivate the fallback.
         if (atoi(value) && (!Q_stricmp(name,"r_enableBloom") || !Q_stricmp(name,"r_enableColorCorrect") ||

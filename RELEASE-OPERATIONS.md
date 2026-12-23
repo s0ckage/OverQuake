@@ -228,3 +228,7 @@ Open Start Match after Workshop initialization. Check the eight DeFRaG race vari
 ## 1.1.0 packaging
 
 Compare each platform's engine, three renderer modules and matching qzbin with its release build. Confirm the board atlas is present in pak01 and that no imported game package is shipped. Verify an upgrade with the previous 1.0.10 updater and a profile marker on both platforms.
+
+## 1.1.1
+
+Check all five presets against the desktop table. Verify activation from Competitive and a saved zero-strength profile. Use the short GitHub label with the legacy -Update filename for 1.1.1. Starting with 1.1.2 use the shorter client filename. Check both forms in the updater tests.

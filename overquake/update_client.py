@@ -23,7 +23,7 @@ import urllib.request
 import zipfile
 
 PROJECT = "OverQuake"
-VERSION = (1, 1, 0)
+VERSION = (1, 1, 1)
 OVA = PROJECT == "OpenVampArena"
 WINDOWS = os.name == "nt"
 ROOT = Path(__file__).resolve().parents[1]
@@ -263,7 +263,7 @@ progress = Progress()
 
 def newest(releases):
     suffix = "-Windows-x64-Update.zip" if WINDOWS else "-Linux-x64-Update.tar.gz"
-    pattern = re.compile(re.escape(PROJECT) + r"-v([0-9]+(?:\.[0-9]+){1,3})" + re.escape(suffix))
+    pattern = re.compile(re.escape(PROJECT) + r"-v([0-9]+(?:\.[0-9]+){1,3})" + re.escape(suffix).replace(r"\-Update",r"(?:-Update)?"))
     choices = []
     for release in releases:
         if release.get("draft") or release.get("prerelease"):

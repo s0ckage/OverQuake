@@ -49,6 +49,10 @@ def exercise(path, windows):
     item = dict(id=21,state="uploaded",name=archive_name)
     release = dict(draft=False,prerelease=False,tag_name="v"+ver, assets=[item])
     assert mod.newest([release])==(higher,item)
+    short = dict(item,name=archive_name.replace("-Update.","."))
+    assert mod.newest([dict(release,assets=[short])])==(higher,short)
+    server = dict(item,name=archive_name.replace("-Update.","-Dedicated."))
+    assert mod.newest([dict(release,assets=[server])])==((),None)
     for badpart in ("1000000", "9"*4800):
         badver = "9."+badpart+".0"
         invalid = dict(release,tag_name="v"+badver,assets=[

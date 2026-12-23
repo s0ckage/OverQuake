@@ -22,11 +22,11 @@ class Cinema(unittest.TestCase):
                     rows[fields[0]] = fields[1:]
         self.assertEqual(rows["r_mapGreyScale"], ["", "", ""])
         for key, value in {
-            "r_depthOfFieldStrength": "32",
+            "r_depthOfFieldStrength": "30",
             "r_dofFocusDistance": "704",
             "r_dofTransitionDistance": "960",
             "r_vkScreenSpaceReflections": "1",
-            "r_screenSpaceReflectionStrength": "76",
+            "r_screenSpaceReflectionStrength": "55",
             "r_adaptiveSharpening": "1",
             "r_lodbias": "-2",
             "r_bloom": "0",

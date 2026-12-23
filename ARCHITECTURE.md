@@ -281,3 +281,7 @@ Update startup reports recovery failures separately from ordinary background che
 SDL uses desktop fullscreen on Windows for a matching timing. Other exclusive requests require the specified dimensions and, when set, rounded refresh. Workshop discovery includes loose scripts/*.factories from supported game directories. Only factory files get this additional lookup. The idle server refreshes its factory list after a workshop restart. An active match keeps its existing factory.
 
 The 1.1.0 score displays consume existing client score data. They do not request OVA highlight streams. The local Workshop factory list is independent of the display and renderer state.
+
+## 1.1.1
+
+Competitive keeps nonzero Vulkan effect strengths and bloom intensity. The menu restores a zero legacy intensity when its effect is explicitly enabled. Contact shadows use a single combined strength and switch. Keep their zero setting to disable them.

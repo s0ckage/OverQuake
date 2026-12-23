@@ -65,3 +65,7 @@ without executing commands. Click a server column to order the results and
 click again to reverse. Unknown pings stay below measured pings. Measurements
 use at most three concurrent probes. Keep a selected server by its address
 when the list changes. Test the header with and without the banner.
+
+## 1.1.1
+
+The 1.1.1 updater recognizes the legacy and short archive names. The preset table keeps the existing Custom slot order. Retain local profiles when changing graphics presets.

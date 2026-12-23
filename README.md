@@ -1,4 +1,4 @@
-# OverQuake 1.1.0
+# OverQuake 1.1.1
 
 Competitive FPS client and replay editor for Quake Live.
 
@@ -33,7 +33,7 @@ Open **Crosshair** in the launcher. Edit **Global** or select a weapon to overri
 
 ## Client updates
 
-Close the game and choose **Update** in the launcher. It verifies the signed download before installation. Keep your profiles and recordings backed up. For a fresh install extract the full Update archive to a new writable folder. Private drafts are excluded from the update channel.
+Close the game and choose **Update** in the launcher. It verifies the signed download before installation. Keep your profiles and recordings backed up. For a fresh install extract the full Windows or Linux client archive to a new writable folder. Private drafts are excluded from the update channel.
 
 ## Controls and profiles
 

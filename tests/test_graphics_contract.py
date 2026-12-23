@@ -9,6 +9,15 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class GraphicsContract(unittest.TestCase):
+    def test_competitive_keeps_effect_strength(self):
+        code = (ROOT / "code/qcommon/graphics_profile.inc").read_text()
+        competitive = code.split("if (id==GFX_COMPETITIVE) {", 1)[1].split("return o->competitive;", 1)[0]
+        self.assertNotIn('Q_stristr(o->name,"Strength")', competitive)
+        self.assertNotIn('"r_bloomIntensity"', competitive)
+        ui = (ROOT / "code/ui/ui_settings.c").read_text()
+        self.assertIn("trap_Cvar_VariableValue(strength)==0", ui)
+        self.assertIn("trap_Cvar_Reset(strength)", ui)
+
     def test_presets_do_not_capture_input(self):
         code = (ROOT / "code/qcommon/graphics_profile.inc").read_text()
         options = code.split("gfxOptions[] = {", 1)[1].split("};", 1)[0]

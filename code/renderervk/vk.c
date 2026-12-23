@@ -65,19 +65,19 @@ void OQ_InitEffects(void) {
     oqSharpen=OQ_Option("r_adaptiveSharpening","0","1");
     oqAA=OQ_Option("r_oqFXAA","0","1");
     contactPower=OQ_Option("r_oqContactShadows","0","100");
-    focus=OQ_Option("r_vkDepthOfField","1","1");
-    dof=OQ_Option("r_depthOfFieldStrength","36","100");
+    focus=OQ_Option("r_vkDepthOfField","0","1");
+    dof=OQ_Option("r_depthOfFieldStrength","20","100");
     focusDistance=OQ_Option("r_dofFocusDistance","480","4095");
     transition=OQ_Option("r_dofTransitionDistance","430","4095");
     ao=OQ_Option("r_vkSSAO","1","1");
-    aoPower=OQ_Option("r_ssaoStrength","42","100");
+    aoPower=OQ_Option("r_ssaoStrength","28","100");
     ssr=OQ_Option("r_vkScreenSpaceReflections","1","1");
-    gloss=OQ_Option("r_screenSpaceReflectionStrength","53","100");
+    gloss=OQ_Option("r_screenSpaceReflectionStrength","38","100");
     rays=OQ_Option("r_vkSunRays","1","1");
-    rayPower=OQ_Option("r_sunRayStrength","78","100");
-    flarePower=OQ_Option("r_flareStrength","65","100");
+    rayPower=OQ_Option("r_sunRayStrength","32","100");
+    flarePower=OQ_Option("r_flareStrength","26","100");
     grade=OQ_Option("r_colorGrade","3","4");
-    strength=OQ_Option("r_cinemaStrength","65","100");
+    strength=OQ_Option("r_cinemaStrength","72","100");
     oqfx.reported=qfalse;
 }
 static int vkSamples = VK_SAMPLE_COUNT_1_BIT;

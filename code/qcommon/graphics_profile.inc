@@ -58,14 +58,14 @@ static const gfxOption_t gfxOptions[] = {
     { "r_vkScreenSpaceReflections", GFX_VK, "0", "1", "1" },
     { "r_vkSSAO", GFX_VK, "0", "1", "1" },
     { "r_vkSunRays", GFX_VK, "0", "1", "1" },
-    { "r_depthOfFieldStrength", GFX_VK, "12", "19", "32" },
+    { "r_depthOfFieldStrength", GFX_VK, "16", "20", "30" },
     { "r_dofFocusDistance", GFX_VK, "960", "660", "704" },
     { "r_dofTransitionDistance", GFX_VK, "1150", "920", "960" },
-    { "r_screenSpaceReflectionStrength", GFX_VK, "32", "42", "76" },
-    { "r_ssaoStrength", GFX_VK, "25", "25", "42" },
-    { "r_sunRayStrength", GFX_VK, "38", "38", "62" },
-    { "r_flareStrength", GFX_VK, "30", "30", "46" },
-    { "r_cinemaStrength", GFX_VK, "72", "84", "100" },
+    { "r_screenSpaceReflectionStrength", GFX_VK, "28", "38", "55" },
+    { "r_ssaoStrength", GFX_VK, "22", "28", "38" },
+    { "r_sunRayStrength", GFX_VK, "25", "32", "45" },
+    { "r_flareStrength", GFX_VK, "22", "26", "35" },
+    { "r_cinemaStrength", GFX_VK, "60", "72", "88" },
     { "r_colorGrade", GFX_VK, "0", "3", "3" },
     { "r_oqScene", GFX_VK, "0", "1", "1" },
     { "r_oqMaterials", GFX_VK, "0", "1", "1" },
@@ -75,7 +75,7 @@ static const gfxOption_t gfxOptions[] = {
     { "r_enableColorCorrect", GFX_VK, "1", "1", "1" },
     { "r_contrast", GFX_VK, "0.92", "0.92", "0.92" },
     { "r_bloomBrightThreshold", GFX_VK, "1", "1", "0.99" },
-    { "r_bloomIntensity", GFX_VK, "0.2", "0.18", "0.16" },
+    { "r_bloomIntensity", GFX_VK, "0.14", "0.15", "0.16" },
     { "r_bloomSceneIntensity", GFX_VK, "1", "1", "1" },
     { "r_bloomSceneSaturation", GFX_VK, "1", "1", "1" },
     { "r_bloomSaturation", GFX_VK, "0.8", "0.8", "0.8" },
@@ -113,7 +113,7 @@ static const char *Gfx_Value(const gfxOption_t *o, int id, int path) {
      * FPS profile suppresses the optional rendering and lighting passes. */
     /* Visibility keeps bright lighting without temporal blur or reflected
      * detail obscuring silhouettes. Normal retains depth and materials. */
-    if (id==GFX_VISIBILITY && !Q_stricmp(o->name,"r_cinemaStrength")) return "76";
+    if (id==GFX_VISIBILITY && !Q_stricmp(o->name,"r_cinemaStrength")) return "60";
     if (id==GFX_VISIBILITY || id==GFX_NORMAL) {
         if (!Q_stricmp(o->name,"r_vkMotionBlur") || !Q_stricmp(o->name,"r_motionBlur") ||
             !Q_stricmp(o->name,"r_motionBlurStrength") || !Q_stricmp(o->name,"r_vkDepthOfField") ||
@@ -134,9 +134,7 @@ static const char *Gfx_Value(const gfxOption_t *o, int id, int path) {
             !Q_stricmp(o->name,"r_ext_texture_filter_anisotropic") ||
             !Q_stricmp(o->name,"r_dynamicLight") || !Q_stricmp(o->name,"r_dlightMode") ||
             !Q_stricmp(o->name,"r_enableColorCorrect") || !Q_stricmp(o->name,"r_vkHalfDof") ||
-            !Q_stricmp(o->name,"r_bloom_intensity") || !Q_stricmp(o->name,"r_bloomIntensity") ||
-            !Q_stricmp(o->name,"r_fbo") || !Q_stricmp(o->name,"r_ext_framebuffer_object") ||
-            Q_stristr(o->name,"Strength")) return "0";
+            !Q_stricmp(o->name,"r_fbo") || !Q_stricmp(o->name,"r_ext_framebuffer_object")) return "0";
         return o->competitive;
     }
     /* The Vulkan depth pass is single-sampled, even on the Cinema preset. */

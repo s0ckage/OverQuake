@@ -132,14 +132,19 @@ def check_audio_inputs(root):
                         check_audio_notice(content.read(member))
 
 
+def archive_name(platform, role):
+    suffix = ".zip" if platform == "Windows" else ".tar.gz"
+    # 1.1.0 discovers the transition package by its literal -Update suffix.
+    tail = "" if not client.OVA and role == "Update" and client.VERSION > (1, 1, 1) else "-" + role
+    return f"{PROJECT}-v{VERSION}-{platform}-x64{tail}{suffix}"
+
+
 def package(root, out, platform, key, dedicated=False):
     root = root.resolve(strict=True)
     check_audio_inputs(root)
     win = platform == "Windows"
     client.WINDOWS = win
     require(not (root/"runtime/update-policy.json").exists(),"Staging contains runtime state")
-    suffix = ".zip" if win else ".tar.gz"
-    base = f"{PROJECT}-v{VERSION}-{platform}-x64-"
     signed, leaf = authorization(key, platform, client.VERSION)
     files, extra, prefix = {}, {}, ""
     if dedicated:
@@ -187,7 +192,7 @@ def package(root, out, platform, key, dedicated=False):
             roles = {"Update":files}
     out.mkdir(parents=True,exist_ok=True)
     for role, members in roles.items():
-        target = out/(base+role+suffix)
+        target = out/archive_name(platform, role)
         data = {prefix+n:v for n,v in members.items()} | extra
         with target.open("xb") as stream:
             archive(data,stream,win)
@@ -232,8 +237,7 @@ def records(out):
 def policy_metadata(out, platform):
     if VERSION == BASELINE:
         return None
-    suffix = ".zip" if platform=="Windows" else ".tar.gz"
-    return records(out)[f"{PROJECT}-v{VERSION}-{platform}-x64-Update{suffix}"]
+    return records(out)[archive_name(platform, "Update")]
 
 
 def verify(out):
@@ -243,8 +247,7 @@ def verify(out):
     for platform in PLATFORMS:
         for role in ((["Client"] if VERSION == BASELINE else ["Update"]) +
                      (["Dedicated"] if client.OVA else [])):
-            suffix = ".zip" if platform=="Windows" else ".tar.gz"
-            name = f"{PROJECT}-v{VERSION}-{platform}-x64-{role}{suffix}"
+            name = archive_name(platform, role)
             path = out/name
             require(path.is_file() and not path.is_symlink() and name in metadata, "Missing release file")
             info = json.loads(metadata[name])
