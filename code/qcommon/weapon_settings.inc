@@ -12,15 +12,20 @@ typedef struct {
 #define WS(n) {n,{0},{0},{0},0,qfalse,qfalse}
 static weaponSetting_t weaponSettings[] = {
     WS("sensitivity"), WS("cl_mouseAccel"), WS("cl_mouseAccelOffset"),
-    WS("cl_mouseAccelPower"), WS("cl_mouseSensCap"), WS("cl_mouseAccelStyle"),
-    WS("m_cpi"), WS("m_yaw"), WS("m_pitch"), WS("m_filter"), WS("m_forward"), WS("m_side"),
-    WS("cg_fov"), WS("cg_zoomfov"), WS("cg_zoomAnim"), WS("cg_zoomAnimScale"),
-    WS("cg_zoomScopeSize"), WS("cg_zoomSensitivity"), WS("cg_zoomToggle"),
+    WS("cl_mouseAccelPower"), WS("cl_mouseSensCap"), WS("m_cpi"),
+    WS("m_yaw"), WS("m_pitch"), WS("m_filter"),
+    WS("m_forward"), WS("m_side"), WS("cg_fov"),
+    WS("cg_zoomfov"), WS("cg_zoomSensitivity"), WS("cg_zoomToggle"),
     WS("cg_zoomScaling"), WS("cg_zoomAnimationTime"), WS("cg_drawGun"),
-    WS("cg_gunX"), WS("cg_gunY"), WS("cg_gunZ"), WS("cg_trueLightning"),
-    WS("cg_autoswitch"), WS("cg_bob"), WS("cg_viewsize"), WS("cg_gunSkin"),
-    WS("cg_drawCrosshair"), WS("cg_drawCrosshairNames"), WS("cg_bobup"),
-    WS("cg_bobpitch"), WS("cg_bobroll"), WS("cg_runpitch"), WS("cg_runroll")
+    WS("cg_gunX"), WS("cg_gunY"), WS("cg_gunZ"),
+    WS("cg_trueLightning"), WS("cg_autoswitch"), WS("cg_bob"),
+    WS("cg_viewsize"), WS("cg_gunSkin"), WS("cg_drawCrosshair"),
+    WS("cg_lightningStyle"), WS("cg_drawAmmoWarning"), WS("cg_drawRewards"),
+    WS("cg_drawAttacker"), WS("cg_speedometer"), WS("cg_drawItemPickups"),
+    WS("cg_hitBeep"), WS("cg_killBeep"), WS("cg_railTrailTime"),
+    WS("cg_brassTime"), WS("cg_simpleItems"), WS("cg_draw3dIcons"),
+    WS("cg_drawFPS"), WS("cg_lagometer"), WS("cg_drawTeamOverlay"),
+    WS("cg_kickScale")
 };
 #undef WS
 static int weaponDepth,weaponActive;

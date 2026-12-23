@@ -1,4 +1,4 @@
-# OverQuake Desktop 1.0.10
+# OverQuake Desktop 1.1.0
 
 The optional desktop front end is an independent program supplied in the client archive. The engine, game modules and command-line tools in this repository are built without the desktop program. The two programs share neither a process nor linked code. The original platform launcher is not a build input.
 
@@ -55,3 +55,13 @@ The Input and profile commands operate on local files. Weapons previews read the
 Save an editable Quake Live HUD as a list (.txt) with its .menu files. Keep them together in the profile HUD directory. Load previews a list or an individual menu. Save applies the selection through cg_hudFiles. Back up both files before changing them. If a menu goes missing, the built-in HUD is available.
 
 Graphics preview renders a fresh local scene with the selected renderer, preset, HUD and shotgun. The shotgun crosshair takes priority over the global one. Arbitrary scripts and network connections are excluded from the scene. In the server browser, enter multiple terms and press Enter or select Filter.
+
+## Desktop 1.1.0 checks
+
+Click the player model control for the grid of installed heads. Each role
+retains its own choice. The skin selector remains independent. The weapon
+viewer hides the shotgun sight beam. The Cvar Guide reads desktop/cvars.json
+without executing commands. Click a server column to order the results and
+click again to reverse. Unknown pings stay below measured pings. Measurements
+use at most three concurrent probes. Keep a selected server by its address
+when the list changes. Test the header with and without the banner.

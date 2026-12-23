@@ -49,6 +49,21 @@ def exercise(path, windows):
     item = dict(id=21,state="uploaded",name=archive_name)
     release = dict(draft=False,prerelease=False,tag_name="v"+ver, assets=[item])
     assert mod.newest([release])==(higher,item)
+    for badpart in ("1000000", "9"*4800):
+        badver = "9."+badpart+".0"
+        invalid = dict(release,tag_name="v"+badver,assets=[
+            dict(item,name=mod.PROJECT+"-v"+badver+suffix)])
+        assert mod.newest([invalid,release])==(higher,item)
+    for language in ("de","fr","it","es"):
+        with mock.patch.object(mod,"UPDATE_LANG",language):
+            error = "Previous update requires recovery."
+            assert mod.update_label(error) != error
+    with mock.patch.object(sys, "argv", ["update_client.py","--startup"]), \
+         mock.patch.object(mod, "single_update", return_value=mod.contextlib.nullcontext(True)), \
+         mock.patch.object(mod, "recover", side_effect=ValueError("Previous update requires recovery.")), \
+         mock.patch.object(mod, "message") as notify:
+        assert mod.main()==1
+        notify.assert_called_once()
     for bad in (dict(draft=True),dict(prerelease=True),dict(tag_name="v0.1"),
                 dict(assets=[dict(item,name="other.zip")]),dict(assets=[dict(item,state="pending")])):
         assert mod.newest([{**release,**bad}])==((),None)

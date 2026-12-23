@@ -373,6 +373,9 @@ void Cvar_SetCheatState(void);
 qboolean Cvar_Command(void);
 
 void Cvar_WriteVariables(fileHandle_t f_hw, fileHandle_t f_rep, int clientOnly);
+#ifndef DEDICATED
+qboolean Com_PortableSetting(const char *key);
+#endif
 
 void Cvar_Init(void);
 
@@ -797,6 +800,7 @@ int SV_FrameMsec(void);
 qboolean SV_GameCommand(void);
 int SV_SendQueuedPackets(void);
 int SV_NumFactories(void);
+void SV_ReloadFactories_f(void);
 qboolean SV_FactoryValue(int num, const char* key, char* buf, int size);
 qboolean SV_FactoryCvar(int num, int index, char* name, int nameSize, char* value, int valueSize);
 int SV_NumArenas(void);

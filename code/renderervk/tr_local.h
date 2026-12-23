@@ -368,6 +368,7 @@ typedef struct {
 	uint32_t		vk_pipeline[2];
 	image_t *wetFinish;
 	uint32_t detailPipeline[2];
+    int worldFinish; // 1 + diffuse bundle, zero for models and decals
 	uint32_t		vk_mirror_pipeline[2];
 
 	uint32_t		vk_pipeline_df;
@@ -1128,7 +1129,7 @@ typedef struct {
 
 	int						numImages;
 	int oqReliefBytes, oqReliefCount, oqWeaponReliefBytes;
-	qboolean oqWeaponMapped;
+	qboolean oqWeaponMapped, oqWorldMapped;
 	image_t					*images[MAX_DRAWIMAGES];
 
 	int						numShaders;
@@ -1213,7 +1214,7 @@ extern cvar_t	*r_vbo;
 #endif
 extern cvar_t	*r_fbo;
 extern cvar_t	*r_hdr;
-extern cvar_t *r_oqNatural, *r_oqSoftLightmaps, *r_oqWeaponLight, *r_oqMaterials, *r_oqDirectRaw;
+extern cvar_t *r_oqNatural, *r_oqSoftLightmaps, *r_oqWeaponLight, *r_oqMaterials, *r_oqNormalMapping, *r_oqSpecularMapping, *r_oqDirectRaw;
 extern cvar_t	*r_bloom;
 extern cvar_t	*r_bloom_threshold;
 extern cvar_t	*r_bloom_intensity;

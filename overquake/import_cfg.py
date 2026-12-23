@@ -29,12 +29,12 @@ RANGES = {
     "cl_mouseaccelpower": (1,10), "cl_mouseacceloffset": (-50000,50000),
     "cl_mousesenscap": (0,50000), "cg_fov": (10,130), "cg_zoomfov": (10,130),
     "cg_zoomsensitivity": (.001,100),
-    "cg_crosshairdotalpha": (0,1), "cg_crosshairinneralpha": (0,1), "cg_crosshairx": (-320,320), "cg_crosshairy": (-240,240),
+    "cg_crosshairdotalpha": (0,1), "cg_crosshairinneralpha": (0,1),
     "cg_crosshairoutlinealpha": (0,1),
     "s_volume": (0,1), "s_musicvolume": (0,1), "s_announcervolume": (0,1),
     "cg_gunx": (-10,10), "cg_guny": (-10,20), "cg_gunz": (-8,0),
 }
-DISCRETE = {name:(0,1) for name in ("cl_mouseaccelstyle","m_filter","cl_run","cl_freelook",
+DISCRETE = {name:(0,1) for name in ("m_filter","cl_run","cl_freelook",
                                     "cg_autoswitch","cg_zoomtoggle")}
 DISCRETE.update(cg_viewsize=(30,100),cg_drawgun=(0,3),cg_drawcrosshair=(0,29),
                 cg_hitbeep=(0,10),cg_killbeep=(0,10))
@@ -62,9 +62,9 @@ DISCRETE.update(cg_crosshairpattern=(0,1),cg_crosshairt=(0,1),cg_crosshairdot=(0
                 rate=(1000,100000),r_picmip=(0,16))
 DIRECT_ONLY = {"rate","cl_packetdup","cl_timenudge","r_picmip"}
 RGBA_VALUES = {"cg_crosshairrgb","cg_crosshairoutlinergb","cg_screendamage","cg_screendamage_team","cg_screendamage_self"}
-MODELS = {"model","headmodel","team_model","team_headmodel","cg_forceenemymodel",
+MODELS = {"model","headmodel","cg_forceenemymodel",
           "cg_forceteammodel","cg_forceenemyskin","cg_forceteamskin"}
-COLORS = {"color1","color2","cg_enemycolor","cg_teamcolor","cg_weaponcolor",
+COLORS = {"color1","color2",
           "cg_enemyweaponcolor","cg_teamweaponcolor"}
 REMAP = {"cg_crosshairalpha":"cg_crosshairinneralpha","cg_lowammowarning":"cg_drawammowarning","cg_bobgun":"cg_bob",
          "cg_killsound":"cg_killbeep","cg_zoomtogglemode":"cg_zoomtoggle",
@@ -199,7 +199,13 @@ def safe_actions(action, scripts, depth=0, budget=None):
             continue
         verb, *args = words
         verb = verb.lower()
-        if verb in ACTIONS and not args:
+        if verb=='wait' and (not args or (len(args)==1 and re.fullmatch('[0-9]{1,2}',args[0]))):
+            accepted.append('wait'+(' '+args[0] if args else ''))
+        elif verb=='weapon' and args==['toggle']:
+            accepted.append('weapon toggle')
+        elif verb.startswith('-') and '+'+verb[1:] in ACTIONS and not args:
+            accepted.append(verb)
+        elif verb in ACTIONS and not args:
             accepted.append(verb)
         elif verb == "weapon" and len(args)==1 and re.fullmatch(r"(?:[1-9]|1[0-4])",args[0]):
             accepted.append("weapon "+args[0])
@@ -248,7 +254,9 @@ GRAPHICS = {
 }
 
 class LegacyImport:
-    def __init__(self, sources):
+    def __init__(self, sources, controls_only=False):
+        self.controls_only=controls_only
+        self.aliases=set()
         self.sources = [Path(source).resolve(strict=True) for source in sources]
         self.lines = ["// OVERQUAKE legacy import"]
         self.events = []
@@ -266,8 +274,23 @@ class LegacyImport:
             raise ValueError("Invalid configuration value, file or size limit.")
         for source in self.sources:
             self.read(source, source.parent)
+        if self.controls_only:
+            self.picmip=-1
+            self.graphics.clear()
         for key, raw in self.bindings:
-            action = safe_actions(raw,self.scripts)
+            name=raw.lower()
+            # A plus binding must dispatch both real callbacks. Only accept
+            # validated actions, without executing the original script.
+            if name.startswith('+') and name in self.aliases:
+                release='-'+name[1:]
+                press=safe_actions(self.scripts[name],self.scripts)
+                up=safe_actions(self.scripts.get(release,''),self.scripts)
+                if not press or not up or len(press)>240 or len(up)>240 or name in ACTIONS:continue
+                self.append(f'alias {name} {cfg_quote(press)}')
+                self.append(f'alias {release} {cfg_quote(up)}')
+                action=name
+            else:
+                action = safe_actions(raw,self.scripts)
             if action and len(action.encode()) <= 900:
                 self.append(f"bind {cfg_quote(key)} {cfg_quote(action)}")
             else:
@@ -331,7 +354,8 @@ class LegacyImport:
                     and key.lower() not in {"escape","console","~","0x1b"}):
                 self.bindings.append((key," ".join(args[1:])))
             return
-        if verb == "alias" and len(args)>=2 and SETTING.fullmatch(args[0]):
+        if verb == "alias" and len(args)>=2 and re.fullmatch(r"[+-]?[A-Za-z_][a-zA-Z_0-9.]{0,29}",args[0]):
+            self.aliases.add(args[0].lower())
             self.scripts[args[0].lower()] = " ".join(args[1:])
             return
         if verb in SETTERS and len(args) >= 2:
@@ -343,6 +367,9 @@ class LegacyImport:
             return
         key = name.lower()
         value = " ".join(values)
+        if self.controls_only and key=='cg_crosshairsize' and re.fullmatch(r'\d{1,3}(?:\.\d+)?',value):
+            name=key='cg_crosshairscale'
+            value=str(max(1,min(4,round(float(value)/24))))
         if key == "r_picmip" and compatible(key,value):
             self.picmip = int(float(value))
         elif key == FPS_CVAR and re.fullmatch(r"[0-9]{1,7}x?",value,re.ASCII):
@@ -412,9 +439,10 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source", nargs="+", type=Path)
     parser.add_argument("--destination", type=Path, help="Write oq-import.cfg in an explicit profile")
+    parser.add_argument('--controls-only',action='store_true',help='Preserve every graphics slot')
     args = parser.parse_args()
     try:
-        content, evidence = LegacyImport(args.source).run()
+        content, evidence = LegacyImport(args.source,controls_only=args.controls_only).run()
         script_dir = Path(__file__).resolve().parent
         root = script_dir if (script_dir / "OVERQUAKE.exe").is_file() else (script_dir.parent if script_dir.name in ("runtime", "tools") else script_dir.parent.parent)
         destination = root / "profiles" / "quakezero" / "baseqz" / "oq-import.cfg"

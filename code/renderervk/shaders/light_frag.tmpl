@@ -79,7 +79,7 @@ void main() {
 			if (encoded.a < (254.5 / 255.0)) {
 				dielectricF0 = clamp((encoded.a * 255.0 - 128.0) / 126.0, 0.0, 1.0) * 0.16;
 			}
-			if (size > 1e-16) {
+			if ((material_maps & 1) != 0 && size > 1e-16) {
 				vec3 mapped = encoded.xyz * 2.0 - 1.0;
                 // Small relief follows the painted machining detail; clamp to
                 // prevent texture seams and stripes from becoming tall ridges.
@@ -165,12 +165,13 @@ void main() {
 			nv * sqrt(nl * nl * (1.0 - a2) + a2), 1e-5);
 		vec3 f0 = mix(vec3(dielectricF0), base.rgb, metallic);
 		vec3 fresnel = f0 + (1.0 - f0) * pow(1.0 - vh, 5.0);
+		if (material_maps!=0 && (material_maps & 2)==0) {fresnel=vec3(0.); metallic=0.;}
 		vec3 diffuseBRDF = (1.0 - metallic) * (1.0 - fresnel) * base.rgb / pi;
 		out_color = vec4((diffuseBRDF + fresnel * min(2.8,distribution * visibility)) * intens * nl, base.a);
 		return;
 	}
 
-	vec4 spec = vec4(pow(specFactor, 10.0)*0.25) * base * 0.8;
+	vec4 spec = vec4(pow(max(specFactor,0.0), 10.0)*0.25) * base * 0.8;
 
 	out_color = (base * vec4(diffuse) + spec) * vec4(intens, 1.0);
 }

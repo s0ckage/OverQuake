@@ -3429,6 +3429,37 @@ static int CL_RefInflate(void* dest, uint32_t* destLen, const void* src, uint32_
 /* Retain the interface slot for existing renderer modules. The filesystem enforces Pure. */
 static qboolean CL_MaterialRegistration(void) { return qtrue; }
 
+// The 2019 pack 13 aggregate also defines core effects without their images.
+// Leave its map shaders in place and let the installed game provide these names.
+// Only the renderer's temporary buffer is changed, never the mounted package.
+static long CL_ReadRendererAsset( const char *path, void **out ) {
+    long length = FS_ReadFile( path, out );
+    char *cursor;
+
+    if ( length != 2017004 || !out || !*out || Q_stricmp( path, "scripts/shaders_46f53261.shader" ) )
+        return length;
+
+    cursor = (char *)*out;
+    while ( cursor ) {
+        const char *start = cursor;
+        const char *name = COM_ParseExt( &cursor, qtrue );
+        qboolean core;
+        if ( !*name )
+            break;
+        core = !Q_stricmp( name, "sun" ) || !Q_stricmp( name, "console" ) || !Q_stricmp( name, "railCore" ) ||
+               !Q_stricmp( name, "models/mapobjects/flag/banner02" ) ||
+               !Q_stricmp( name, "railDisc" ) || !Q_stricmp( name, "viewBloodBlend" ) ||
+               !Q_stricmp( name, "sprites/friend" ) || !Q_stricmp( name, "models/weapons2/grapple/grapple_j" ) ||
+               !Q_stricmpn( name, "models/powerups/ammo/", sizeof( "models/powerups/ammo/" ) - 1 );
+        if ( strcmp( COM_ParseExt( &cursor, qtrue ), "{" ) || !SkipBracedSection( &cursor, 1 ) || !cursor )
+            break;
+        if ( core )
+            memset( (char *)start, ' ', cursor - start );
+    }
+    return length;
+}
+
+
 void CL_InitRef(void) {
     refimport_t ri;
     refexport_t* ret;
@@ -3498,7 +3529,7 @@ void CL_InitRef(void) {
     ri.CM_ClusterPVS = CM_ClusterPVS;
     ri.CM_DrawDebugSurface = CM_DrawDebugSurface;
 
-    ri.FS_ReadFile = FS_ReadFile;
+    ri.FS_ReadFile = CL_ReadRendererAsset;
     ri.FS_FreeFile = FS_FreeFile;
     ri.FS_WriteFile = FS_WriteFile;
     ri.FS_FreeFileList = FS_FreeFileList;

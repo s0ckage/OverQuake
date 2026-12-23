@@ -172,3 +172,59 @@ Regenerate private weapon data from the local stock archive. Inspect both rocket
 ## Legacy floor and sunlight checks
 
 Run python overquake/test_relief.py with a C compiler. Compare the metal walkway and stone floor of Campgrounds and the tiled room of Overkill from fixed viewpoints using the Vulkan Cinema profile. Check the shotgun and remaining weapons outdoors on Longest Yard with and without replacement models. Verify cold and warm loads and keep test data outside the release.
+
+## Windows desktop candidate 1.1.0
+
+Keep the unsigned test tree separate from production, release metadata and
+installed profiles. Ship the offline cvars.json alongside desktop_editor.py.
+Use a clean test profile to verify the guide, portrait grids, server heading
+sort direction and numeric latency. Exercise Cinema on Overkill while changing
+pitch and firing. On Campgrounds check both sides of the weapons and repeat
+hits on a single board. Verify cache rebuild and reuse against local assets.
+Exclude all generated imports, user profiles and captures from releases.
+Use single-digit patch numbers. Increment the minor when the patch rolls
+from 9 to 0. Do not reuse any earlier release identifier.
+
+Run tests/test_client_110.py with Pillow and test_graphics_contract.py.
+Check the board atlas and shader in pak01 and the matching game modules.
+Keep the independently maintained desktop sources out of the engine repository.
+
+### 1.1.0 local checks
+
+Rebuild the client game and UI module package together. In a local game on
+Campgrounds, check match score, player score, match score on successive hits.
+No server change or replay endpoint is needed. Test the standalone guide
+search, the weapon preview cache, the player gallery and window icons. Recheck
+the local weapon preparation cache at model detail -2. Never bundle imported
+models, local material caches or player profiles.
+
+### Profile and script checks
+
+Stage the editor and its matching guide together. Keep user snapshots and
+launcher-binds.json outside distributed data. With an isolated home, save,
+load and delete a named HUD and renderer snapshot. Verify the other
+renderers and reticle survive. Exercise a paired alias, a vstr and a chat
+binding, then reassign the key manually before disabling the entry. Check
+that a cancelled edit keeps its draft. Test the launcher CFG import with
+nested files and a graphics override. Compare the resulting active preset
+and inspect a new exportuserconfig file before and after a restart.
+
+Run overquake/test_import_cfg.py and verify the desktop invocation uses
+--controls-only. Check normal and team chat separately in the input editor.
+
+Test English, German, French, Italian, Spanish and system language selection.
+Stage matching editor, guide and update helper versions. Verify translated
+header widths, script bindings and profile actions in an isolated home.
+Check localized prompts using fixture data without starting a real update.
+
+## Windows desktop regression checks
+
+Run overquake/test_display_modes.py with a C compiler and overquake/test_cinema.py. The display test uses fake driver calls and does not switch the monitor. Check automatic native timing, fractional refresh and rejection of unavailable requests. Keep hardware testing on an appropriate test display separate.
+
+Build the engine and all three renderer DLLs as a matched set. Verify the shader build and exercise Cinema in an isolated profile with locally prepared assets. Inspect a thin roof bar on Campgrounds, the QL shotgun from both sides, rail seams, plasma window and projectile illumination. With 2019 pack 13 mounted verify the console, ammo and beam materials and check for missing image diagnostics. Leave local imports and test profiles outside distribution artifacts.
+
+Open Start Match after Workshop initialization. Check the eight DeFRaG race variants with item 561608148 installed, reload twice, start local games and confirm Race. Verify that other loose files do not gain visibility. Run overquake/test_update_client.py before staging launcher changes.
+
+## 1.1.0 packaging
+
+Compare each platform's engine, three renderer modules and matching qzbin with its release build. Confirm the board atlas is present in pak01 and that no imported game package is shipped. Verify an upgrade with the previous 1.0.10 updater and a profile marker on both platforms.

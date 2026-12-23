@@ -23,7 +23,7 @@ import urllib.request
 import zipfile
 
 PROJECT = "OverQuake"
-VERSION = (1, 0, 10)
+VERSION = (1, 1, 0)
 OVA = PROJECT == "OpenVampArena"
 WINDOWS = os.name == "nt"
 ROOT = Path(__file__).resolve().parents[1]
@@ -106,18 +106,40 @@ class GitHubRedirect(urllib.request.HTTPRedirectHandler):
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
-GERMAN = False
+UPDATE_LANG = 'en'
+UPDATE_TEXT = {
+    "This client is up to date.": ["Der Client ist aktuell.", "Le client est à jour.", "Il client è aggiornato.", "El cliente está actualizado."],
+    "No stable client release is available.": ["Es ist keine stabile Version verfügbar.", "Aucune version stable disponible.", "Nessuna versione stabile disponibile.", "No hay una versión estable disponible."],
+    "An update check is already running.": ["Es wird bereits nach Updates gesucht.", "Une recherche de mises à jour est en cours.", "Ricerca aggiornamenti già in corso.", "Ya se están buscando actualizaciones."],
+    "Update verified. Exit the launcher and any running game to finish.": ["Update geprüft. Zum Abschließen Launcher und Spiel beenden.", "Mise à jour vérifiée. Fermez le lanceur et le jeu pour terminer.", "Aggiornamento verificato. Chiudi il launcher e il gioco per terminare.", "Actualización verificada. Cierra el lanzador y el juego para terminar."],
+    "Update unavailable.": ["Update nicht verfügbar.", "Mise à jour indisponible.", "Aggiornamento non disponibile.", "Actualización no disponible."],
+    "The public update channel is unavailable. Please try again later.": ["Der Updatekanal ist nicht erreichbar. Bitte später erneut versuchen.", "Le canal de mise à jour est inaccessible. Réessayez plus tard.", "Canale di aggiornamento non disponibile. Riprova più tardi.", "Canal de actualización no disponible. Inténtalo más tarde."],
+    "Checking signed update...": ["Prüfe signiertes Update…", "Vérification de la mise à jour signée…", "Verifica aggiornamento firmato…", "Verificando la actualización firmada…"],
+    "Checking SHA-256...": ["Prüfe SHA-256…", "Vérification de SHA-256…", "Verifica SHA-256…", "Verificando SHA-256…"],
+    "Unpacking and verifying files...": ["Entpacke und prüfe Dateien…", "Extraction et vérification des fichiers…", "Estrazione e verifica dei file…", "Extrayendo y verificando archivos…"],
+    "Restarting launcher...": ["Starte Launcher neu…", "Redémarrage du lanceur…", "Riavvio del launcher…", "Reiniciando el lanzador…"],
+    "Installing update...": ["Installiere Update…", "Installation de la mise à jour…", "Installazione aggiornamento…", "Instalando actualización…"],
+    "Download": ["Download", "Téléchargement", "Download", "Descarga"],
+    "Update": ["Aktualisieren", "Mettre à jour", "Aggiorna", "Actualizar"],
+    "Later": ["Später", "Plus tard", "Più tardi", "Más tarde"],
+    "New version": ["Neue Version", "Nouvelle version", "Nuova versione", "Nueva versión"],
+    "Download, verify and install it now? The launcher will restart. Your profiles and local game data will be kept.": ["Jetzt herunterladen, prüfen und installieren? Der Launcher startet neu. Profile und lokale Spieldaten bleiben erhalten.", "Télécharger, vérifier et installer maintenant ? Le lanceur redémarrera. Les profils et les données locales seront conservés.", "Scaricare, verificare e installare ora? Il launcher si riavvierà. I profili e i dati locali verranno conservati.", "¿Descargar, verificar e instalar ahora? Se reiniciará el lanzador. Se conservarán los perfiles y los datos locales."],
+    "Choose No to update later using Update client.": ["Mit Nein kannst du später über die Update-Schaltfläche aktualisieren.", "Choisissez Non pour mettre à jour plus tard depuis le lanceur.", "Scegli No per aggiornare più tardi dal launcher.", "Elige No para actualizar más tarde desde el lanzador."],
+    "Insufficient space for a safe update.": ["Zu wenig Speicherplatz für ein sicheres Update.", "Espace insuffisant pour une mise à jour sûre.", "Spazio insufficiente per un aggiornamento sicuro.", "Espacio insuficiente para una actualización segura."],
+    "Local file changed. Back it up before updating.": ["Lokale Datei geändert. Vor dem Update sichern.", "Fichier local modifié. Sauvegardez-le avant la mise à jour.", "File locale modificato. Salvalo prima dell'aggiornamento.", "Archivo local modificado. Haz una copia antes de actualizar."],
+    "Please exit the game and try the update again.": ["Bitte das Spiel beenden und das Update erneut starten.", "Quittez le jeu et relancez la mise à jour.", "Chiudi il gioco e riprova l'aggiornamento.", "Cierra el juego y vuelve a intentar la actualización."],
+    "Launcher still in use. No files were changed.": ["Launcher noch in Gebrauch. Es wurden keine Dateien geändert.", "Lanceur encore utilisé. Aucun fichier n'a été modifié.", "Launcher ancora in uso. Nessun file è stato modificato.", "Lanzador aún en uso. No se ha modificado ningún archivo."],
+    "Previous update requires recovery.": ["Das vorherige Update muss wiederhergestellt werden.", "La mise à jour précédente doit être restaurée.", "L'aggiornamento precedente richiede un ripristino.", "La actualización anterior requiere una recuperación."],
+    "Restore interrupted. Previous files are in": ["Wiederherstellung unterbrochen. Die bisherigen Dateien liegen in", "Restauration interrompue. Les anciens fichiers se trouvent dans", "Ripristino interrotto. I file precedenti si trovano in", "Restauración interrumpida. Los archivos anteriores están en"],
+}
+
+def update_label(text):
+    if UPDATE_LANG=='en' or text not in UPDATE_TEXT:
+        return text
+    return UPDATE_TEXT[text][('de','fr','it','es').index(UPDATE_LANG)]
 
 def message(text, ask=False):
-    if GERMAN:
-        text = {"This client is up to date.":"Der Client ist aktuell.",
-                "No stable client release is available.":"Es gibt noch keine stabile Version.",
-                "An update check is already running.":"Die Suche nach Updates läuft bereits.",
-                "Update verified. Exit the launcher and any running game to finish.":
-                    "Update geprüft. Beende den Launcher und das Spiel, um die Installation abzuschließen."}.get(text,text)
-        text = text.replace("Update unavailable.","Update nicht verf\u00fcgbar.")
-        text = text.replace("The public update channel is unavailable. Please try again later.",
-                            "Der \u00f6ffentliche Updatekanal ist nicht erreichbar. Bitte sp\u00e4ter erneut versuchen.")
+    text = '\n'.join(update_label(line) for line in text.split('\n'))
     if WINDOWS:
         flags = 0x24 | 0x100 if ask else 0x40
         return ctypes.windll.user32.MessageBoxW(None, text, PROJECT, flags) == 6
@@ -125,7 +147,7 @@ def message(text, ask=False):
         cmd = ["zenity", "--question" if ask else "--info", "--no-markup",
                "--text", text, "--title", PROJECT]
         if ask:
-            cmd += ["--default-cancel", "--ok-label=Update", "--cancel-label=Later"]
+            cmd += ["--default-cancel", "--ok-label="+update_label("Update"), "--cancel-label="+update_label("Later")]
         return subprocess.run(cmd).returncode == 0
     print(text, flush=True)
     return bool(ask and sys.stdin.isatty() and input("Update now? [y/N] ").lower() == "y")
@@ -137,7 +159,7 @@ class Progress:
         self.state = None
 
     def update(self, value, en, de):
-        self.state = value, de if globals().get("GERMAN") else en
+        self.state = value, update_label(en)
 
     def __enter__(self):
         import threading
@@ -253,7 +275,12 @@ def newest(releases):
             version = match[1]
             if release.get("tag_name") not in ("v"+version, version):
                 continue
-            choices.append((tuple(map(int, version.split("."))), asset))
+            # Reject oversized components before conversion or ranking.
+            # One malformed release must not mask another valid update.
+            parts = version.split(".")
+            if any(len(component) > 6 for component in parts):
+                continue
+            choices.append((tuple(map(int, parts)), asset))
     return max(choices, key=lambda item: item[0], default=((), None))
 
 
@@ -277,7 +304,7 @@ def request(route, output, limit, binary=False, private=False):
             output.write(block)
             if binary and progress.state and getattr(output, "name", None) and not isinstance(output.name, int):
                 done = output.tell()
-                label = f"Download {done*100//limit}%   {done/1048576:.1f} / {limit/1048576:.1f} MiB"
+                label = update_label("Download")+f" {done*100//limit}%   {done/1048576:.1f} / {limit/1048576:.1f} MiB"
                 progress.update(4+done*70//limit, label, label)
 
 
@@ -921,15 +948,10 @@ def check(args):
         if not handle:
             return
         kernel.CloseHandle(ctypes.c_void_p(handle))
-    text = (f"{PROJECT} v{'.'.join(map(str,version))} is available "
-            f"({asset['size']/1048576:.1f} MiB).\n\nDownload, verify and install it now? "
-            "The launcher will restart. Your profiles and local game data will be kept.\n\n"
-            "Choose No to update later using Update client.")
-    if GERMAN:
-        text = (f"{PROJECT} v{'.'.join(map(str,version))} ist verfügbar ({asset['size']/1048576:.1f} MiB).\\n\\n"
-                "Jetzt herunterladen, prüfen und installieren? Der Launcher startet danach neu. "
-                "Profile und lokale Spieldaten bleiben erhalten.\\n\\n"
-                "Mit Nein kannst du das Update später über die Schaltfläche im Launcher starten.")
+    text = (update_label("New version")+"   "+PROJECT+" v"+'.'.join(map(str,version))+
+            f" ({asset['size']/1048576:.1f} MiB).\n\n"+
+            update_label("Download, verify and install it now? The launcher will restart. Your profiles and local game data will be kept.")+
+            "\n\n"+update_label("Choose No to update later using Update client."))
     if ticket and not ticket.is_dir():
         return
     if message(text,ask=True):
@@ -950,17 +972,21 @@ def main():
     parser.add_argument("--startup",action="store_true")
     parser.add_argument("--cancellable",action="store_true",help=argparse.SUPPRESS)
     parser.add_argument("--portable",action="store_true")
-    global GERMAN
+    global UPDATE_LANG
     parser.add_argument("--de",action="store_true")
+    parser.add_argument("--lang",choices=("en","de","fr","it","es"),default="en")
     parser.add_argument("--finish-layout", action="store_true", help=argparse.SUPPRESS)
     args=parser.parse_args()
-    GERMAN = args.de
+    UPDATE_LANG = "de" if args.de else args.lang
     if args.launcher_pid<0:
         parser.error("Invalid launcher process")
+    recovering = False
     try:
         with single_update(ROOT) as acquired:
             if acquired:
+                recovering = True
                 recover(ROOT)
+                recovering = False
                 finish_layout(ROOT)
                 if not args.finish_layout:
                     check(args)
@@ -969,7 +995,7 @@ def main():
             elif not args.startup:
                 message("An update check is already running.")
     except Exception as exc:
-        if not args.startup:
+        if recovering or not args.startup:
             message("Update unavailable.\n"+str(exc))
         return 1
     return 0

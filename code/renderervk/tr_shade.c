@@ -878,6 +878,9 @@ static void RB_IterateStagesGeneric( const shaderCommands_t *input )
 		}
 
         if (pStage->detailPipeline[fog_stage] && !pStage->wetFinish) {
+            uniform.light.color[0]=r_oqNormalMapping->integer ? 1.f : 0.f;
+            uniform.light.color[1]=r_oqSpecularMapping->integer ? 1.f : 0.f;
+            uniform.light.color[2]=pStage->worldFinish==2 ? 1.f : 0.f;
             uniform.light.pos[3] = 0.f;
             if (tess.depthRange == DEPTH_RANGE_WEAPON && backEnd.currentEntity) {
                 VectorCopy(backEnd.currentEntity->lightDir, uniform.light.pos);
@@ -908,7 +911,15 @@ static void RB_IterateStagesGeneric( const shaderCommands_t *input )
 
         if(pStage->detailPipeline[fog_stage] && backEnd.viewParms.portalView==PV_NONE && !r_lightmap->integer &&
            (!pStage->wetFinish || cg_bloodMaterials->integer)) {
-            if(pStage->wetFinish)vk_update_descriptor(VK_DESC_TEXTURE1,pStage->wetFinish->descriptor);
+            if(pStage->worldFinish) {
+                const image_t *base=pStage->bundle[pStage->worldFinish-1].image[0];
+                vk_update_descriptor(VK_DESC_TEXTURE2,base->oqNormal->descriptor);
+                vk_update_descriptor(VK_DESC_FOG_COLLAPSE,base->oqOrmh->descriptor);
+                if (!tr.oqWorldMapped) {
+                    tr.oqWorldMapped=qtrue;
+                    ri.Cvar_SetValue("r_oqWorldMapsActive",1);
+                }
+            } else if(pStage->wetFinish)vk_update_descriptor(VK_DESC_TEXTURE1,pStage->wetFinish->descriptor);
             else {
                 const image_t *base=pStage->bundle[0].image[0];
                 const qboolean mapped=base && base->oqNormal && base->oqOrmh &&

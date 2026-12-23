@@ -908,6 +908,37 @@ void CG_ProjectileLeadOffset(const centity_t* cent, vec3_t offset) {
     VectorScale(velocity, lead * tr.fraction, offset);
 }
 
+/* A smooth handoff prevents the near rocket and muzzle from doubling
+ * the exposure. Only the light colour fades, preserving a soft footprint. */
+static float CG_LightFade(float t) {
+    if(t<=0)return 0;
+    if(t>=1)return 1;
+    return t*t*(3.f-2.f*t);
+}
+
+void CG_ProjectileLight(const vec3_t origin, int weapon, float radius, const vec3_t rgb) {
+    float gain=CG_LightFade(cg_weaponLight.integer*.01f);
+    if(radius<=0 || gain<=0)return;
+    if(weapon==WP_ROCKET_LAUNCHER) {
+        float t=CG_LightFade((Distance(origin,cg.refdef.vieworg)-12.f)/116.f);
+        gain*=.28f+.72f*t;
+        CG_AddEffectLight(origin,radius*(.68f+.38f*t),gain,.62f*gain,.26f*gain);
+    } else CG_AddEffectLight(origin,radius,rgb[0]*gain,rgb[1]*gain,rgb[2]*gain);
+}
+
+void CG_MuzzleLight(const vec3_t origin,int weapon,int age,qboolean local,float scale,const vec3_t rgb) {
+    float gain=CG_LightFade(cg_weaponLight.integer*.01f);
+    float fade=1.f-CG_LightFade((float)age/MUZZLE_FLASH_TIME);
+    float radius=local?133.f:187.f;
+    if(weapon==WP_LIGHTNING || weapon==WP_GAUNTLET)fade=.65f;
+    if(weapon==WP_PLASMAGUN)radius=local?95.f:126.f;
+    if(weapon==WP_ROCKET_LAUNCHER)radius=local?150.f:202.f;
+    gain*=fade*(local?.78f:1.f);
+    if(gain<=0 || scale<=0)return;
+    CG_AddEffectLight(origin,radius*scale*(.76f+.24f*fade),
+        rgb[0]*gain,rgb[1]*gain,(rgb[2]+.18f*(1.f-rgb[2]))*gain);
+}
+
 static void CG_Missile(centity_t* cent) {
     refEntity_t ent;
     entityState_t* s1;
@@ -926,17 +957,7 @@ static void CG_Missile(centity_t* cent) {
         weapon->missileTrailFunc(cent, weapon);
     }
     if (weapon->missileDlight) {
-        /* Ease in the projectile as it clears the near-camera flash. */
-        float light=weapon->missileDlight;
-        if (s1->weapon==WP_ROCKET_LAUNCHER) {
-            float d=Distance(cent->lerpOrigin,cg.refdef.vieworg);
-            if (d<112.f) {
-                float u=d/112.f;
-                light*=.52f+.48f*u*u*(3.f-2.f*u);
-            }
-        }
-        CG_AddEffectLight(cent->lerpOrigin, light,
-                               weapon->missileDlightColor[0], weapon->missileDlightColor[1], weapon->missileDlightColor[2]);
+        CG_ProjectileLight(cent->lerpOrigin,s1->weapon,weapon->missileDlight,weapon->missileDlightColor);
     }
 
     if (weapon->missileSound) {

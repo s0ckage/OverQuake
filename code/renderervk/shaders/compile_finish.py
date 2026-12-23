@@ -7,12 +7,18 @@ def build(compiler):
     with tempfile.TemporaryDirectory() as tmp:
         target=Path(tmp)/'finish.spv'
         for stage in ('vert','frag'):
-            for kind in (0,1,2):
+            for kind in range(7):
                 for fog in (0,1):
                     macros=['-DUSE_FINISH']
                     if stage=='frag':macros.append('-DUSE_ATEST')
                     if kind==1:macros.append('-DMODEL_FINISH')
                     if kind==2:macros.append('-DMUZZLE_FINISH')
+                    if kind>=3:
+                        if fog:continue # Set 4 is occupied by collapsed fog.
+                        macros.extend(['-DUSE_TX1','-DWORLD_FINISH'])
+                        if kind==3:macros.append('-DUSE_CLX_IDENT')
+                        if kind==4:macros.append('-DUSE_FIXED_COLOR')
+                        if kind==6:macros.append('-DUSE_CL1')
                     if fog:macros.append('-DUSE_FOG')
                     subprocess.run([compiler,'-S',stage,'-V','-Os','-o',target,root/f'gen_{stage}.tmpl',*macros],check=True)
                     b=target.read_bytes()

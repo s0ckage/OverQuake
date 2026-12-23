@@ -1,4 +1,4 @@
-# OverQuake 1.0.10
+# OverQuake 1.1.0
 
 Competitive FPS client and replay editor for Quake Live.
 
@@ -20,7 +20,7 @@ Optional Steam Workshop items for Quake Live include [Weapons](https://steamcomm
 
 Use **Players** and **Video** to adjust models and graphics. Replays can use maps already installed through Steam Workshop.
 
-[GPL v2](https://github.com/s0ckage/OverQuake/blob/v1.0.10/COPYING.txt) | [Credits and licenses](https://github.com/s0ckage/OverQuake/blob/v1.0.10/THIRD-PARTY.md)
+[GPL v2](https://github.com/s0ckage/OverQuake/blob/main/COPYING.txt) | [Credits and licenses](https://github.com/s0ckage/OverQuake/blob/main/THIRD-PARTY.md)
 
 [Architecture and release procedure](ARCHITECTURE.md)
 

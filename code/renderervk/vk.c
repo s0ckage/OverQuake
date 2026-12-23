@@ -21,7 +21,7 @@ qboolean VK_UseOffscreenColor( void )
 
 qboolean VK_UseMaterialMaps( void )
 {
-	return r_oqMaterials->integer && vk.maxBoundDescriptorSets >= VK_DESC_COUNT &&
+	return r_oqMaterials->integer && (r_oqNormalMapping->integer || r_oqSpecularMapping->integer) && vk.maxBoundDescriptorSets >= VK_DESC_COUNT &&
 		vk.color_format == VK_FORMAT_R16G16B16A16_SFLOAT;
 }
 
@@ -55,9 +55,11 @@ static cvar_t *OQ_Option(const char *name,const char *value,const char *maxValue
 void OQ_InitEffects(void) {
     fx=ri.Cvar_Get("r_oqScene","1",CVAR_ARCHIVE|CVAR_LATCH);
     ri.Cvar_Get("r_oqWeaponMapsActive","0",CVAR_ROM|CVAR_TEMP);
+    ri.Cvar_Get("r_oqWorldMapsActive","0",CVAR_ROM|CVAR_TEMP);
     ri.Cvar_Get("r_oqMaterialsActive","0",CVAR_ROM|CVAR_TEMP);
     ri.Cvar_Get("r_oqReflectionsActive","0",CVAR_ROM|CVAR_TEMP);
     ri.Cvar_SetValue("r_oqWeaponMapsActive",0);
+    ri.Cvar_SetValue("r_oqWorldMapsActive",0);
     ri.Cvar_SetValue("r_oqMaterialsActive",0);
     ri.Cvar_SetValue("r_oqReflectionsActive",0);
     oqSharpen=OQ_Option("r_adaptiveSharpening","0","1");
@@ -3360,12 +3362,20 @@ static void vk_create_shader_modules( void )
 	vk.modules.vert.finish[0][1] = (SHADER_MODULE)( (const uint8_t *)vert_finish01, sizeof(vert_finish01) );
 	vk.modules.vert.finish[1][0] = (SHADER_MODULE)( (const uint8_t *)vert_finish10, sizeof(vert_finish10) );
 	vk.modules.vert.finish[2][0] = (SHADER_MODULE)( (const uint8_t *)vert_finish20, sizeof(vert_finish20) );
+	vk.modules.vert.finish[3][0] = (SHADER_MODULE)( (const uint8_t *)vert_finish30, sizeof(vert_finish30) );
+	vk.modules.vert.finish[4][0] = (SHADER_MODULE)( (const uint8_t *)vert_finish40, sizeof(vert_finish40) );
+	vk.modules.vert.finish[5][0] = (SHADER_MODULE)( (const uint8_t *)vert_finish50, sizeof(vert_finish50) );
+	vk.modules.vert.finish[6][0] = (SHADER_MODULE)( (const uint8_t *)vert_finish60, sizeof(vert_finish60) );
 	vk.modules.vert.finish[1][1] = (SHADER_MODULE)( (const uint8_t *)vert_finish11, sizeof(vert_finish11) );
 	vk.modules.vert.finish[2][1] = (SHADER_MODULE)( (const uint8_t *)vert_finish21, sizeof(vert_finish21) );
 	vk.modules.frag.finish[0][0] = (SHADER_MODULE)( (const uint8_t *)frag_finish00, sizeof(frag_finish00) );
 	vk.modules.frag.finish[0][1] = (SHADER_MODULE)( (const uint8_t *)frag_finish01, sizeof(frag_finish01) );
 	vk.modules.frag.finish[1][0] = (SHADER_MODULE)( (const uint8_t *)frag_finish10, sizeof(frag_finish10) );
 	vk.modules.frag.finish[2][0] = (SHADER_MODULE)( (const uint8_t *)frag_finish20, sizeof(frag_finish20) );
+	vk.modules.frag.finish[3][0] = (SHADER_MODULE)( (const uint8_t *)frag_finish30, sizeof(frag_finish30) );
+	vk.modules.frag.finish[4][0] = (SHADER_MODULE)( (const uint8_t *)frag_finish40, sizeof(frag_finish40) );
+	vk.modules.frag.finish[5][0] = (SHADER_MODULE)( (const uint8_t *)frag_finish50, sizeof(frag_finish50) );
+	vk.modules.frag.finish[6][0] = (SHADER_MODULE)( (const uint8_t *)frag_finish60, sizeof(frag_finish60) );
 	vk.modules.frag.finish[1][1] = (SHADER_MODULE)( (const uint8_t *)frag_finish11, sizeof(frag_finish11) );
 	vk.modules.frag.finish[2][1] = (SHADER_MODULE)( (const uint8_t *)frag_finish21, sizeof(frag_finish21) );
 	vk.modules.frag.gen[0][0][1] = SHADER_MODULE( frag_tx0_fog );
@@ -6601,6 +6611,10 @@ VkPipeline create_pipeline( const Vk_Pipeline_Def *def, renderPass_t renderPassI
 		}
 	}
 
+    if (def->surfaceDetail>=4) {
+        vs_module=&vk.modules.vert.finish[def->surfaceDetail-1][0];
+        fs_module=&vk.modules.frag.finish[def->surfaceDetail-1][0];
+    }
 	set_shader_stage_desc(shader_stages+0, VK_SHADER_STAGE_VERTEX_BIT, *vs_module, "main");
 	set_shader_stage_desc(shader_stages+1, VK_SHADER_STAGE_FRAGMENT_BIT, *fs_module, "main");
 
@@ -6647,7 +6661,7 @@ VkPipeline create_pipeline( const Vk_Pipeline_Def *def, renderPass_t renderPassI
 		case TYPE_SIGNLE_TEXTURE_LIGHTING_LINEAR:
 			frag_spec_data[5].i = def->abs_light ? 1 : 0;
 			frag_spec_data[6].i = vk.color_format == VK_FORMAT_R16G16B16A16_SFLOAT;
-			frag_spec_data[7].i = VK_UseMaterialMaps();
+			frag_spec_data[7].i = VK_UseMaterialMaps() ? ((r_oqNormalMapping->integer ? 1 : 0) | (r_oqSpecularMapping->integer ? 2 : 0)) : 0;
 			break;
 		default:
 			break;

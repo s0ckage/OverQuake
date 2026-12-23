@@ -1015,7 +1015,9 @@ static void SV_ParseFactory(const jsonValue_t* object) {
     }
 
     if (SV_FindFactory(id)) {
-        Com_Printf("^1Factory with id %s already exists.\n^7", id);
+        // Keep the first definition, matching the factory used by "map".
+        Com_DPrintf("Skipping duplicate factory %s\n", id);
+        return;
     }
 
     factory = NULL;
@@ -1108,20 +1110,20 @@ static void SV_LoadFactoriesFromFile(const char* filename) {
 
 void SV_LoadFactories(void) {
     int numFiles, i;
-    char fileList[1024];
-    char filename[128];
-    char* name;
+    char** names;
+    char filename[MAX_OSPATH];
 
     SV_LoadFactoriesFromFile("scripts/factories.txt");
 
-    numFiles = FS_GetFileList("scripts", ".factories", fileList, sizeof(fileList));
-    name = fileList;
+    names = FS_ListFiles("scripts", ".factories", &numFiles);
     for (i = 0; i < numFiles; i++) {
-        int nameLen = strlen(name);
-        Com_sprintf(filename, sizeof(filename), "scripts/%s", name);
+        if (strlen(names[i]) + sizeof("scripts/") > sizeof(filename)) {
+            continue;
+        }
+        Com_sprintf(filename, sizeof(filename), "scripts/%s", names[i]);
         SV_LoadFactoriesFromFile(filename);
-        name += nameLen + 1;
     }
+    FS_FreeFileList(names);
 }
 
 static void SV_FreeFactory(factory_t* factory) {
@@ -1161,6 +1163,10 @@ void SV_ReloadFactories_f(void) {
     }
     sv_numFactories = 0;
     SV_LoadFactories();
+    // An active factory retained across a reload can sit beyond the new end.
+    if (svs.factory && svs.factory >= sv_factories + sv_numFactories) {
+        sv_numFactories = (int)(svs.factory - sv_factories) + 1;
+    }
 }
 
 void SV_ApplyFactory(factory_t* factory) {

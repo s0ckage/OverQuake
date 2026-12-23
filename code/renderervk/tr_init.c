@@ -87,7 +87,7 @@ cvar_t	*r_vbo;
 #endif
 cvar_t	*r_fbo;
 cvar_t	*r_hdr;
-cvar_t *r_oqNatural, *r_oqSoftLightmaps, *r_oqWeaponLight, *r_oqMaterials, *r_oqDirectRaw;
+cvar_t *r_oqNatural, *r_oqSoftLightmaps, *r_oqWeaponLight, *r_oqMaterials, *r_oqNormalMapping, *r_oqSpecularMapping, *r_oqDirectRaw;
 cvar_t	*r_bloom;
 cvar_t	*r_bloom_threshold;
 cvar_t	*r_bloom_intensity;
@@ -1614,6 +1614,8 @@ static void R_Register( void )
     ri.Cvar_SetDescription(r_oqSoftLightmaps,"Baked light smoothing at load. -1 = automatic at high picmip, 0 = off, 1 = full.");
     r_oqWeaponLight = ri.Cvar_Get("r_oqWeaponLight","0.58",CVAR_ARCHIVE);
     RI_Cvar_CheckRange(r_oqWeaponLight,"0","1.5",CV_FLOAT);
+    r_oqNormalMapping = ri.Cvar_Get("r_normalMapping","1",CVAR_ARCHIVE | CVAR_LATCH);
+    r_oqSpecularMapping = ri.Cvar_Get("r_specularMapping","1",CVAR_ARCHIVE | CVAR_LATCH);
     r_oqMaterials = ri.Cvar_Get( "r_oqMaterials", "0", CVAR_ARCHIVE | CVAR_LATCH );
 	r_oqDirectRaw = ri.Cvar_Get( "r_oqDirectRaw", "0", CVAR_LATCH );
 	ri.Cvar_SetDescription( r_oqMaterials, "Use locally available material maps for Vulkan surfaces and weapons." );

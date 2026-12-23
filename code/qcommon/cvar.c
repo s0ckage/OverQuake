@@ -810,7 +810,10 @@ void Cvar_WriteVariables(fileHandle_t f_hw, fileHandle_t f_rep, int clientOnly) 
         if (!Q_stricmp(var->name, "password"))
             continue;
 
-        if (clientOnly) {
+#ifndef DEDICATED
+        if (clientOnly==2 && (!Com_PortableSetting(var->name) || (var->flags & (CVAR_ROM|CVAR_INIT))))continue;
+#endif
+        if (clientOnly==1) {
             if (!(var->flags & CVAR_USERSAVE))
                 continue;
             value = var->latchedString ? var->latchedString : WeaponStored(var,var->string);
@@ -823,6 +826,7 @@ void Cvar_WriteVariables(fileHandle_t f_hw, fileHandle_t f_rep, int clientOnly) 
 
         value = var->factoryString ? var->factoryString : var->latchedString ? var->latchedString : WeaponStored(var,var->string);
 
+        if (clientOnly==2 && strpbrk(value,"\"\r\n"))continue;
         if (strlen(var->name) + strlen(value) + 10 > sizeof(buffer)) {
             Com_Printf(S_COLOR_YELLOW
                        "WARNING: value of variable "

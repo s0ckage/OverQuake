@@ -136,6 +136,9 @@ qboolean com_gameClientRestarting = qfalse;
 char com_errorMessage[MAXPRINTMSG];
 
 void Com_WriteConfig_f(void);
+#ifndef DEDICATED
+static void Com_ExportUserConfig_f(void);
+#endif
 void Com_WriteClientConfig_f(void);
 void CIN_CloseAllVideos(void);
 
@@ -2224,6 +2227,9 @@ void Com_Init(char* commandLine) {
     Cmd_AddCommand("frametimes", Com_FrameTimes_f);
     Cmd_AddCommand("changeVectors", MSG_ReportChangeVectors_f);
     Cmd_AddCommand("writeconfig", Com_WriteConfig_f);
+#ifndef DEDICATED
+    Cmd_AddCommand("exportuserconfig", Com_ExportUserConfig_f);
+#endif
     Cmd_SetCommandCompletionFunc("writeconfig", Cmd_CompleteCfgName);
     Cmd_AddCommand("writeClientConfig", Com_WriteClientConfig_f);
 
@@ -2497,6 +2503,47 @@ void Com_WriteConfig_f(void) {
         Com_WriteConfigToFile(filename);
     }
 }
+
+#ifndef DEDICATED
+/* Portable user profiles contain controls and gameplay settings. Hardware,
+ * provider choices, authentication, local paths and preset slots stay local. */
+qboolean Com_PortableSetting(const char *k) {
+    static const char *const exclude[]={"r_","vid_","vk_","fs_","sys_","sv_","net_","com_",
+        "ova_","oq_","qz_","cl_renderer","cl_avi","cl_ova","cl_oq","activeAction","cl_guid",
+        "cl_cdkey","cg_hudFiles","s_alDevice","s_useOpenAL","s_sdlDev","s_initsound","cl_download"};
+    int i;
+    if(!k || !*k || Q_stristr(k,"password") || Q_stristr(k,"token") || Q_stristr(k,"secret") ||
+        Q_stristr(k,"rcon") || Q_stristr(k,"auth") || Q_stristr(k,"private") || Q_stristr(k,"steamid"))return qfalse;
+    for(i=0;i<ARRAY_LEN(exclude);i++)if(!Q_stricmpn(k,exclude[i],strlen(exclude[i])))return qfalse;
+    for(i=0;i<ARRAY_LEN(gfxOptions);i++)if(!Q_stricmp(k,gfxOptions[i].name))return qfalse;
+    return qtrue;
+}
+
+static void Com_ExportUserConfig_f(void) {
+    char path[MAX_QPATH];
+    fileHandle_t f;
+    const char *name=Cmd_Argc()==1?"userconfig":Cmd_Argv(1);
+    if(Cmd_Argc()>2 || !*name || strlen(name)>sizeof(path)-5 || strstr(name,"..") ||
+       name[strspn(name,"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_-.0123456789")]) {
+        Com_Printf("Usage: exportuserconfig [name]\n");return;
+    }
+    Q_strncpyz(path,name,sizeof(path));
+    COM_DefaultExtension(path,sizeof(path),".cfg");
+    if(strlen(path)<5 || Q_stricmp(path+strlen(path)-4,".cfg") || !Q_stricmp(path,"autoexec.cfg") ||
+       !Q_stricmp(path,"ova-profile.cfg") || !Q_stricmp(path,"q3config.cfg") || !Q_stricmp(path,"qzconfig.cfg") ||
+       !Q_stricmp(path,"repconfig.cfg") || !Q_stricmp(path,"oq-import.cfg") || FS_FileExists(path)) {
+        Com_Printf("Choose a new .cfg name. Existing profiles are preserved.\n");return;
+    }
+    f=FS_FOpenFileWrite(path);
+    if(!f){Com_Printf("Cannot write %s\n",path);return;}
+    FS_Printf(f,"// Personal controls and settings without graphics profiles\n");
+    Key_WriteBindings(f);
+    Cmd_WriteAliases(f);
+    Cvar_WriteVariables(f,f,2);
+    FS_FCloseFile(f);
+    Com_Printf("Exported %s\n",path);
+}
+#endif
 
 void Com_WriteClientConfig_f(void) {
     char filename[MAX_QPATH];

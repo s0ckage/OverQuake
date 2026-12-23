@@ -199,7 +199,9 @@ def profile_edge(uv, opposite, sharpness, ridge, slopes, occlusion):
             along, depth = px * tx + py * ty, px * nx + py * ny
             if along < 0 or along > edge_length or not (0 <= depth < width):
                 continue
-            value = sharpness * (1.0 - depth / width) ** 2
+            # Fade subpixel segments into their neighbours at both ends.
+            taper = min(1.0, (min(along, edge_length-along) + .5) / min(1.5, width))
+            value = sharpness * taper * (1.0 - depth / width) ** 2
             key = row * SIZE + col
             if value > slopes[key][2]:
                 slopes[key] = (nx * value * ridge, ny * value * ridge, value)
@@ -321,8 +323,45 @@ def resample_contact(values, size):
             yield ((1.-u)*values[i+x]+u*values[i+x1])*(1.-v)+((1.-u)*values[j+x]+u*values[j+x1])*v
 
 
-def bake(parts, name, finish):
+def surface_detail(src, image):
+    """Bounded detail from the installed diffuse, in the bake's top-left UV space.
+
+    Work at native resolution before filtering to the material grid. Reject
+    low-frequency lighting and large atlas jumps. Transparent pixels and thin
+    emissive overlays must not emboss the underlying metal.
+    """
+    from io import BytesIO
+    from PIL import Image, ImageFilter
+    entry = src.getinfo(image)
+    require(entry.file_size <= 8 * 1024 * 1024, "Weapon texture too large")
+    with Image.open(BytesIO(src.read(entry))) as im:
+        require(max(im.size) <= 2048, "Unsupported weapon texture dimensions")
+        luminance = im.convert("L")
+        alpha = im.convert("RGBA").getchannel("A").tobytes()
+    smooth = luminance.filter(ImageFilter.GaussianBlur(1.65)).tobytes()
+    w, h = luminance.size
+    source = luminance.tobytes()
+    field = bytearray([128]) * (w*h)
+    for y in range(1,h-1):
+        for i in range(y*w+1, y*w+w-1):
+            nearby = (i-1,i+1,i-w,i+w,i)
+            if min(alpha[k] for k in nearby) < 224:
+                continue
+            jump = max(abs(source[k]-source[i]) for k in nearby)
+            gain = min(1., max(0., (72-jump)/44))
+            field[i] += round(gain * max(-24, min(24, source[i]-smooth[i])))
+    detail = Image.frombytes("L", (w,h), bytes(field))
+    # The diffuse contains painted scuffs and baked highlights. Reusing
+    # them unfiltered as height produces subpixel ridges at grazing angles.
+    if "/shotgun/" in image.lower() or "/railgun/railgun1." in image.lower():
+        detail = detail.filter(ImageFilter.GaussianBlur(1.05))
+    return detail.resize(
+        (SIZE,SIZE), Image.Resampling.BILINEAR).tobytes()
+
+
+def bake(parts, name, finish, detail=None):
     shotgun = "/shotgun/" in name.lower()
+    rail_body = name.lower().endswith("/railgun/railgun1")
     contact = resample_contact(contact_visibility(parts, name), SIZE)
     finishes = [None] * (SIZE * SIZE)
     slopes = [(0, 0, 0)] * (SIZE * SIZE)
@@ -360,10 +399,20 @@ def bake(parts, name, finish):
                 continue
             side_a = dot(n_b, vector(position_a[ia], edge[0]))
             side_b = dot(n_a, vector(position_b[ib], edge[0]))
-            if side_a * side_b <= 0:
+            # One MD3 quantisation step on a long, narrow support triangle
+            # can resemble a sharp bend. Bake only resolved physical lips.
+            if max(abs(side_a), abs(side_b)) < 1.5 or side_a * side_b <= 0:
+                continue
+            # The rail housing has a separate back-cap island and an
+            # animated window. Do not stamp a second specular ridge onto
+            # the already rounded rim of either cut.
+            if rail_body and min(p[2] for p in edge) > 175 and (
+                    max(abs(p[0]+205) for p in edge) <= 12 or
+                    all(170 <= p[0] <= 580 for p in edge)):
                 continue
             ridge = 1 if side_a < 0 else -1
-            strength = min(1.0, sqrt((1.0 - bend) * .55))
+            confidence = min(1., min(abs(side_a), abs(side_b)) / 3.)
+            strength = confidence * min(1.0, sqrt((1.0 - bend) * .55))
             if marked_a:
                 profile_edge(uv_a, ia, strength, ridge, slopes, occlusion)
             if marked_b:
@@ -382,8 +431,15 @@ def bake(parts, name, finish):
             metal += (1-metal)*wear*.34
             reflect += .042*wear
             rough += .22*cavity - .042*wear
-        # Texture-derived relief is added by the renderer at registration.
-        # Keep the geometry term smooth and free of periodic scan lines.
+        # Keep contact AO independent of albedo. Narrow highlights belong
+        # to the machined bevel. Finish variation belongs to the surface.
+        dx = dy = 0.
+        if detail is not None and 0 < slot % SIZE < SIZE-1 and SIZE <= slot < len(detail)-SIZE:
+            dx = (detail[slot-1] - detail[slot+1]) / 128.
+            dy = (detail[slot-SIZE] - detail[slot+SIZE]) / 128.
+            grain = (detail[slot]-128)/24.
+            rough += .085*abs(grain) - .032*grain
+            reflect *= 1. + .16*grain
         exposed = finishes[slot] == "cut"
         metal *= 1. - .24 * cavity
         rough = min(.90, max(.35, rough + (.015 if exposed else .044) - (.14 * cavity if exposed else 0.)))
@@ -393,16 +449,29 @@ def bake(parts, name, finish):
         if shotgun:
             # Grazing angles on the two barrels magnify narrow normal ridges.
             # Broaden the lobe and retain the machined silhouette.
-            rough = max(.55, rough)
-            reflect *= .78
-            relief *= .52
-            metal *= .86
+            rough = max(.64, rough)
+            reflect *= .65
+            relief *= .36
+            metal *= .80
+        elif rail_body:
+            rough = max(.57, rough)
+            reflect *= .80
+            relief *= .67
+        elif "/machinegun/" in name or "/gauntlet/" in name:
+            # Exposed upper rails and blades fill the foreground in first person.
+            rough = max(.56, rough + .13)
+            reflect *= .65
+            relief *= .80
+            metal *= .76
         elif "/rocketl/" in name:
             # Avoid a needle of reflected light on the stamped side plates.
-            rough = max(.51, rough)
-            relief *= .64
+            rough = max(.55, rough)
+            reflect *= .86
+            relief *= .55
         reflect = min(.096, reflect) * (1. - (.16 if exposed else .36) * cavity)
-        nx, ny = nx * relief * .76, ny * relief * .76
+        # The strongest contrast on a chart boundary is usually UV padding.
+        fine = min(.86, relief*3.6) * (1.-.8*min(1.,seam))
+        nx, ny = nx * relief * .76 + dx*fine, ny * relief * .76 + dy*fine
         inv = 1 / sqrt(1 + nx * nx + ny * ny)
         normals.extend((byte(inv), byte(.5 + .5 * ny * inv), byte(.5 + .5 * nx * inv)))
         occluded = (1 - min(.54, cavity * .66)) * (1 - .81*next(contact))
@@ -463,7 +532,7 @@ def build_material(source_path, name, files, image, original, base_model):
                   if not re.search(r"_[12]\.md3$", path)]
         if not models:
             models = [finished_mesh(src, base_model)]
-        channels = bake(models, name, finish)
+        channels = bake(models, name, finish, surface_detail(src, image))
     binding = f"ova-wm-v1:{source.CRC:08x}:{source.file_size}".encode("ascii")
     assets = [(ROOT + weapon + "/" + leaf + ".shader", shader_text(name, image, original, prefix), binding)]
     for suffix, data in channels.items():

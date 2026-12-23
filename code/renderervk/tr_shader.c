@@ -2993,6 +2993,32 @@ static shader_t *FinishShader( void ) {
 				shader.fogCollapse = qtrue;
 			}
 #endif
+            /* Opaque lightmapped world surfaces use the spare sampler slots in
+             * the original draw. Collapsed fog needs set 4, so retain that path. */
+            if (!i && VK_UseMaterialMaps() && !pStage->depthFragment && pStage->numTexBundles==2 &&
+                !(pStage->stateBits & GLS_BLEND_BITS) && !shader.isSky) {
+                int diffuse=pStage->bundle[0].lightmap!=LIGHTMAP_INDEX_NONE ? 1 : 0;
+                const textureBundle_t *bundle=&pStage->bundle[diffuse];
+                const image_t *img=bundle->image[0];
+                if (pStage->bundle[1-diffuse].lightmap!=LIGHTMAP_INDEX_NONE &&
+                    bundle->tcGen==TCGEN_TEXTURE && bundle->numImageAnimations<=1 &&
+                    img && img->oqNormal && img->oqOrmh) {
+                    Vk_Pipeline_Def detail;
+                    vk_get_pipeline_def(pStage->vk_pipeline[0],&detail);
+                    switch(detail.shader_type) {
+                    case TYPE_MULTI_TEXTURE_MUL2_IDENTITY: detail.surfaceDetail=4; break;
+                    case TYPE_MULTI_TEXTURE_MUL2_FIXED_COLOR: detail.surfaceDetail=5; break;
+                    case TYPE_MULTI_TEXTURE_MUL2: detail.surfaceDetail=6; break;
+                    case TYPE_BLEND2_MUL: detail.surfaceDetail=7; break;
+                    default: break;
+                    }
+                    if (detail.surfaceDetail) {
+                        shader.tessFlags|=TESS_VPOS;
+                        pStage->worldFinish=diffuse+1;
+                        pStage->detailPipeline[0]=vk_find_pipeline_ext(0,&detail,qfalse)+1;
+                    }
+                }
+            }
             /* Keep the ordinary stage for fallback, mirrors and forced skins.
              * No new draw, depth state or replacement model is needed. */
             if (!i && !pStage->depthFragment && pStage->bundle[0].image[0] &&

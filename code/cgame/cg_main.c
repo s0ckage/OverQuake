@@ -339,7 +339,7 @@ vmCvar_t cg_levelTimerDirection;
 vmCvar_t cg_lightningImpact;
 vmCvar_t cg_lowAmmoWarningPercentile;
 vmCvar_t cg_lowAmmoWarningSound;
-vmCvar_t cg_muzzleFlash;
+vmCvar_t cg_muzzleFlash, cg_weaponLight, cg_oqArenaDisplays;
 vmCvar_t cg_wallSparks;
 vmCvar_t cg_obituaryRowSize;
 vmCvar_t cg_playerLean;
@@ -792,6 +792,8 @@ static cvarTable_t cvarTable[] = {
     {&cg_lowAmmoWarningPercentile, "cg_lowAmmoWarningPercentile", "0.20", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0.01", "1.00"},
     {&cg_lowAmmoWarningSound, "cg_lowAmmoWarningSound", "1", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "2"},
     {&cg_wallSparks, "cg_wallSparks", "1", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_ARCHIVE, "0", "1"},
+    {&cg_oqArenaDisplays, "cg_oqArenaDisplays", "1", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_ARCHIVE, "0", "1"},
+    {&cg_weaponLight, "cg_weaponLight", "70", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_ARCHIVE, "0", "100"},
     {&cg_muzzleFlash, "cg_muzzleFlash", "1", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "1"},
     {&cg_obituaryRowSize, "cg_obituaryRowSize", "5", CVAR_VM_CREATED | CVAR_REPLICATE | CVAR_ARCHIVE, "0", "5"},
     {&cg_playerLean, "cg_playerLean", "1", CVAR_USERSAVE | CVAR_VM_CREATED | CVAR_ARCHIVE, "0", "1"},
@@ -3618,6 +3620,7 @@ void CG_Init(int serverMessageNum, int serverCommandSequence, int clientNum) {
     CG_LoadingString("graphics");
 
     CG_RegisterGraphics();
+    OQ_InitArenaBoards();
     trap_Cvar_Set("oq_editActive","0");
     CG_RegisterWeaponBlood();
     OQ_InitGibs();

@@ -963,6 +963,8 @@ static void CG_LoadWeapon(int weaponNum) {
             break;
 
         case WP_PLASMAGUN:
+            weaponInfo->missileDlight = 112;
+            MAKERGB(weaponInfo->missileDlightColor, 0.20f, 0.57f, 1.0f);
             weaponInfo->missileTrailFunc = CG_PlasmaTrail;
             weaponInfo->missileSound = trap_S_RegisterSound("sound/weapons/plasma/lasfly.ogg", qfalse);
             MAKERGB(weaponInfo->flashDlightColor, 0.6f, 0.6f, 1.0f);
@@ -1771,15 +1773,8 @@ void CG_AddPlayerWeapon(refEntity_t* parent, playerState_t* ps, centity_t* cent,
 
         if ((!ps || cg_muzzleFlash.integer) &&
             (weapon->flashDlightColor[0] || weapon->flashDlightColor[1] || weapon->flashDlightColor[2])) {
-            float radius;
-            if (weaponNum == WP_ROCKET_LAUNCHER) {
-                float u=(float)(cg.time-cent->muzzleFlashTime)/MUZZLE_FLASH_TIME;
-                if (u<0) u=0;
-                if (u>1) u=1;
-                radius=(ps?150.f:315.f)*(1.f-.45f*u*u*(3.f-2.f*u));
-            } else radius=300+(rand() & 31);
-            CG_AddEffectLight(flash.origin, radius, weapon->flashDlightColor[0],
-                                   weapon->flashDlightColor[1], weapon->flashDlightColor[2]);
+            CG_MuzzleLight(flash.origin,weaponNum,cg.time-cent->muzzleFlashTime,ps!=NULL,
+                1.f,weapon->flashDlightColor);
         }
     }
 }

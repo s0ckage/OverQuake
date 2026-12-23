@@ -1113,6 +1113,7 @@ void CG_EntityEvent(centity_t* cent, vec3_t position) {
             break;
         case EV_FIRE_WEAPON:
             DEBUGNAME("EV_FIRE_WEAPON");
+            CG_ArenaBoardFire(es);
             CG_FireWeapon(cent);
             break;
 
@@ -1201,6 +1202,7 @@ void CG_EntityEvent(centity_t* cent, vec3_t position) {
 
         case EV_GRENADE_BOUNCE:
             DEBUGNAME("EV_GRENADE_BOUNCE");
+            CG_ArenaBoardHit(es->otherEntityNum, position, qfalse);
             if (rand() & 1) {
                 trap_S_StartSound(NULL, es->number, CHAN_AUTO, cgs.media.hgrenb1aSound);
             } else {
@@ -1266,18 +1268,23 @@ void CG_EntityEvent(centity_t* cent, vec3_t position) {
 
         case EV_MISSILE_MISS:
             DEBUGNAME("EV_MISSILE_MISS");
+            if (es->weapon == WP_ROCKET_LAUNCHER || es->weapon == WP_PLASMAGUN || es->weapon == WP_BFG)
+                CG_ArenaBoardHit(es->otherEntityNum, position, qfalse);
             ByteToDir(es->eventParm, dir);
             CG_MissileHitWall(es->weapon, 0, position, dir, IMPACTSOUND_DEFAULT);
             break;
 
         case EV_MISSILE_MISS_METAL:
             DEBUGNAME("EV_MISSILE_MISS_METAL");
+            if (es->weapon == WP_ROCKET_LAUNCHER || es->weapon == WP_PLASMAGUN || es->weapon == WP_BFG)
+                CG_ArenaBoardHit(es->otherEntityNum, position, qfalse);
             ByteToDir(es->eventParm, dir);
             CG_MissileHitWall(es->weapon, 0, position, dir, IMPACTSOUND_METAL);
             break;
 
         case EV_RAILTRAIL:
             DEBUGNAME("EV_RAILTRAIL");
+            if (es->eventParm != 255) CG_ArenaBoardHit(es->clientNum, es->pos.trBase, qtrue);
             cent->currentState.weapon = WP_RAILGUN;
 
             if (!cg_nopredict.integer && !cg.demoPlayback && !cg.renderingThirdPerson &&
@@ -1297,6 +1304,7 @@ void CG_EntityEvent(centity_t* cent, vec3_t position) {
 
         case EV_BULLET_HIT_WALL:
             DEBUGNAME("EV_BULLET_HIT_WALL");
+            CG_ArenaBoardHit(es->otherEntityNum, es->pos.trBase, qtrue);
             ByteToDir(es->eventParm, dir);
             CG_Bullet(es->pos.trBase, es->otherEntityNum, dir, qfalse, ENTITYNUM_WORLD);
             break;

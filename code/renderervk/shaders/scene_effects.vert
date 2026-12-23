@@ -7,38 +7,54 @@ layout(set = 1, binding = 0) uniform sampler2D sceneDepth;
 layout(location = 0) in vec4 projectedLights[SCENE_LAMPS];
 layout(location = 0) out vec2 frag_tex_coord;
 layout(location = 1) flat out uvec4 screenLights[SCENE_LAMPS];
-layout(location = 15) flat out float sunCoverage;
+layout(location = 15) flat out vec2 sunCoverage;
 out gl_PerVertex { vec4 gl_Position; };
 
 float eyeDepth(float raw) {
 	return abs(camera.projectionZ.y) / max(abs(raw + camera.projectionZ.x), 0.000001);
 }
 
-// The projected solar disc and its depth samples are identical for
-// every pixel of this view. Evaluate at the fullscreen vertices instead.
-float solarCoverage() {
-    if (camera.previousView[3].w <= 0.0 ||
-        (((camera.atmosphere >> 16) & 255u) == 0u && ((camera.focusSettings >> 16) & 127u) == 0u))
-        return 0.0;
+// Visibility is constant over the view. Sample at the fullscreen vertices.
+// A narrow bar can hide the lens source while sky on both sides still scatters.
+float skyCoverage(vec2 anchor, vec2 radius, float farDepth, int samples) {
+    float visible = 0.0, weight = 0.0;
+    for (int k = 0; k < samples; ++k) {
+        float a = 2.39996323 * float(k);
+        float r2 = (float(k) + 0.5) / float(samples);
+        vec2 p = anchor + radius * vec2(cos(a), sin(a)) * sqrt(r2);
+        if (any(lessThanEqual(p, vec2(0.0))) || any(greaterThanEqual(p, vec2(1.0))))
+            continue;
+        float w = 1.0 - 0.75 * r2;
+        visible += w * float(textureLod(sceneDepth, p, 0.0).r == farDepth);
+        weight += w;
+    }
+    return visible / max(weight, 0.001);
+}
+
+vec2 solarCoverage() {
+    bool rays = ((camera.atmosphere >> 16) & 255u) != 0u;
+    bool flare = ((camera.focusSettings >> 16) & 127u) != 0u;
+    if (camera.previousView[3].w <= 0.0 || (!rays && !flare))
+        return vec2(0.0);
     vec2 xy = camera.sunDirectionXY;
     float z = sqrt(max(0.0, 1.0 - dot(xy, xy)));
     if (z <= 0.12)
-        return 0.0;
+        return vec2(0.0);
     vec2 uv = xy * camera.lens.xy / z * vec2(1.0, -1.0) * 0.5 + 0.5;
     vec2 texel = 1.0 / vec2(textureSize(sceneColor, 0));
     vec2 margin = min(uv, 1.0 - uv) * vec2(texel.y / texel.x, 1.0);
     if (min(margin.x, margin.y) <= -0.18)
-        return 0.0;
-    vec2 disc = vec2(texel.x / texel.y, 1.0) * 0.019;
+        return vec2(0.0);
+    vec2 aspect = vec2(texel.x / texel.y, 1.0);
+    vec2 disc = aspect * 0.019;
     vec2 anchor = clamp(uv, disc, 1.0 - disc);
     float farDepth = camera.projectionZ.x > 0.0 ? 0.0 : 1.0;
-    float coverage = 0.0;
-    for (int k = 0; k < 64; ++k) {
-        float a = 2.39996323 * float(k);
-        vec2 tap = vec2(cos(a), sin(a)) * sqrt((float(k) + 0.5) / 64.0);
-        coverage += float(textureLod(sceneDepth, anchor + disc * tap, 0.0).r == farDepth);
-    }
-    return coverage / 64.0;
+    vec2 coverage = vec2(0.0);
+    if (rays)
+        coverage.x = skyCoverage(anchor, aspect * 0.105, farDepth, 192);
+    if (flare)
+        coverage.y = skyCoverage(anchor, disc, farDepth, 64);
+    return coverage;
 }
 
 void main() {
@@ -52,31 +68,35 @@ void main() {
 		screenLights[i] = uvec4(0);
 	if ((camera.focusMotion & (1u << 31)) == 0u)
 		return;
-	int count = 0;
-	for (int i = 0; i < SCENE_LAMPS; ++i) {
-		vec3 src = projectedLights[i].xyz;
-		if (projectedLights[i].w <= 0.0)
-			continue;
-		vec2 stepUV = clamp(2.4 / src.z, .003, .016) * vec2(abs(camera.lens.x / camera.lens.y), 1.0);
-		vec3 light = vec3(0.0);
-		float seen = 0.0;
-		const int samples = 48;
-		for (int j = 0; j < samples; ++j) {
-			float angle = 2.39996323 * float(j);
-			vec2 offset = vec2(cos(angle), sin(angle)) * sqrt((float(j)+.5) / float(samples));
-			vec2 p = src.xy + stepUV * offset;
-			float z = eyeDepth(textureLod(sceneDepth, p, 0.0).r);
-			float visible = 1.0 - smoothstep(3.0, max(10.0, .04 * src.z), abs(z - src.z));
-			vec3 c = clamp(textureLod(sceneColor, p, 0.0).rgb, 0.0, 1.3);
-			float weight = visible * smoothstep(.12, .54, dot(c, vec3(.21, .72, .07)));
-			light += weight * c;
-			seen += weight;
-		}
-		// Normalize colour by the visible area. Apply occlusion only once.
-		float coverage = seen * projectedLights[i].w / float(samples);
-		if (coverage > .002) {
-			uint radiance = packUnorm4x8(vec4(light / (1.3 * seen), coverage));
-			screenLights[count++] = uvec4(floatBitsToUint(src), radiance);
-		}
-	}
+    // Keep stable physical candidates through a camera turn. Occluded lamps
+    // cannot evict a whole second row. Fade partial silhouettes only once.
+    int count = 0;
+    for (int i = 0; i < 2 * SCENE_LAMPS; ++i) {
+        vec2 pair = (i & 1) == 0 ? projectedLights[i/2].xy : projectedLights[i/2].zw;
+        if (pair.y <= 0.0) break;
+        vec3 src = vec3(mod(pair.x,4096.0),floor(pair.x/4096.0),pair.y);
+        src.xy /= 4095.0;
+        vec2 stepUV = clamp(1.85 / src.z, .0016, .014) * vec2(abs(camera.lens.x / camera.lens.y), 1.0);
+        vec3 light = vec3(0.0);
+        float seen = 0.0;
+        const int samples = 36;
+        for (int j = 0; j < samples; ++j) {
+            float angle = 2.39996323 * float(j);
+            vec2 offset = vec2(cos(angle),sin(angle))*sqrt((float(j)+.5)/float(samples));
+            vec2 p = src.xy + stepUV*offset;
+            float z = eyeDepth(textureLod(sceneDepth,p,0.0).r);
+            float visible = 1.0-smoothstep(4.0,max(12.0,.035*src.z),abs(z-src.z));
+            vec3 c = clamp(textureLod(sceneColor,p,0.0).rgb,0.0,1.3);
+            float weight = visible*smoothstep(.15,.53,dot(c,vec3(.21,.72,.07)));
+            light += weight*c;
+            seen += weight;
+        }
+        float fade = smoothstep(20.,50.,src.z)*(1.-smoothstep(1400.,1800.,src.z));
+        float coverage = smoothstep(.008,.65,seen/float(samples))*fade;
+        if (coverage > .003) {
+            uint radiance = packUnorm4x8(vec4(light/(1.3*seen),coverage));
+            screenLights[count++] = uvec4(floatBitsToUint(src), radiance);
+            if (count == SCENE_LAMPS) break;
+        }
+    }
 }

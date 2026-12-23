@@ -806,12 +806,37 @@ qboolean FS_IsDemoExt(const char* filename, int namelen) {
 
 extern qboolean com_fullyInitialized;
 
+// Loose Workshop items have an empty gamedir. The normal OS path helper
+// substitutes baseqz in that case. Also accept retail and flat factory layouts,
+// without mounting an extra game directory or exposing configs and modules.
+static const char* FS_LooseGameDir(const directory_t* dir, qboolean factory, int index) {
+	if (!index)
+		return dir->gamedir;
+	if (!factory || dir->gamedir[0])
+		return NULL;
+	if (index == 1)
+		return BASEGAME_DIR_RETAIL;
+	return index == 2 ? "." : NULL;
+}
+
+static FILE* FS_OpenLooseRead(const directory_t* dir, const char* filename) {
+	const char* game;
+	int index = 0;
+	qboolean factory = !dir->gamedir[0] && !Q_stricmpn(filename, "scripts/", 8) &&
+		!strpbrk(filename + 8, "/\\") && FS_IsExt(filename, ".factories", strlen(filename));
+	while ((game = FS_LooseGameDir(dir, factory, index++)) != NULL) {
+		FILE* f = Sys_FOpen(FS_BuildOSPath(dir->path, game, filename), "rb");
+		if (f)
+			return f;
+	}
+	return NULL;
+}
+
 long FS_FOpenFileReadDir(const char* filename, searchpath_t* search, fileHandle_t* file, qboolean uniqueFILE, qboolean unpure) {
 	long hash;
 	pack_t* pak;
 	fileInPack_t* pakFile;
 	directory_t* dir;
-	char* netpath;
 	FILE* filep;
 	int len;
 
@@ -853,8 +878,7 @@ long FS_FOpenFileReadDir(const char* filename, searchpath_t* search, fileHandle_
 		} else if (search->dir) {
 			dir = search->dir;
 
-			netpath = FS_BuildOSPath(dir->path, dir->gamedir, filename);
-			filep = Sys_FOpen(netpath, "rb");
+			filep = FS_OpenLooseRead(dir, filename);
 
 			if (filep) {
 				len = FS_fplength(filep);
@@ -960,8 +984,7 @@ long FS_FOpenFileReadDir(const char* filename, searchpath_t* search, fileHandle_
 
 		dir = search->dir;
 
-		netpath = FS_BuildOSPath(dir->path, dir->gamedir, filename);
-		filep = Sys_FOpen(netpath, "rb");
+		filep = FS_OpenLooseRead(dir, filename);
 
 		if (filep == NULL) {
 			*file = 0;
@@ -2121,11 +2144,15 @@ char** FS_ListFilteredFiles(const char* path, const char* extension, char* filte
 			int numSysFiles;
 			char** sysFiles;
 			char* name;
+			const char* game;
+			int index = 0;
+			qboolean factory;
 
-			if (fs_numServerPaks && !allowNonPureFilesOnDisk) {
+			if (fs_numServerPaks && !allowNonPureFilesOnDisk)
 				continue;
-			} else {
-				netpath = FS_BuildOSPath(search->dir->path, search->dir->gamedir, path);
+			factory = !filter && !Q_stricmp(path, "scripts") && !Q_stricmp(extension, ".factories");
+			while ((game = FS_LooseGameDir(search->dir, factory, index++)) != NULL) {
+				netpath = FS_BuildOSPath(search->dir->path, game, path);
 				sysFiles = Sys_ListFiles(netpath, extension, filter, &numSysFiles, qfalse);
 				for (i = 0; i < numSysFiles; i++) {
 					name = sysFiles[i];
@@ -3249,6 +3276,8 @@ void FS_WorkshopRestart(void) {
 		return;
 	}
 	FS_Restart(fs_checksumFeed);
+	if (com_fullyInitialized)
+		SV_ReloadFactories_f();
 }
 
 typedef struct {

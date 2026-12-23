@@ -1172,6 +1172,8 @@ static void CG_AutoAction(void) {
                                now.tm_min, now.tm_sec));
 }
 
+#include "oq_arena_boards.inc"
+
 void CG_DrawActiveFrame(int serverTime, stereoFrame_t stereoView, qboolean demoPlayback) {
     if (demoPlayback && (serverTime < cg.time || serverTime - cg.time > 1000)) {
         cg.seekSettling = qtrue;
@@ -1252,6 +1254,7 @@ void CG_DrawActiveFrame(int serverTime, stereoFrame_t stereoView, qboolean demoP
     if (!cg.hyperspace) {
         CG_AddPacketEntities();
         CG_AddMarks();
+        OQ_AddArenaBoards();
         CG_AddParticles();
         CG_AddLocalEntities();
     }

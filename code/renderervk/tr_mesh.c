@@ -314,7 +314,10 @@ void R_AddMD3Surfaces( trRefEntity_t *ent ) {
 	fogNum = R_ComputeFogNum( header, ent );
 
 	surface = (md3Surface_t *)( (byte *)header + header->ofsSurfaces );
-	for ( i = 0 ; i < header->numSurfaces ; i++ ) {
+	for ( i = 0 ; i < header->numSurfaces ; i++, surface = (md3Surface_t *)( (byte *)surface + surface->ofsEnd ) ) {
+
+		if ( R_SkipMeshSurface( tr.currentModel->name, surface->name ) )
+			continue;
 
 		if ( ent->e.customShader ) {
 			shader = R_GetShaderByHandle( ent->e.customShader );
@@ -365,6 +368,5 @@ void R_AddMD3Surfaces( trRefEntity_t *ent ) {
 		}
 #endif
 
-		surface = (md3Surface_t *)( (byte *)surface + surface->ofsEnd );
 	}
 }

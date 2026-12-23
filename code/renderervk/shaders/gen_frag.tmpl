@@ -8,7 +8,7 @@
 #define USE_CL1
 #endif
 
-#if defined (USE_FOG) || defined (USE_ENT_COLOR) || defined (MODEL_FINISH)
+#if defined (USE_FOG) || defined (USE_ENT_COLOR) || defined (MODEL_FINISH) || defined(WORLD_FINISH)
 layout(set = 0, binding = 0) uniform UBO {
 	vec4 eyePos;
 #ifdef USE_ENT_COLOR
@@ -108,7 +108,38 @@ float CorrectAlpha(float threshold, float alpha, vec2 tc)
 #endif
 #endif
 
-#ifdef USE_FINISH
+#ifdef WORLD_FINISH
+layout(location=9) in vec3 finishEye;
+layout(set=3,binding=0) uniform sampler2D worldNormal;
+layout(set=4,binding=0) uniform sampler2D worldOrm;
+// Preserve the map's baked illumination. Only the change in normal modifies
+// diffuse response. A broad reflection lobe follows the eye on smooth areas.
+vec3 worldSurface(vec3 base) {
+    vec2 uv=lightColor.z>.5?frag_tex_coord1:frag_tex_coord0;
+    vec3 orm=texture(worldOrm,uv).rgb;
+    vec2 slope=texture(worldNormal,uv).xy*2.-1.;
+    vec3 px=-dFdx(finishEye),py=-dFdy(finishEye);
+    vec3 axis=cross(px,py);
+    vec3 n=axis*inversesqrt(max(1e-18,dot(axis,axis)));
+    if(dot(n,finishEye)<0.) n=-n;
+    vec2 dx=dFdx(uv),dy=dFdy(uv);
+    vec3 t=cross(py,n)*dx.x+cross(n,px)*dy.x;
+    vec3 b=cross(py,n)*dx.y+cross(n,px)*dy.y;
+    vec3 delta=(t*slope.x+b*slope.y)*inversesqrt(max(1e-16,max(dot(t,t),dot(b,b))));
+    vec3 m=normalize(n+1.48*lightColor.x*delta);
+    vec3 v=normalize(finishEye);
+    vec3 key=normalize(vec3(.38,-.42,.82));
+    float wrap=clamp(dot(m-n,key)*.94,-.19,.19);
+    float rough=clamp(orm.g,.25,.96);
+    vec3 reflection=reflect(-v,m);
+    float facing=clamp(dot(m,v),0.,1.);
+    float gloss=(1.-rough)*(.055+.09*orm.b);
+    float highlight=pow(max(0.,dot(reflection,key)),mix(34.,4.,rough));
+    float energy=smoothstep(.025,.28,max(base.r,max(base.g,base.b)));
+    float spec=gloss*(highlight+.38*pow(1.-facing,4.))*energy*lightColor.y;
+    return base*(1.+wrap)*mix(1.,orm.r,.75*lightColor.x)+spec;
+}
+#elif defined(USE_FINISH)
 layout(location=9) in vec3 finishEye;
 #ifdef MUZZLE_FINISH
 layout(location=10) in vec3 sprayPosition;
@@ -206,6 +237,9 @@ vec3 finishSurface(vec3 colour, vec2 uv) {
     vec3 u=cross(py,n)*dx.x+cross(n,px)*dy.x;
     vec3 t=cross(py,n)*dx.y+cross(n,px)*dy.y;
     vec3 perturb=(u*slope.x+t*slope.y)*inversesqrt(max(1e-16,max(dot(u,u),dot(t,t))));
+#ifdef MODEL_FINISH
+    perturb*=lightColor.x;
+#endif
     vec3 surface=normalize(n+perturb);
     vec3 key=normalize(vec3(.38,-.42,.82));
 #if defined(MODEL_FINISH) && !defined(USE_ENT_COLOR)
@@ -232,6 +266,7 @@ vec3 finishSurface(vec3 colour, vec2 uv) {
         float sheen=polish*(.39*band+.14*rim+.08*fresnel)*(.60+3.4*gloss);
         shine+=sheen/(1.+.66*sheen);
     }
+    shine*=lightColor.y;
 #else
     // The unlit deposit still needs to read the bevel under it. Shape the
     // diffuse term with the receiving surface, never a constant red fill.
@@ -590,6 +625,9 @@ void main() {
 #endif
 #endif
 
+#ifdef WORLD_FINISH
+    base.rgb=worldSurface(base.rgb);
+#endif
 #ifdef USE_FOG
 	if ( acff == 1 ) {
 		base.rgb = base.rgb * (1.0 - fog.w);

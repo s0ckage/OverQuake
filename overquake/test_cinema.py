@@ -23,7 +23,7 @@ class Cinema(unittest.TestCase):
         self.assertEqual(rows["r_mapGreyScale"], ["", "", ""])
         for key, value in {
             "r_depthOfFieldStrength": "32",
-            "r_dofFocusDistance": "768",
+            "r_dofFocusDistance": "704",
             "r_dofTransitionDistance": "960",
             "r_vkScreenSpaceReflections": "1",
             "r_screenSpaceReflectionStrength": "76",
@@ -67,15 +67,54 @@ class Cinema(unittest.TestCase):
         for stage in ("vert", "frag"):
             code = (vk / f"shaders/scene_effects.{stage}").read_text()
             self.assertIn("uvec4 screenLights[SCENE_LAMPS]", code)
-            self.assertRegex(code, rf'location\s*=\s*{count+1}\).*float sunCoverage;')
+            self.assertRegex(code, rf'location\s*=\s*{count+1}\).*vec2 sunCoverage;')
+
+    def test_shotgun_laser_hidden_before_skin_override(self):
+        shared = (ROOT / "code/renderercommon/skin_lookup.h").read_text()
+        self.assertIn('"w_shotgun02"', shared)
+        self.assertIn('"/shotgun/shotgun"', shared)
+        for renderer in ('renderergl1', 'renderergl2', 'renderervk'):
+            code = (ROOT / "code" / renderer / "tr_mesh.c").read_text()
+            mesh = code.split("void R_AddMD3Surfaces(", 1)[1]
+            self.assertLess(mesh.index("R_SkipMeshSurface("), mesh.index("ent->e.customShader"))
+
+    def test_partial_sun_occlusion(self):
+        source = (ROOT / "code/renderervk/shaders/scene_effects.vert").read_text()
+        rays = re.search(r"coverage\.x = skyCoverage\(anchor, aspect \* ([.\d]+), farDepth, (\d+)\)", source)
+        disc = re.search(r"vec2 disc = aspect \* ([.\d]+);", source)
+        flare = re.search(r"coverage\.y = skyCoverage\(anchor, disc, farDepth, (\d+)\)", source)
+
+        def visibility(radius, samples, half_width):
+            visible = total = 0
+            for k in range(samples):
+                r2 = (k + .5) / samples
+                x = radius * math.cos(k * 2.39996323) * math.sqrt(r2)
+                weight = 1 - .75 * r2
+                total += weight
+                if abs(x) > half_width:
+                    visible += weight
+            return visible / total
+
+        # Central beam occludes the disc but leaves sky on both sides.
+        radius, count = float(rays[1]), int(rays[2])
+        self.assertEqual(visibility(float(disc[1]), int(flare[1]), .025), 0)
+        self.assertGreater(visibility(radius, count, .025), .45)
+        self.assertLess(visibility(radius, count, .025), .9)
+        self.assertEqual(visibility(radius, count, .15), 0)
 
     def test_barrel_seams(self):
+        for x in (225, 450, 1224):
+            self.assertEqual(lathe_normal("shotgun", (x, -21, 180), (0, .2, .98)), (0, 0, 1))
+        for side in (-1, 1):
+            seam = (0, -24 + side * 197, 202)
+            first = lathe_normal("railgun", seam, (0, side, 0))
+            self.assertIsNotNone(first)
+            self.assertEqual(first, lathe_normal("railgun", seam, (0, side * .98, .2)))
         a = lathe_normal("rocketl", (1600, 146, 154), (0, .93, .36))
         b = lathe_normal("rocketl", (1600, 146, 154), (0, .24, .97))
         self.assertIsNotNone(a)
         self.assertEqual(a, b)
         self.assertAlmostEqual(math.sqrt(sum(x*x for x in a)), 1)
-        self.assertEqual(lathe_normal("shotgun", (950, -21, 180), (0, .2, .98)), (0, 0, 1))
 
 
 if __name__ == "__main__":

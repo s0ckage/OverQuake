@@ -6,7 +6,7 @@
 #define GFX_REQUEST "oq_launcherQuality"
 #define GFX_LAST "oq_lastQuality"
 #define GFX_BACKEND "oq_lastBackend"
-#define GFX_VERSION "4"
+#define GFX_VERSION "5"
 enum { GFX_CUSTOM, GFX_NORMAL, GFX_COMPETITIVE, GFX_CINEMA, GFX_VISIBILITY, GFX_BALANCED };
 enum { GFX_VK=1, GFX_GL2=2, GFX_GL1=4, GFX_ALL=7 };
 typedef struct {
@@ -59,7 +59,7 @@ static const gfxOption_t gfxOptions[] = {
     { "r_vkSSAO", GFX_VK, "0", "1", "1" },
     { "r_vkSunRays", GFX_VK, "0", "1", "1" },
     { "r_depthOfFieldStrength", GFX_VK, "12", "19", "32" },
-    { "r_dofFocusDistance", GFX_VK, "960", "660", "768" },
+    { "r_dofFocusDistance", GFX_VK, "960", "660", "704" },
     { "r_dofTransitionDistance", GFX_VK, "1150", "920", "960" },
     { "r_screenSpaceReflectionStrength", GFX_VK, "32", "42", "76" },
     { "r_ssaoStrength", GFX_VK, "25", "25", "42" },
@@ -93,10 +93,12 @@ static const gfxOption_t gfxOptions[] = {
     { "r_contrast", GFX_GL1|GFX_GL2, "0.9", "1", "1" },
     { "r_bloomBrightThreshold", GFX_GL1|GFX_GL2, "1", "0.25", "0.25" },
     { "r_bloomSceneIntensity", GFX_GL1|GFX_GL2, "0.2", "1", "1" },
-    { "r_oqWeaponLight", GFX_VK, "0", "0.46", "0.52" },
+    { "r_oqWeaponLight", GFX_VK, "0", "0.46", "0.58" },
     { "r_oqNatural", GFX_VK, "0", "1", "1" },
     { "r_oqSoftLightmaps", GFX_VK, "-1", "0", "0" },
     { "r_adaptiveSharpening", GFX_VK, "0", "0", "1" },
+    { "r_normalMapping", GFX_VK, "0", "1", "1" },
+    { "r_specularMapping", GFX_VK, "0", "1", "1" },
 };
 static int Gfx_Backend(void) {
     const cvar_t *renderer=Cvar_Find("cl_renderer");
@@ -226,7 +228,7 @@ static qboolean Gfx_ReadCustom(int path, char *data, int size, const char **valu
     *next++=0;
     if (strcmp(data,va("%u",Gfx_Signature(path,count)))) {
         /* Earlier profiles stored only the prefix. Never shift user values. */
-        static const int savedCounts[]={77,74,71,67,66};
+        static const int savedCounts[]={78,77,74,71,67,66};
         for (i=0;i<ARRAY_LEN(savedCounts);i++) {
             count=savedCounts[i];
             if (!strcmp(data,va("%u",Gfx_Signature(path,count)))) break;

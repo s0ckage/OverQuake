@@ -36,7 +36,7 @@ layout(set = 2, binding = 0) uniform PLAYER_VELOCITY_SAMPLER playerVelocity;
 layout(location = 0) in vec2 frag_tex_coord;
 #ifndef OVA_HALF_DOF_GATHER
 layout(location = 1) flat in uvec4 screenLights[SCENE_LAMPS];
-layout(location = 15) flat in float sunCoverage;
+layout(location = 15) flat in vec2 sunCoverage;
 #endif
 layout(location = 0) out vec4 out_color;
 
@@ -902,7 +902,6 @@ void sceneEffects() {
 	if (screenSource && (rays > 0.0 || flare > 0.0)) {
 		vec2 aspect = vec2(texel.y / texel.x, 1.0);
 		vec3 lampGlow = vec3(0.0);
-		float middle = mix(.62,1.,smoothstep(0.025, 0.14, length((frag_tex_coord - 0.5) * aspect)));
 		for (int source = 0; source < SCENE_LAMPS; ++source) {
 			uvec4 packedLight = screenLights[source];
 			if (packedLight.w == 0u)
@@ -910,38 +909,39 @@ void sceneEffects() {
 			vec4 radiance = unpackUnorm4x8(packedLight.w);
 			vec4 screenLight = vec4(uintBitsToFloat(packedLight.xyz), radiance.a);
 			vec2 ray = screenLight.xy - frag_tex_coord;
-			float radius = length(ray * aspect);
-			if (radius >= 0.17)
-				continue;
-			float edge = min(min(screenLight.x, 1.0 - screenLight.x), min(screenLight.y, 1.0 - screenLight.y));
-			// Stop the glow before the first opaque surface in front of the source.
-			float separation = distance - screenLight.z;
-			float softness = max(12.0, 0.045 * screenLight.z);
-			float geometry = smoothstep(-softness, 0.0, separation);
-			float visibility = screenLight.w * middle * geometry * smoothstep(0.0, 0.065, edge)
-                * (1.0 - smoothstep(.115, .17, radius));
-			if(visibility<.0001) continue;
-            float shaft = 0.0;
-			float cone = 1.0 - smoothstep(0.035, 0.17, radius);
-			if (rays > 0.0 && geometry > 0.0 && cone > 0.0) {
-				vec3 lamp = eyePosition(screenLight.xy, screenLight.z);
-				vec3 air = eyePosition(frag_tex_coord, min(distance, screenLight.z - softness));
-				float lineOfSight = 1.0;
-				for (int i = 1; i <= 3; ++i) {
-					vec3 path = mix(air, lamp, float(i) * 0.25);
-					float clearance = viewDistance(projectedUV(path)) - path.z;
-					lineOfSight = min(lineOfSight, smoothstep(-softness, -softness * 0.25, clearance));
-				}
-				float falloff = 1.0 - smoothstep(48.0, 190.0, length(air - lamp));
-				shaft = 0.32 * lineOfSight * cone * falloff * rays;
-			}
-			float halo = 1.0 - smoothstep(0.012, 0.088, radius);
-			lampGlow += (radiance.rgb * 1.3) * visibility * (shaft + flare * (.26 * halo +
-                .13 * exp(-abs(ray.y)*175. - abs(ray.x)*16.) + .055*exp(-100.*abs(radius-.065))));
+            // Project a local volume instead of painting a fixed screen-space disc.
+            float radius = length(ray * aspect);
+            float extent = clamp(34.0 * abs(camera.lens.y) / screenLight.z, .023, .132);
+            if (radius >= extent) continue;
+            float edge = min(min(screenLight.x,1.-screenLight.x),min(screenLight.y,1.-screenLight.y));
+            float softness = clamp(.025 * screenLight.z, 6., 18.);
+            float visibility = screenLight.w * smoothstep(0., .025, edge)
+                * smoothstep(-softness, 0., distance - screenLight.z);
+            if (visibility < .0001) continue;
+            float t = radius / extent;
+            float scatter = 0.;
+            if (rays > 0.) {
+                vec3 lamp = eyePosition(screenLight.xy, screenLight.z);
+                vec3 sight = normalize(eyePosition(frag_tex_coord, 1.));
+                // Closest point on the visible ray, clipped to opaque geometry.
+                vec3 air = sight * min(dot(sight,lamp), distance / max(.01,sight.z));
+                vec3 offset = lamp-air;
+                float clear = 1.;
+                for (int i = 1; i <= 3; ++i) {
+                    vec3 path = air + offset * (.25 * float(i));
+                    float gap = viewDistance(projectedUV(path)) - path.z;
+                    clear = min(clear,smoothstep(-softness, -.2 * softness, gap));
+                }
+                scatter = .16 * rays * clear / (1. + dot(offset,offset) / 470.);
+            }
+            float core = .28 * exp(-240. * t*t);
+            float bloom = .105 * exp(-12. * t*t);
+            float veil = (1. - smoothstep(.48,1.,t)) * visibility;
+            lampGlow += radiance.rgb * 1.3 * veil * (scatter + flare * (core + bloom));
 		}
 		out_color.rgb += lampGlow / (1.0 + 2.0 * max(lampGlow.r, max(lampGlow.g, lampGlow.b)));
 	}
-	if (sunCoverage > 0.0) {
+	if (any(greaterThan(sunCoverage, vec2(0.0)))) {
 		vec2 sunUV = projectedUV(sunDirection);
 		vec2 ray = sunUV - frag_tex_coord;
 		vec2 aspect = vec2(texel.y / texel.x, 1.0);
@@ -950,26 +950,25 @@ void sceneEffects() {
 		if (cone > 0.0 || flare > 0.0) {
             vec2 margin = min(sunUV, 1.0 - sunUV) * aspect;
             float edge = min(margin.x, margin.y);
-            float aperture = smoothstep(-.18,.045,edge) *
-                smoothstep(.12,.36,sunDirection.z) *
-                smoothstep(0.,1.,sunCoverage);
+            float viewFade = smoothstep(-.18,.045,edge) * smoothstep(.12,.36,sunDirection.z);
+            float shaftAperture = viewFade * smoothstep(0.,1.,sunCoverage.x);
+            float flareAperture = viewFade * smoothstep(0.,1.,sunCoverage.y) * smoothstep(-.025,.065,edge);
 			uint packedSun = uint(camera.previousView[3].w);
 			vec3 sunRadiance = vec3(packedSun & 255u, (packedSun >> 8) & 255u,
 				(packedSun >> 16) & 255u) / 255.0;
 			float farMask = smoothstep(192.0, 384.0, distance);
             float skyEdge = skyRim(frag_tex_coord, texel);
             float shafts = mix(smoothstep(256.0, 960.0, distance), skyEdge, .34);
-            if (rays > 0.0 && aperture > 0.0 && cone > 0.0 && shafts > 0.0) {
+            if (rays > 0.0 && shaftAperture > 0.0 && cone > 0.0 && shafts > 0.0) {
 				float openSky = sunShaftVisibility(frag_tex_coord, ray);
 				// Normalize the Henyey-Greenstein lobe to unit forward response.
 				float angle = clamp(dot(normalize(eyePosition(frag_tex_coord, distance)), sunDirection), -1.0, 1.0);
 				float lobe = inversesqrt(1.3025 - 1.10 * angle);
 				float forwardScatter = 0.091125 * lobe * lobe * lobe;
-				out_color.rgb += sunRadiance * (0.67 * rays * aperture * cone * openSky)
+				out_color.rgb += sunRadiance * (0.67 * rays * shaftAperture * cone * openSky)
 					* (0.50 + 0.50 * forwardScatter) * shafts;
 			}
-			if (flare > 0.0 && aperture > 0.0) {
-                aperture *= smoothstep(-.025,.065,edge);
+			if (flare > 0.0 && flareAperture > 0.0) {
 				vec2 lensAxis = (sunUV - 0.5) * aspect;
 				vec2 pixel = (frag_tex_coord - 0.5) * aspect;
 				float halo = 1.0 - smoothstep(0.0, 0.12, radiusFromSun);
@@ -979,7 +978,7 @@ void sceneEffects() {
 				out_color.rgb += sunRadiance * (.28 * halo + vec3(.08,.135,.18)*ghost +
                     vec3(.14,.08,.035)*exp(-120.*abs(length(pixel+lensAxis*1.24)-.037)) +
                     vec3(.14,.16,.21)*exp(-abs(ray.y)*141.-abs(ray.x)*10.))
-					* flare * aperture * edge * aimFade * mix(farMask, skyEdge, .25);
+					* flare * flareAperture * edge * aimFade * mix(farMask, skyEdge, .25);
 			}
 		}
 	}

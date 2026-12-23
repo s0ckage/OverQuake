@@ -174,7 +174,7 @@ The desktop preview uses an isolated SDL context and a GLSL 1.20 lighting pass w
 
 ## Cinema and material controls
 
-Keep the positional Custom slots stable. The empty map greyscale entry reserves its old index. Named profiles leave manual greyscale unchanged. Cinema uses a 768 unit focus distance, a 960 unit transition and strength 32. Its screen reflection strength is 76. Normal keeps the scene in focus. Screen reflections depend on visible ray hits. Material response and weapon highlights can remain visible even when no reflected object is on screen.
+Keep the positional Custom slots stable. The empty map greyscale entry reserves its old index. Named profiles leave manual greyscale unchanged. Cinema uses a 704 unit focus distance, a 960 unit transition and strength 32. Its screen reflection strength is 76. Normal keeps the scene in focus. Screen reflections depend on visible ray hits. Material response and weapon highlights can remain visible even when no reflected object is on screen.
 
 The Vulkan HUD must resolve a fresh texture binding when switching from the scene to a solid drawing primitive. First person model parts share a camera light sample. Keep the analytic shoulder normals continuous across the barrel seam when regenerating local weapon caches. Gameplay and view offsets remain independent.
 
@@ -191,3 +191,93 @@ The private HQ generator shares normals at the root, outer ridge and front of bo
 The fallback generator filters luminance in two separable passes with periodic borders before measuring slopes. The normal and height use the same signal. Metal has a lower tilt limit. High-frequency residuals reduce gloss within a small bounded range. The fallback preserves the original packing for each renderer and the unfiltered model path.
 
 During material loading, small opaque JPEG metal floors with dense single-pixel contrast receive a wrapped grain filter on the upload copy. There is no per-frame pass. The original files and separately authored material channels stay intact.
+
+## 1.1.0 Windows test
+
+Vulkan Cinema requests model LOD bias -2, FP16, r_oqMaterials, r_normalMapping
+and r_specularMapping. Static world surfaces can use authored or derived
+material response. r_oqWeaponLight defaults to 0.58 in Cinema.
+
+Cinema uses a 704 unit focus distance. The Vulkan scene pass projects up to 28
+lamp candidates and allocates up to 14 visible lights after the visibility test.
+Depth and edge coverage soften the glow. This is a bounded approximation.
+The cg_weaponLight control scales projectile and muzzle illumination from 0 to
+100, with a default of 70. The renderer dynamic light switch remains the master.
+
+Local weapon preparation merges normals on matching planar UV cuts, preserves
+the radial normal field and separates vents and end caps. The stock rocket fin
+joins the barrel on a shared field. The launcher omits the QL shotgun laser
+from turntable views. In-game firing and the stock laser remain independent.
+Rebuild the local material cache on recipe changes. Never ship its contents.
+
+In the desktop and in-game player editors the model control opens a grid of
+installed main portraits for the current role. Selecting a tile closes the
+grid. Skin controls and arrow navigation remain separate. Desktop server
+headings reverse the sort direction and compare population and ping numerically.
+The offline Cvar Guide uses a static index of built-in names and short help.
+Names defined later by scripts, servers or mods are outside the index.
+
+cg_oqArenaDisplays enables local score and match pages on supported arena
+surfaces. A local hit advances only the selected panel until the next hit
+or map load. Use only public match data and the local player's own statistics.
+The server protocol and external server content remain unchanged. No OVA
+replay stream is available here. The atlas uses the packaged Barlow font.
+
+### Score display and editor preview
+
+OverQuake uses two local score pages. The first shows the match score, the
+second the viewed player's score. No video, recording, remote camera or
+OpenVampArena replay protocol runs on these panels. A local impact changes
+only the hit surface. The public Quake Live snapshot cannot supply the
+authoritative replay ranges consumed by the OpenVampArena client.
+
+Use the rederived local weapon meshes together with their matching material
+channels. Keep original glow UVs on the two plasma apertures. The independent
+desktop preloads previews and audition assets off the Tk thread. Its root
+and transient editors use the application emblem. Guide entries can include
+a second German line and are searchable by either description.
+
+### Personal settings and launcher navigation
+
+My profiles stores renderer-specific snapshots in graphics/{VK,GL1,GL2}.
+Loading previews a snapshot. Applying it writes the Custom slot using the
+engine table order and signature. Keep the editor tables in sync with the
+renderer options. The HUD editor keeps its file chooser in the File menu.
+Named profile selection and deletion are separate from Load and Save.
+
+Input owns named scripts and chat binds. The editor queues changes until
+Input is saved. launcher-binds.json associates names, definitions and the
+previous binding. Switching off a binding only restores the previous action
+when the managed action is still present. The editor checks obvious errors
+and warns about unknowns without executing user commands. Weapon CFG uses
+the engine's per-weapon allowlist. Cvar help and hover hints use cvars.json.
+
+The launcher import filters CFG commands and leaves graphics profiles in
+place. Direct console exec keeps native semantics. exportuserconfig writes
+binds, aliases and portable archived values to a new CFG. Treat scripts
+in an export as user data and review them before sharing.
+
+The controls-only import converts supported static command sequences to
+bindings and keeps paired press and release actions. Live display panels
+remain limited to the two local score views.
+
+The launcher passes the resolved language to the editor and updater. The
+offline guide stores the English line followed by DE, FR, IT and ES lines.
+Display and hover select one line. Search accepts all languages. The editor
+keeps the original command strings, file names and HUD keys across languages.
+Older help text includes local machine translations prepared using OPUS-MT.
+No translation model, online translator or new runtime dependency is required.
+
+## Windows display and local assets
+
+The launcher keeps the user's chosen resolution and refresh. At native resolution the client preserves desktop timing when refresh is automatic or matches the active display. A failed mode request goes to the existing windowed recovery path. The engine does not write a replacement preference.
+
+The renderer file callback treats the 2019 pack 13 aggregate shader as a compatibility case. For that exact filename and length the temporary renderer buffer drops conflicting definitions for core effects, ammo and the flag material. Package bytes, search rules and other callers are unchanged. All three renderers omit the QL shotgun laser mesh before applying skins or outlines. Local weapon preparation v10 changes barrel normals, the plasma rim and surface response. Source assets stay local.
+
+Vulkan samples the sky around the sun separately for broad scattering and the small lens source. Directional coverage is shared across the view. Thin occluders can block the lens without switching off all scattering. Plasma projectiles carry cyan dynamic light under the weapon light control.
+
+Update startup reports recovery failures separately from ordinary background check failures. Update checks ignore out-of-range version components before integer conversion.
+
+SDL uses desktop fullscreen on Windows for a matching timing. Other exclusive requests require the specified dimensions and, when set, rounded refresh. Workshop discovery includes loose scripts/*.factories from supported game directories. Only factory files get this additional lookup. The idle server refreshes its factory list after a workshop restart. An active match keeps its existing factory.
+
+The 1.1.0 score displays consume existing client score data. They do not request OVA highlight streams. The local Workshop factory list is independent of the display and renderer state.

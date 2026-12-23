@@ -241,7 +241,8 @@ static qboolean ST_VideoSuppressed(const char *key) {
         if (!Q_stricmp(key,"r_ext_multisample")) return ST_PendingInt("r_oqScene")!=0;
         if (ST_SceneSwitch(key) || !Q_stricmp(key,"r_colorGrade") || !Q_stricmp(key,"r_oqContactShadows"))
             return !ST_PendingInt("r_oqScene");
-        if (!Q_stricmp(key,"r_oqMaterials")) return ST_PendingInt("r_hdr")!=2;
+        if (!Q_stricmp(key,"r_normalMapping") || !Q_stricmp(key,"r_specularMapping"))
+            return !ST_PendingInt("r_oqMaterials") || ST_PendingInt("r_hdr")!=2;
     } else if (st.backend==2) {
         if (!Q_stricmp(key,"r_ssao")) return !ST_PendingInt("r_postProcess") || !ST_PendingInt("r_depthPrepass");
         if (!Q_stricmp(key,"r_drawSunRays")) return !ST_PendingInt("r_postProcess");
@@ -1823,6 +1824,34 @@ static void ST_DrawModelChooser(void) {
     const char* skin = "default";
     qhandle_t body;
 
+    if (!skins) {
+        static const char *const labels[] = {"Clear", "Cancel"};
+        static const int hits[] = {ST_HIT_MODELCLEAR, ST_HIT_MODELCANCEL};
+        int k, cols, best = 1, count = 0, indices[ST_NUM_MODELS];
+        float size = 0, nameH = SM_Len(22), usable = c.h - SM_WEB_BUTTON_H - SM_Len(12);
+        for (k = 0; k < ST_NUM_MODELS; ++k) {
+            if (ST_IconFor(k, "default")) indices[count++] = k;
+        }
+        for (cols = 1; cols <= count; ++cols) {
+            float side = MIN(c.w / cols, usable / ((count + cols - 1) / cols) - nameH);
+            if (side > size) { size = side; best = cols; }
+        }
+        for (k = 0; k < count; ++k) {
+            int id = indices[k], inRow = MIN(best, count - k / best * best);
+            float x = c.x + SM_Center(c.w, size * inRow) + (k % best) * size;
+            float top = c.y + (k / best) * (size + nameH);
+            float gap = SM_Len(3);
+            int font = 14;
+            while (font > 9 && SM_Advance(FONT_SANS,font,stModels[id].name,-1)>size) --font;
+            SM_Pic(x+gap,top+gap,size-2*gap,size-2*gap,ST_IconFor(id,"default"),NULL);
+            if (id == st.pickModel || SM_Over(ST_HIT_MODELITEM,id))
+                SM_Border(x,top,size,size,SM_LenBorder(2),strYellow,NULL);
+            SM_Centered(x+size*.5f,SM_Baseline(FONT_SANS,font,top+size,nameH),font,smText,stModels[id].name,qfalse);
+            SM_Hit(x,top,size,size+nameH,ST_HIT_MODELITEM,id,NULL);
+        }
+        ST_DrawActions(&c,clear?2:1,labels+!clear,hits+!clear);
+        return;
+    }
     ST_DrawIcons(c.x, c.y, listW, ST_NUM_MODELS, st.pickModel, qtrue, -1, ST_HIT_MODELITEM);
     ST_DialogTitle(paneX, c.y, paneW, picked->name, qfalse);
     if (skins) {
@@ -2546,6 +2575,7 @@ static void ST_Click(void) {
                     st.pickSkin = 0;
                 }
                 st.pickModel = index;
+                if (stCvars[st.model].widget == ST_MODEL) ST_ConfirmChooser();
                 break;
             case ST_HIT_SKINITEM:
                 st.pickSkin = index;

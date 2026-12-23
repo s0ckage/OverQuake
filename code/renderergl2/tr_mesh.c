@@ -266,7 +266,10 @@ void R_AddMD3Surfaces(trRefEntity_t* ent) {
     cubemapIndex = R_CubemapForPoint(ent->e.origin);
 
     surface = model->surfaces;
-    for (i = 0; i < model->numSurfaces; i++) {
+    for (i = 0; i < model->numSurfaces; i++, surface++) {
+        if ( R_SkipMeshSurface( tr.currentModel->name, surface->name ) )
+            continue;
+
         if (ent->e.customShader) {
             shader = R_GetShaderByHandle(ent->e.customShader);
         } else if (ent->e.customSkin > 0 && ent->e.customSkin < tr.numSkins) {
@@ -301,6 +304,5 @@ void R_AddMD3Surfaces(trRefEntity_t* ent) {
             R_AddDrawSurf(drawSurf, shader, fogNum, qfalse, qfalse, cubemapIndex);
         }
 
-        surface++;
     }
 }

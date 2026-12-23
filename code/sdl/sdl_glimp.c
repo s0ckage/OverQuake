@@ -369,27 +369,50 @@ static void GLimp_PlaceWindow(qboolean center) {
 }
 
 static qboolean GLimp_ApplyFullscreen(int fullscreen) {
-    if (fullscreen == 1) {
+    if (fullscreen) {
         SDL_DisplayMode mode;
         SDL_DisplayID display = SDL_GetDisplayForWindow(SDL_window);
+        const SDL_DisplayMode *desktop, *selected = NULL;
+        const int hz = ri.Cvar_VariableIntegerValue("r_displayRefresh");
 
         if (!display)
             display = SDL_GetPrimaryDisplay();
+        desktop = SDL_GetDesktopDisplayMode(display);
 
-        if (!SDL_GetClosestFullscreenDisplayMode(display, glConfig.vidWidth, glConfig.vidHeight,
-                                                 (float)ri.Cvar_VariableIntegerValue("r_displayRefresh"), false, &mode)) {
-            ri.Printf(PRINT_DEVELOPER, "SDL_GetClosestFullscreenDisplayMode failed: %s\n", SDL_GetError());
-            return qfalse;
+#ifdef _WIN32
+        // Use the active timing (including fractional refresh) without retraining
+        // the display link. Keep r_fullscreen intact for later mode changes.
+        if (fullscreen == 1 && desktop && desktop->w == glConfig.vidWidth &&
+            desktop->h == glConfig.vidHeight && (!hz || hz == (int)(desktop->refresh_rate + 0.5f))) {
+            ri.Printf(PRINT_ALL, "Fullscreen using desktop timing %dx%d @ %.2f Hz\n",
+                      desktop->w, desktop->h, desktop->refresh_rate);
+            fullscreen = 2;
+        }
+#endif
+        if (fullscreen == 1) {
+            if (!SDL_GetClosestFullscreenDisplayMode(display, glConfig.vidWidth, glConfig.vidHeight,
+                                                     (float)hz, false, &mode)) {
+                ri.Printf(PRINT_DEVELOPER, "SDL_GetClosestFullscreenDisplayMode failed: %s\n", SDL_GetError());
+                return qfalse;
+            }
+#ifdef _WIN32
+            if (mode.w != glConfig.vidWidth || mode.h != glConfig.vidHeight ||
+                (hz && hz != (int)(mode.refresh_rate + 0.5f))) {
+                ri.Printf(PRINT_DEVELOPER, "No exact fullscreen mode for %dx%d @ %d Hz\n",
+                          glConfig.vidWidth, glConfig.vidHeight, hz);
+                return qfalse;
+            }
+#endif
+            selected = &mode;
         }
 
-        if (!SDL_SetWindowFullscreenMode(SDL_window, &mode)) {
+        if (!SDL_SetWindowFullscreenMode(SDL_window, selected)) {
             ri.Printf(PRINT_DEVELOPER, "SDL_SetWindowFullscreenMode failed: %s\n", SDL_GetError());
             return qfalse;
         }
-
-        glConfig.displayFrequency = (int)(mode.refresh_rate + 0.5f);
-    } else if (fullscreen) {
-        SDL_SetWindowFullscreenMode(SDL_window, NULL);
+        if (!selected)
+            selected = desktop;
+        glConfig.displayFrequency = selected ? (int)(selected->refresh_rate + 0.5f) : 0;
     }
 
     if (!SDL_SetWindowFullscreen(SDL_window, fullscreen ? true : false)) {

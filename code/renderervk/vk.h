@@ -177,7 +177,7 @@ typedef enum {
 
 typedef struct {
 	Vk_Shader_Type shader_type;
-	unsigned int surfaceDetail; /* 1 wet decal, 2 textured model, 3 forward spray */
+	unsigned int surfaceDetail; /* 1 wet decal, 2 textured model, 3 forward spray, 4..7 lightmapped world */
 	unsigned int state_bits;
 	cullType_t face_culling;
 	qboolean polygon_offset;
@@ -477,7 +477,7 @@ typedef struct {
 	struct {
 		struct {
 			VkShaderModule gen[3][2][2][2];
-			VkShaderModule finish[3][2];
+			VkShaderModule finish[7][2];
 			VkShaderModule ident1[2][2][2];
 			VkShaderModule fixed[2][2][2];
 			VkShaderModule light[2];
@@ -485,7 +485,7 @@ typedef struct {
 		struct {
 			VkShaderModule gen0_df;
 			VkShaderModule gen[3][2][2];
-			VkShaderModule finish[3][2];
+			VkShaderModule finish[7][2];
 			VkShaderModule ident1[2][2];
 			VkShaderModule fixed[2][2];
 			VkShaderModule ent[1][2];
