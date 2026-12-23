@@ -761,6 +761,8 @@ def bevel_charts(charts, max_vertices=4095, max_faces=8191, *, width=BEVEL_WIDTH
     in each original plane. UVs and smooth barrel normals remain local to the
     face. Never move a tag, extrapolate an end cap or bridge a gap.
     """
+    if not width:
+        return charts
     out = []
     for h, buf, faces in charts:
         src = list(VERTEX.iter_unpack(buf[h[10]:h[11]]))
@@ -926,6 +928,14 @@ def rocket_fin_normal(p, face):
 def lathe_normal(weapon, p, face):
     """Analytic barrel field, independent of a UV cut or a long diagonal."""
     x, y, z = p
+    if weapon == "rocketl" and 530 <= x <= 1765 and abs(face[0]) < .42:
+        # The raised centre rib and the surrounding tube have different axes.
+        # Preserve the break at the shoulder, sharing normals along each rail.
+        y0 = y + 16 + .0055*x
+        if abs(y0) <= 26 and 308 <= z <= 323 and face[2] > .18:
+            return unit((.0055*y0, y0, z-288))
+        if 54 <= abs(y0) <= 62 and 258 <= z <= 265 and face[2] > .36:
+            return unit((.003, math.copysign(.48,y0), .88))
     if weapon == "shotgun" and 225 <= x <= 1230 and abs(y+21) <= 2 and 176 <= z <= 183 and face[2] > .8:
         # The shallow groove between the barrels is one continuous trough.
         return (0., 0., 1.)
@@ -993,6 +1003,73 @@ def rocket_crown(chart):
             parts.extend(((b,k,c),(k,a,c)))
         result.extend(parts)
     return repack_surface(h,buf,verts,uv,result)
+
+
+def grenade_panels(charts):
+    """Keep the two stock sleeves flush and isolate the perforated side plate."""
+    result=[]
+    for h, buf, faces in charts:
+        pts=list(VERTEX.iter_unpack(buf[h[10]:h[11]]))
+        uv=list(UV.iter_unpack(buf[h[9]:h[10]]))
+        # The rear cover has its own end cap. Do not bevel the interface
+        # with the barrel. It otherwise exposes a hairline of the cap.
+        if len(pts)<60:
+            result.append((h,buf,faces))
+            continue
+        mesh=[]
+        cuts={}
+        def cut(i,j,z):
+            a,b=sorted((i,j))
+            key=(a,b,z)
+            if key not in cuts:
+                x,y=pts[a],pts[b]
+                f=(z-x[2])/(y[2]-x[2])
+                def mix(u,v):
+                    return tuple(l+(r-l)*f for l,r in zip(u,v))
+                pt=tuple(round(t) for t in mix(x[:3],y[:3]))
+                code=encode_normal(unit(mix(normal(x[3]),normal(y[3]))))
+                cuts[key]=len(pts)
+                pts.append((*pt,code))
+                uv.append(mix(uv[a],uv[b]))
+            return cuts[key]
+        for tri in faces:
+            if not all(98<=abs(pts[k][1])<=148 and pts[k][0]>=55 and
+                       103<=uv[k][0]*256<=253 and 52<=uv[k][1]*256<=129 for k in tri):
+                mesh.append(tri)
+                continue
+            poly=list(tri)
+            for z in (218,171,126,82,42):
+                high=[];low=[]
+                for i,j in zip(poly,poly[1:]+poly[:1]):
+                    a,b=pts[i][2]-z,pts[j][2]-z
+                    if a>=0:high.append(i)
+                    if a<=0:low.append(i)
+                    if a*b<0:
+                        k=cut(i,j,z)
+                        high.append(k);low.append(k)
+                mesh.extend((high[0],high[i],high[i+1]) for i in range(1,len(high)-1))
+                poly=low
+            mesh.extend((poly[0],poly[i],poly[i+1]) for i in range(1,len(poly)-1))
+        for i,(x,y,z,_) in enumerate(pts):
+            u,v=uv[i][0]*256,uv[i][1]*256
+            if 145<=u<=253 and 2<=v<=128.5 and not (156<u<183 and 37.5<v<39.5) and x>=253 and abs(u-(146+(x-253)*.212))<3.0:
+                # The slot lips are painted at discrete atlas boundaries.
+                # Pin them exactly and leave the narrow inner returns alone.
+                u={253:146.8,298:157.,340:166.,380:174.,423:183.}.get(x,183.+(x-423)*.209 if x>423 else u)
+                if 53<=v<=128.5 and 98<=abs(y)<=148:
+                    # Compress just the hole rows in elevation. Keep both
+                    # borders pinned, and keep the adjacent strap straight.
+                    v=84.+(119-z-(3 if y<0 else 0))*.2115
+                    w=min(1.,max(0.,(v-57.)/8.),max(0.,(128.-v)/24.))
+                    v+=w*max(-9.,min(9.,(v-79.)*.82))
+                uv[i]=(u/256,v/256)
+        result.append(repack_surface(h,buf,pts,uv,mesh))
+    return result
+
+
+def plate_width(weapon):
+    # Keep the long feed rail straight and leave room for the vent returns.
+    return {"machinegun": 2.25, "grenadel": 0., "rocketl": 4.0}.get(weapon, BEVEL_WIDTH)
 
 
 def weapon_charts(model, weapon):
@@ -1069,7 +1146,7 @@ def weapon_charts(model, weapon):
         raw = (SURFACE.pack(*meta) + b''.join(FACE.pack(*t) for t in tris) +
                buf[h[8]:h[8]+68*h[4]] + b''.join(uv) + b''.join(points))
         charts.append((meta, raw, tris))
-    return charts
+    return grenade_panels(charts) if weapon=="grenadel" and model.surfaces[0][0][5]==307 else charts
 
 
 def refine_weapon(charts, weapon, second=False):
@@ -1152,7 +1229,7 @@ def local_weapon_hq(model, weapon):
     charts, _ = refine_weapon(weapon_charts(model, weapon), weapon)
     if weapon == "plasma":
         charts, _ = refine_weapon(charts, weapon, second=True)
-    return bevel_model(model, charts, BEVEL_WIDTH, 9)
+    return bevel_model(model, charts, plate_width(weapon), 9)
 
 
 def bevel_model(model, charts, width, min_span):

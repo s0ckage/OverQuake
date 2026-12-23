@@ -945,8 +945,11 @@ void sceneEffects() {
     // Trace up to the frame boundary. The depth mask breaks the shafts at roof beams.
     if (rays > 0. && sunCoverage.z > 0. && distance > 80. && !isSkyDepth(centerDepth)) {
         vec2 uv = frag_tex_coord;
-        float opening = smoothstep(0.,.055,sunCoverage.z)*(1.-smoothstep(.48,.96,sunCoverage.z));
-        float fade = smoothstep(80.,440.,distance) * exp(-3.6*uv.y*uv.y);
+        // Wide skylines should not light the whole arena like a shaft.
+        // Preserve narrow apertures, fading scattered light below the lintel.
+        float openSkyFade = 1.-.96*smoothstep(.105,.44,sunCoverage.z);
+        float opening = smoothstep(0.,.055,sunCoverage.z)*openSkyFade;
+        float fade = smoothstep(80.,440.,distance) * exp(-4.6*uv.y*uv.y);
         float weight = fade*opening*(1.-smoothstep(.18,.75,sunCoverage.x));
         if (weight > .001) {
             vec2 axis=vec2(.5+.32*sunDirection.x,-.58)-uv;
@@ -974,7 +977,7 @@ void sceneEffects() {
                     }
                     coverage+=(edge-center)*(1.-smoothstep(-1.,1.,.5*(lo+hi)));
                 }
-                sky+=coverage*smoothstep(0.,.075,y)*smoothstep(0.,.036,travel)*exp(-2.6*travel);
+                sky+=coverage*smoothstep(0.,.075,y)*smoothstep(0.,.036,travel)*exp(-3.2*travel);
             }
             float beam=1.-exp(-sky*(8.*stepY/max(.1,uv.y)));
             out_color.rgb+=vec3(1.,.88,.71)*(.24*rays*weight*beam);
@@ -990,7 +993,8 @@ void sceneEffects() {
             vec2 margin = min(sunUV, 1.0 - sunUV) * aspect;
             float edge = min(margin.x, margin.y);
             float viewFade = smoothstep(-.18,.045,edge) * smoothstep(.12,.36,sunDirection.z);
-            float shaftAperture = viewFade * smoothstep(0.,1.,sunCoverage.x);
+            float shaftAperture = viewFade * smoothstep(0.,1.,sunCoverage.x)
+                * (1.-.72*smoothstep(.22,.72,sunCoverage.z));
             float flareAperture = viewFade * smoothstep(0.,1.,sunCoverage.y) * smoothstep(-.025,.065,edge);
 			uint packedSun = uint(camera.previousView[3].w);
 			vec3 sunRadiance = vec3(packedSun & 255u, (packedSun >> 8) & 255u,

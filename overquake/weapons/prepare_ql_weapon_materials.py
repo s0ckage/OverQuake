@@ -418,6 +418,10 @@ def bake(parts, name, finish, detail=None):
             if marked_b:
                 profile_edge(uv_b, ib, strength, ridge, slopes, occlusion)
 
+    # Stock UVs are expressed on a 256-unit atlas. Resolve the broad
+    # painted seams independently from the filtered fine grain.
+    machine = "/machinegun/" in name
+    launcher = "/grenadel/" in name
     normals, specular, packed, ambient = bytearray(), bytearray(), bytearray(), bytearray()
     def byte(value):
         return round(255 * min(1, max(0, value)))
@@ -438,6 +442,13 @@ def bake(parts, name, finish, detail=None):
             dx = (detail[slot-1] - detail[slot+1]) / 128.
             dy = (detail[slot-SIZE] - detail[slot+SIZE]) / 128.
             grain = (detail[slot]-128)/24.
+            if machine or launcher:
+                # Broad shallow scuffs survive minification better than sharp
+                # single-texel pits. Never emboss the underlying colour.
+                dx *= 1.42
+                dy *= 1.42
+                rough += .045*grain
+                reflect *= 1.-.19*grain
             rough += .085*abs(grain) - .032*grain
             reflect *= 1. + .16*grain
         exposed = finishes[slot] == "cut"
@@ -459,15 +470,63 @@ def bake(parts, name, finish, detail=None):
             relief *= .67
         elif "/machinegun/" in name or "/gauntlet/" in name:
             # Exposed upper rails and blades fill the foreground in first person.
-            rough = max(.56, rough + .13)
+            if "/machinegun/" in name:
+                # Matte oxidised barrel, tighter reflection on the raised rail.
+                rail = (slot//SIZE)<SIZE*.17
+                rough = max(.46 if rail else .59,rough+(.035 if rail else .12))
+                reflect *= 1.23 if rail else .85
+                relief *= 1.28
+                x, y = ((slot%SIZE+.5)*256/SIZE, (slot//SIZE+.5)*256/SIZE)
+                if 40 < x < 252 and 1 < y < 17:
+                    # Ground rail edges and the central plate joint.
+                    inset = min(y-1.,17.-y)
+                    edge = max(0.,1.-abs(inset-.94)/.94)
+                    ny += (.88 if y<9 else -.88)*edge
+                    dx += .36*max(0.,1.-abs(abs(x-129.5)-1.)/1.2)*(1 if x<129.5 else -1)
+                    metal += (1-metal)*edge*.27
+                    rough -= .058*edge
+                elif 45 < y < 90:
+                    # Temper the painted light stripe along the cylindrical shroud.
+                    rough = max(.59,rough)
+                    metal *= .88
+                    reflect *= .82
+            else:
+                rough = max(.56, rough + .13)
             reflect *= .65
             relief *= .80
             metal *= .76
         elif "/rocketl/" in name:
             # Avoid a needle of reflected light on the stamped side plates.
-            rough = max(.55, rough)
-            reflect *= .86
-            relief *= .55
+            rough = max(.425, rough-.07)
+            reflect *= 1.32
+            relief *= 1.02
+            metal += .23*(1.-metal)
+        elif "/grenadel/" in name:
+            # The top straps use the same atlas as the perforated casing.
+            # Use a narrow satin bevel and a recessed, matte bore.
+            x, y = ((slot%SIZE+.5)*256/SIZE, (slot//SIZE+.5)*256/SIZE)
+            if 145 <= x <= 251 and 2 <= y <= 55:
+                dist = min(abs(x-216),abs(x-236))
+                bevel = max(0.,1.-abs(dist-1.15)/1.25)
+                nx += (.64 if x<226 else -.64)*bevel
+                reflect *= 1.+.38*bevel
+                rough = max(.40,rough-.13*bevel)
+                metal += .29*(1.-metal)*bevel
+                cavity = min(cavity,.10) if dist<2.5 else cavity
+            if 154 < x < 216 and 62 < y < 98:
+                row = min(2,max(0,round((y-68)/11.5)))
+                cy = 68.+row*11.5
+                cx = 166.-(6.5 if row==1 else 0.)
+                cx += 13.*round((x-cx)/13.)
+                radius = hypot(x-cx,y-cy)
+                if cx<213 and radius<4.8:
+                    lip = max(0.,1.-abs(radius-3.05)/1.55)
+                    scale = -lip*1.85/max(radius,.5)
+                    nx += (x-cx)*scale
+                    ny += (y-cy)*scale
+                    cavity = max(cavity,min(.83,max(0.,(3.3-radius)*.37)))
+                    rough = min(.88,rough+.23*cavity-.08*lip)
+                    reflect *= 1.+.4*lip-.58*cavity
         reflect = min(.096, reflect) * (1. - (.16 if exposed else .36) * cavity)
         # The strongest contrast on a chart boundary is usually UV padding.
         fine = min(.86, relief*3.6) * (1.-.8*min(1.,seam))
