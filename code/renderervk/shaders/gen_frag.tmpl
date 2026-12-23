@@ -201,6 +201,16 @@ float metalBand(vec2 uv,vec2 frequency) {
     float b=mix(metalCell(cell+vec2(0,1)),metalCell(cell+vec2(1,1)),f.x);
     return mix(a,b,f.y)*(1.-smoothstep(.32,1.,area));
 }
+// Long side plates can occupy only a few texels in the skin. Anchor
+// brushed grooves to the barrel itself, even on stretched UV islands.
+vec2 machinedSurface(vec3 pos) {
+    vec2 side=pos.xy+vec2(.17,.64)*pos.z;
+    vec2 top=pos.xz+vec2(-.23,.51)*pos.y;
+    float grooves=.65*metalBand(side,vec2(2.4,13.))+.65*metalBand(top,vec2(2.4,13.));
+    float pits=metalBand(top,vec2(9.2,8.1));
+    float scuff=metalBand(side.yx,vec2(5.8,4.3));
+    return vec2(grooves+.35*scuff,.68*pits-.36*scuff);
+}
 vec2 metalGrain(vec2 uv) {
     float broad=metalBand(uv,vec2(37.,43.));
     float brushed=metalBand(uv,vec2(173.,31.));
@@ -258,6 +268,15 @@ vec3 finishSurface(vec3 colour, vec2 uv) {
     float gloss=coat.z;
     float rough=coat.w;
 #endif
+#ifdef MODEL_FINISH
+    vec2 tooling=.4*metalGrain(uv)+machinedSurface(eyePos.xyz-finishEye);
+    float metalMask=mix(1.,.38,smoothstep(.10,.35,chroma))*step(.5,lightPos.w)*clamp(lightColor.x,0.,1.)*(.58+.42*smoothstep(.005,.065,gloss));
+    float wear=dot(tooling,vec2(.75,.55))*metalMask;
+    slope+=.155*tooling*metalMask;
+    rough=clamp(rough+.24*wear,.24,1.);
+    gloss*=1.-.50*wear;
+    colour*=1.+.26*wear;
+#endif
     vec3 u=cross(py,n)*dx.x+cross(n,px)*dy.x;
     vec3 t=cross(py,n)*dx.y+cross(n,px)*dy.y;
     vec3 perturb=(u*slope.x+t*slope.y)*inversesqrt(max(1e-16,max(dot(u,u),dot(t,t))));
@@ -265,13 +284,6 @@ vec3 finishSurface(vec3 colour, vec2 uv) {
     perturb*=lightColor.x;
 #endif
 #ifdef MODEL_FINISH
-    vec2 tooling=metalGrain(uv);
-    float metalMask=smoothstep(.005,.065,gloss);
-    float wear=dot(tooling,vec2(.75,.55))*metalMask;
-    slope+=.17*tooling*metalMask;
-    rough=clamp(rough+.21*wear,.24,1.);
-    gloss*=1.-.41*wear;
-    colour*=1.+.14*wear;
     // Integrate subpixel relief into roughness. Keep resolved grooves intact.
     vec2 sizePx=vec2(textureSize(texture0,0));
     float spanPx=max(length(dx*sizePx),length(dy*sizePx));
@@ -305,10 +317,10 @@ vec3 finishSurface(vec3 colour, vec2 uv) {
         float band=pow(max(0.,dot(reflection,key)),mix(14.,2.,width));
         float rim=smoothstep(.1,.95,dot(surface,key));
         float polish=(1.-rough)*(.26+.88*orm.b)*orm.r;
-        float sheen=polish*(.38*band+.105*rim+.065*fresnel)*(.60+3.4*gloss);
+        float sheen=polish*(.43*band+.10*rim+.065*fresnel)*(.60+3.4*gloss);
         shine+=sheen/(1.+.66*sheen);
     }
-    shine*=lightColor.y;
+    shine*=lightColor.y*(1.-.045*step(.5,lightPos.w)-.29*wear);
 #else
     // The unlit deposit still needs to read the bevel under it. Shape the
     // diffuse term with the receiving surface, never a constant red fill.
