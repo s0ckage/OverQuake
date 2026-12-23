@@ -134,8 +134,8 @@ def check_audio_inputs(root):
 
 def archive_name(platform, role):
     suffix = ".zip" if platform == "Windows" else ".tar.gz"
-    # 1.1.0 discovers the transition package by its literal -Update suffix.
-    tail = "" if not client.OVA and role == "Update" and client.VERSION > (1, 1, 1) else "-" + role
+    # Legacy clients require -Update on the currently authorized release.
+    tail = "-" + role
     return f"{PROJECT}-v{VERSION}-{platform}-x64{tail}{suffix}"
 
 

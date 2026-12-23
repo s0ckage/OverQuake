@@ -231,4 +231,4 @@ Compare each platform's engine, three renderer modules and matching qzbin with i
 
 ## 1.1.1
 
-Check all five presets against the desktop table. Verify activation from Competitive and a saved zero-strength profile. Use the short GitHub label with the legacy -Update filename for 1.1.1. Starting with 1.1.2 use the shorter client filename. Check both forms in the updater tests.
+Check all five presets against the desktop table. Verify activation from Competitive and a saved zero-strength profile. Use the short GitHub label with the legacy -Update filename for 1.1.1. Keep -Update in each future client filename and omit it only in the GitHub display label. Older launchers reject a previous release once the signed policy advances. Check both forms in the updater tests.
