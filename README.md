@@ -10,7 +10,7 @@ OverQuake follows Quake Zero's approach to client-side rendering with additional
 
 [OverQuake source and installation](https://github.com/s0ckage/OverQuake) | [OpenVampArena](https://github.com/s0ckage/OpenVampArena) (standalone game)
 
-Optional Quake Live Workshop items include [Weapons](https://steamcommunity.com/sharedfiles/filedetails/?id=3860461630) and [Two Tone Flesh (Gibs)](https://steamcommunity.com/sharedfiles/filedetails/?id=3860922386) (public listing pending).
+Optional Steam Workshop items for Quake Live include [Weapons](https://steamcommunity.com/sharedfiles/filedetails/?id=3860461630) and [Two Tone Gibs](https://steamcommunity.com/sharedfiles/filedetails/?id=3860993420).
 
 ## Install
 

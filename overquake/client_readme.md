@@ -6,7 +6,7 @@
 
 OverQuake follows Quake Zero's approach to client-side rendering with additional visibility safeguards. In regular matches lightning beams retain their shader opacity, explosion materials marked `nopicmip` keep their detail, and player outlines respect depth and skip invisible players. These measures do not establish exact visual parity with Quake Live.
 
-Optional Quake Live Workshop items include [Weapons](https://steamcommunity.com/sharedfiles/filedetails/?id=3860461630) and [Two Tone Flesh (Gibs)](https://steamcommunity.com/sharedfiles/filedetails/?id=3860922386) (public listing pending).
+Optional Steam Workshop items for Quake Live include [Weapons](https://steamcommunity.com/sharedfiles/filedetails/?id=3860461630) and [Two Tone Gibs](https://steamcommunity.com/sharedfiles/filedetails/?id=3860993420).
 
 Run OverQuake.exe on Windows. On Linux install SDL3, Python 3.11 or later, Tk, Pillow and Zenity, then run ./install.sh --verify and ./install.sh from the extracted folder. Keep Steam running. Use QL_PATH for a custom game library containing baseq3/pak00.pk3.
 
