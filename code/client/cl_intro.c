@@ -217,10 +217,27 @@ void CL_IntroDraw(void) {
     // Do not advance video or audio during the launcher handoff, before
     // the game window can present frames. Discard the last startup delta.
     if (intro.warm) {
+        unsigned elapsed = (unsigned)Sys_Milliseconds() - intro.warmStart;
         SDL_Window *active = SDL_GetKeyboardFocus();
+        // The launcher can retain keyboard focus even though the game is
+        // already visible. Never raise a window or alter audio/input focus.
+        if (!active && !intro.held[0] && elapsed >= 750u) {
+            int count = 0, i;
+            SDL_Window **windows = SDL_GetWindows(&count);
+            for (i = 0; windows && i < count; ++i) {
+                int w, h;
+                if (!(SDL_GetWindowFlags(windows[i]) & (SDL_WINDOW_HIDDEN | SDL_WINDOW_MINIMIZED)) &&
+                    SDL_GetWindowSizeInPixels(windows[i], &w, &h) &&
+                    w == cls.glconfig.vidWidth && h == cls.glconfig.vidHeight) {
+                    active = windows[i];
+                    break;
+                }
+            }
+            SDL_free(windows);
+        }
         // Windows may keep focus on the launcher. Never leave the menu
         // covered indefinitely or block a pending connect in that case.
-        if ((unsigned)Sys_Milliseconds() - intro.warmStart >= (intro.held[0] ? 1500u : 6000u)) {
+        if (elapsed >= (intro.held[0] ? 1500u : 6000u)) {
             Com_DPrintf("Intro: window handoff timed out, revealing menu\n");
             Intro_End();
             Intro_Release();

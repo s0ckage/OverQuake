@@ -23,6 +23,8 @@ class ReleaseTests(unittest.TestCase):
         intro=(root/'code/client/cl_intro.c').read_text()
         self.assertIn("intro.held[0] ? 1500u : 6000u",intro)
         self.assertIn("!intro.warm || key == K_ESCAPE",intro)
+        self.assertIn("SDL_GetWindows(&count)",intro)
+        self.assertIn("w == cls.glconfig.vidWidth && h == cls.glconfig.vidHeight",intro)
 
     def test_distribution_filenames(self):
         for platform, ext in (("Windows", ".zip"), ("Linux", ".tar.gz")):
