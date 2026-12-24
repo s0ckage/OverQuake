@@ -228,7 +228,9 @@ static void OQ_FilterLightmap(byte *tile, int stride) {
     static const int weights[7]={1,6,15,20,15,6,1};
     int x,y,j,k;
     byte row[LIGHTMAP_SIZE][3];
-    if(!tr.localMaterials)return;
+    // Online, filter only the high-picmip bake. Keep black samples,
+    // atlas boundaries and the server-controlled texture level intact.
+    if(!tr.localMaterials && r_picmip->integer<6)return;
     if(mix<0)mix=Com_Clamp(0,1,(r_picmip->integer-2)*.25f)*.92f;
     if(mix>0){
         // A QL lightmap page packs unrelated walls tightly together. Never
@@ -268,6 +270,8 @@ static void OQ_FilterLightmap(byte *tile, int stride) {
             }
         }
     }
+    // Exposure, desaturation and lifted shadows stay local.
+    if(!tr.localMaterials)return;
     if(natural>0 || mix>0)for(y=0;y<LIGHTMAP_SIZE;y++)for(x=0;x<LIGHTMAP_SIZE;x++){
         byte *p=tile+4*(y*stride+x);
         float lum=.2126f*p[0]+.7152f*p[1]+.0722f*p[2];

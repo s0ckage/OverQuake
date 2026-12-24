@@ -12,6 +12,17 @@ from prepare_local_hq import lathe_normal, rocket_fin_normal
 
 
 class Cinema(unittest.TestCase):
+    def test_competitive_lightmaps(self):
+        profiles = (ROOT / "code/qcommon/graphics_profiles.def").read_text()
+        self.assertIn('"r_picmip", GFX_ALL, "16", "0", "2"',profiles)
+        self.assertIn('"r_oqSoftLightmaps", GFX_VK, "-1"',profiles)
+        bsp = (ROOT / "code/renderervk/tr_bsp.c").read_text()
+        self.assertIn("if(!tr.localMaterials && r_picmip->integer<6)return;",bsp)
+        gate = bsp.index("if(!tr.localMaterials)return;")
+        self.assertLess(bsp.index("LM_ClaimChart("),gate)
+        self.assertLess(gate,bsp.index("if(natural>0 || mix>0)"))
+        self.assertIn("!(p[0]|p[1]|p[2])",bsp)
+
     def test_stock_vent_backing(self):
         from unittest.mock import patch
         from types import SimpleNamespace

@@ -23,7 +23,7 @@ import urllib.request
 import zipfile
 
 PROJECT = "OverQuake"
-VERSION = (1, 1, 6)
+VERSION = (1, 1, 7)
 OVA = PROJECT == "OpenVampArena"
 WINDOWS = os.name == "nt"
 ROOT = Path(__file__).resolve().parents[1]

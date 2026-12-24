@@ -1,4 +1,4 @@
-# OverQuake 1.1.6
+# OverQuake 1.1.7
 
 Competitive FPS client and replay editor for Quake Live.
 

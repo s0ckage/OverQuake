@@ -334,3 +334,5 @@ Check all six named presets and Custom with a fresh profile. Compare the same Ca
 
 
 Check Vulkan Cinema with r_lodbias -2 and SSR 94 on Campgrounds and Overkill. Check both sides and the first-person view of the stock rocket. Keep the vent backing local, preserving animation and material groups. Verify saved server searches on restart and preserve personal profiles. Keep QL server restrictions and FXAA. Do not import arena-specific weapon effects.
+
+Competitive must request r_picmip 16 and automatic r_oqSoftLightmaps -1 on Vulkan. Confirm on Campgrounds. For remote maps allow only chart-bounded smoothing at effective picmip 6 or higher. Keep black texels, exposure, material restrictions and server limits intact. Check imports with a conflicting texture setting and custom controls.
