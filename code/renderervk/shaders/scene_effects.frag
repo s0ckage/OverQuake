@@ -993,21 +993,23 @@ void sceneEffects() {
         vec2 uv = frag_tex_coord;
         // Wide skylines should not light the whole arena like a shaft.
         // Preserve narrow apertures, fading scattered light below the lintel.
-        float openSkyFade = 1.-.96*smoothstep(.105,.44,sunCoverage.z);
+        float openSkyFade = 1.-.55*smoothstep(.105,.56,sunCoverage.z);
         float opening = smoothstep(0.,.038,sunCoverage.z)*openSkyFade;
-        float fade = smoothstep(80.,440.,distance) * exp(-4.6*uv.y*uv.y);
+        float fade = smoothstep(80.,440.,distance) * exp(-2.7*uv.y*uv.y);
         float weight = fade*opening*(1.-sunCoverage.x);
         // Below half a display level, even a fully open beam is invisible.
-        float peak = .24*rays*weight;
+        float peak = .067*rays*weight;
         if (peak > .0019 && !isSkyDepth(centerDepth)) {
-            vec2 axis=vec2(.5+.32*sunDirection.x,-.58)-uv;
+            vec2 axis=vec2(0.,-1.);
+            if (abs(camera.reflectionView.y)>.25)
+                axis.x=camera.reflectionView.x*texel.x/(texel.y*abs(camera.reflectionView.y));
             // Integrate the visible aperture in two dimensions. Endpoints
             // cannot bracket a roof with several openings. Stratify along
             // the shaft and use a low-discrepancy transverse sequence.
             float span=min(.60,uv.y);
             float stepY=span/24.;
             float extinction=8.*stepY/max(.1,uv.y);
-            float spread=mix(.15,.32,smoothstep(80.,440.,distance));
+            float spread=mix(.08,.16,smoothstep(80.,440.,distance));
             float tailScale=max(.012,peak);
             float saturated=log(tailScale/.0015)/extinction;
             vec2 slope=axis/axis.y;

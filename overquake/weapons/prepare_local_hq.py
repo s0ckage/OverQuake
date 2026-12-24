@@ -911,15 +911,22 @@ def rocket_vent_liner(raw):
     tris = list(faces)
     # Stay beneath the original silhouette. Extend under both lips so a
     # grazing ray cannot see the world through the open bore of the model.
-    arc = ((-160,145),(-146,185),(-104,219),(-52,243),(-20,291),
-           (0,298),(20,291),(52,243),(104,219),(146,185),(160,145))
+    # Continue the tube under both lips, keeping the original recessed edge.
+    # At grazing angles a deep return exposes only the dark end cap.
+    # Follow the two actual muzzle ribs with a three-unit inset (MD3).
+    arc = ((-171,151),(-148,193),(-108,232),(-58,257),(-23,308),
+           (0,317),(23,308),(58,257),(108,232),(148,193),(171,151))
     x0, x1 = 1452,1676
     start = len(verts)
     for i,(y,z) in enumerate(arc):
         n = encode_normal(unit((0., y, z-89)))
         for x in (x0,x1):
             verts.append((x,round(y-16-.0055*x),z,n))
-            uv.append(((119.+(x-x0)*.19)/256.,(36.+abs(y)*.115)/256.))
+            # Project onto the adjacent barrel chart instead of sampling
+            # an unrelated dark strip. Both sides mirror around the crown.
+            u = 151. + (x-x0)*(37./(x1-x0))
+            v = (1.,5.5,14.9,24.4,34.1,42.5)[abs(i-5)]
+            uv.append((u/256.,v/256.))
         if i:
             a = start+2*i-2
             tris.extend(((a,a+2,a+1),(a+1,a+2,a+3)))
@@ -1608,7 +1615,7 @@ def prepare(installation, profile, models, *, cache_dir=None, report=lambda *_: 
                           "authored_sha256": sha256(override[0]).hexdigest() if override else None}
 
                 if stock == "models/weapons2/rocketl/rocketl.md3" and override is None:
-                    inputs["topology"] = "weapon-rims-v13"
+                    inputs["topology"] = "weapon-rims-v14"
 
                 guard_animation = stock == "models/players/keel/lower.md3"
                 if guard_animation:
@@ -1626,9 +1633,11 @@ def prepare(installation, profile, models, *, cache_dir=None, report=lambda *_: 
             require(source_identity(source_path) == identity, "Local source changed during export")
 
         def previous_inputs(inputs):
-            if inputs["topology"] == "weapon-rims-v13":
+            if inputs["topology"] == "weapon-rims-v14":
                 return
-            # Only the stock rocket changed. Reuse other verified entries.
+            # Reuse verified non-rocket geometry across the liner UV correction.
+            yield {**inputs, "generator": {**inputs["generator"], Path(__file__).name:
+                "0005c67d540ba780b8bacf12d78b8c52032b1ab3e241c025087483ea55faccca"}}
             yield {**inputs, "generator": {**inputs["generator"], Path(__file__).name:
                 "2e9cc8320525c0edd42933546bdaaab22098b1586bffa9171b48eb7bcec4646f"}}
             yield {**inputs, "generator": {**inputs["generator"], Path(__file__).name:

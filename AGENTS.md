@@ -22,3 +22,7 @@ Before delivery, test the first start, key input, tooltip expiry and modal windo
 Check Vulkan Cinema with r_lodbias -2 and SSR 94 on Campgrounds and Overkill. Check both sides and the first-person view of the stock rocket. Keep the vent backing local, preserving animation and material groups. Verify saved server searches on restart and preserve personal profiles. Keep QL server restrictions and FXAA. Do not import arena-specific weapon effects.
 
 Competitive must request r_picmip 16 and automatic r_oqSoftLightmaps -1 on Vulkan. Confirm on Campgrounds. For remote maps allow only chart-bounded smoothing at effective picmip 6 or higher. Keep black texels, exposure, material restrictions and server limits intact. Check imports with a conflicting texture setting and custom controls.
+
+Check both rocket recesses against the adjacent barrel UVs. Apply Vulkan map chroma correction at final colour upload for cached and ordinary walls, excluding protected textures. Preserve texture alpha and separate model materials.
+
+Verify Campgrounds roof pitch changes in motion and both sides of the local rocket vent. Keep detached sky glare out of the diffuse fallback. Keep weapon effects classic. Do not include OpenVampArena weapon emitters or local game assets.

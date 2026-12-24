@@ -12,6 +12,12 @@ from prepare_local_hq import lathe_normal, rocket_fin_normal
 
 
 class Cinema(unittest.TestCase):
+    def test_projected_skylight(self):
+        shader=(ROOT/"code/renderervk/shaders/scene_effects.frag").read_text()
+        self.assertIn("camera.reflectionView.x*texel.x",shader)
+        self.assertIn(".067*rays*weight",shader)
+        self.assertNotIn(".32*sunDirection.x,-.58",shader)
+
     def test_competitive_lightmaps(self):
         profiles = (ROOT / "code/qcommon/graphics_profiles.def").read_text()
         self.assertIn('"r_picmip", GFX_ALL, "16", "0", "2"',profiles)
@@ -38,6 +44,11 @@ class Cinema(unittest.TestCase):
             self.assertRaises(StopIteration,gen.rocket_vent_liner,blob)
             points = rep.call_args.args[2][1:]
             self.assertEqual(len(points),22)
+            uv = rep.call_args.args[3]
+            self.assertEqual(uv[:2],uv[-2:])
+            self.assertAlmostEqual(uv[10][1]*256,1.)
+            self.assertTrue(150 < uv[10][0]*256 < 152)
+            self.assertTrue(187 < uv[11][0]*256 < 189)
             self.assertEqual(len(rep.call_args.args[4]),20)
             self.assertEqual({p[0] for p in points},{1452,1676})
             self.assertLess(points[0][1],-150)
