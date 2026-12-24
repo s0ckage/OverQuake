@@ -13,6 +13,23 @@ import update_client as trust
 
 
 class ReleaseTests(unittest.TestCase):
+    def test_startup_version(self):
+        root = Path(__file__).resolve().parents[1]
+        version = release.VERSION
+        header=(root/'code/qcommon/q_shared.h').read_text()
+        self.assertIn(' "OverQuake v'+version+'"',header)
+        self.assertIn('#define PRODUCT_VERSION "'+version+'"',header)
+        self.assertIn('/overquake/'+version+'"',(root/'overquake/install-linux.sh').read_text())
+        intro=(root/'code/client/cl_intro.c').read_text()
+        self.assertIn("intro.held[0] ? 1500u : 6000u",intro)
+        self.assertIn("!intro.warm || key == K_ESCAPE",intro)
+
+    def test_distribution_filenames(self):
+        for platform, ext in (("Windows", ".zip"), ("Linux", ".tar.gz")):
+            stem = f"{release.PROJECT}-v{release.VERSION}-{platform}-x64"
+            self.assertEqual(release.archive_name(platform, "Update"), stem + ext)
+            self.assertEqual(release.archive_name(platform, "Dedicated"), stem + "-Dedicated" + ext)
+
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)

@@ -12,6 +12,22 @@ from prepare_local_hq import lathe_normal, rocket_fin_normal
 
 
 class Cinema(unittest.TestCase):
+    def test_tube_chart_join(self):
+        from unittest.mock import patch
+        from types import SimpleNamespace
+        import prepare_local_hq as gen
+        for sign in (-1,1):
+            points = [(535, sign*177-19, 46, gen.encode_normal((0,sign*.99,-.10))),
+                      (535, sign*177-19, 46, gen.encode_normal((0,sign*.89,-.45))),
+                      (535, sign*177-19, 46, gen.encode_normal((1,0,0)))]
+            blob = b"".join(gen.VERTEX.pack(*v) for v in points)
+            model = SimpleNamespace(header=[0]*11,surfaces=[([0]*11+[len(blob)],blob,[])])
+            with patch.object(gen,"load_model",return_value=model):
+                out = list(gen.VERTEX.iter_unpack(gen.rocket_lower_tube(blob)))
+            self.assertEqual(out[0],out[1])
+            self.assertEqual(out[2],points[2])
+            self.assertEqual([v[:3] for v in out],[v[:3] for v in points])
+
     def test_grating_and_filter_limits(self):
         scene = (ROOT / "code/renderervk/shaders/scene_effects.frag").read_text()
         count = int(re.search(r"float stepY=span/(\d+)\.", scene)[1])
@@ -19,7 +35,9 @@ class Cinema(unittest.TestCase):
         self.assertIn("smoothstep(vec2(.008),vec2(.036),stepZ)", scene)
         self.assertIn("filterScattering(occlusion,distance)", scene)
         # Multiple bars inside the aperture with both edges and centre clear.
-        for phase in (.25, .75):
+        self.assertIn("float phase=(lane+.25+",scene)
+        self.assertIn("smoothstep(0.,.038,sunCoverage.z)",scene)
+        for phase in (.125, .375, .625, .875):
             blocked = 0
             for j in range(count):
                 u = 2*((j*.61803399+.5+.36*(phase-.5)) % 1)-1
@@ -132,20 +150,24 @@ class Cinema(unittest.TestCase):
                 if len(fields) in (6, 7, 8):
                     rows[fields[0]] = fields[1:7]
         self.assertEqual(rows["r_mapGreyScale"], [""] * 5)
+        self.assertEqual(rows["r_ext_multisample"][-1], "0")
+        for key in ("r_vkSSAO","r_vkSunRays","r_flares","r_vkDepthOfField","r_vkScreenSpaceReflections"):
+            self.assertEqual(rows[key][0], "0")
+            self.assertEqual(rows[key][-1], "1")
         for key, value in {
-            "r_depthOfFieldStrength": "26",
+            "r_depthOfFieldStrength": "45",
             "r_motionBlurStrength": "16",
-            "r_dofFocusDistance": "780",
-            "r_dofTransitionDistance": "1280",
+            "r_dofFocusDistance": "540",
+            "r_dofTransitionDistance": "760",
             "r_vkScreenSpaceReflections": "1",
-            "r_screenSpaceReflectionStrength": "56",
+            "r_screenSpaceReflectionStrength": "78",
             "r_colorGrade": "4",
             "r_oqFXAA": "1",
-            "r_flareStrength": "48",
+            "r_flareStrength": "60",
             "r_vkSSAO": "1",
-            "r_ssaoStrength": "62",
+            "r_ssaoStrength": "70",
             "r_cinemaStrength": "100",
-            "r_sunRayStrength": "54",
+            "r_sunRayStrength": "66",
             "r_oqWeaponLight": "0.68",
             "r_adaptiveSharpening": "1",
             "r_lodbias": "-2",

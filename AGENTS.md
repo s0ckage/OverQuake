@@ -11,3 +11,9 @@ Build jobs may prepare unsigned artifacts only. Test with disposable keys and is
 ## Independent desktop
 
 Do not introduce launcher source, assets or third-party code from the former launcher into the distribution. Treat the desktop, GPL engine and GPL utilities as independent programs. Review LAUNCHER.md before changing any interface and keep its compatibility tests current.
+
+## Client archive names
+
+Ship one full client archive per platform named PROJECT-vVERSION-PLATFORM-x64.zip (Windows) or PROJECT-vVERSION-PLATFORM-x64.tar.gz (Linux). Never append -Update, even with a shorter display label. Keep the internal Update role and legacy filename recognition. Run test_release.py and test_update_client.py before signing.
+
+Before delivery, test the first start, key input, tooltip expiry and modal windows in isolated profiles. Block input only during actual work. Keep the game HUD free of version labels, including when an older profile sets cg_drawVersion. Retain version diagnostics in the console. Vulkan Cinema uses FXAA without MSAA. Check ambient occlusion, reflections, depth of field and the sun at several angles. Require final owner approval after QA before public delivery.

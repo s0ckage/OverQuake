@@ -408,3 +408,11 @@ The Tk desktop owns input while idle. A single wait surface hides interactive co
 ## 1.1.5 release scope
 
 The existing renderer, material preparation, fragment simulation and sound mixer remain in place. A new material pipeline, GPU particle simulation and spatial audio redesign are deferred. The client continues to use a local Quake Live installation. Keep server policies and the standalone arena projectile renderer outside the client.
+
+## Client archive names
+
+Ship one full client archive per platform named PROJECT-vVERSION-PLATFORM-x64.zip (Windows) or PROJECT-vVERSION-PLATFORM-x64.tar.gz (Linux). Never append -Update, even with a shorter display label. Keep the internal Update role and legacy filename recognition. Run test_release.py and test_update_client.py before signing.
+
+The launcher keeps modal editors separate from progress indication. Hints expire after four seconds. Startup waits up to six seconds for a visible, focused window and ignores activation input before the first frame except Escape. Keep the game HUD free of version labels, including when an older profile sets cg_drawVersion. Retain version diagnostics in the console.
+
+The graphics profile table supplies Vulkan Cinema with FXAA without MSAA. Sky shafts use four stable sampling phases across each pixel quad. Locally generated rocket tube normals are shared across the lower UV split after beveling. The v12 cache key only invalidates the affected weapon.

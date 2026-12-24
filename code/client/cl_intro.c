@@ -220,7 +220,7 @@ void CL_IntroDraw(void) {
         SDL_Window *active = SDL_GetKeyboardFocus();
         // Windows may keep focus on the launcher. Never leave the menu
         // covered indefinitely or block a pending connect in that case.
-        if ((unsigned)Sys_Milliseconds() - intro.warmStart >= 1500u) {
+        if ((unsigned)Sys_Milliseconds() - intro.warmStart >= (intro.held[0] ? 1500u : 6000u)) {
             Com_DPrintf("Intro: window handoff timed out, revealing menu\n");
             Intro_End();
             Intro_Release();
@@ -267,7 +267,8 @@ void CL_IntroDraw(void) {
 
 qboolean CL_IntroKey(int key, qboolean down) {
     if (intro.state == INTRO_RUNNING) {
-        if (down) {
+        // Ignore launcher activation still queued before the first visible frame.
+        if (down && (!intro.warm || key == K_ESCAPE)) {
             intro.swallowKey = key;
             // Consume the press and its release, including clicks during the fade.
             Intro_End();

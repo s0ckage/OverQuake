@@ -20,8 +20,10 @@ def function(text, signature):
 
 class ClientPolicyTests(unittest.TestCase):
     def test_hud_version(self):
-        hud = function(source('cgame/cg_draw.c'), 'static void CG_DrawVersion(void)')
-        self.assertIn('"OverQuake v" PRODUCT_VERSION', hud)
+        hud = source('cgame/cg_draw.c')
+        self.assertNotIn('CG_DrawVersion', hud)
+        self.assertNotIn('PRODUCT_VERSION', hud)
+        self.assertIn('CONSOLE_PRODUCT_VERSION', source('client/cl_console.c'))
 
     def test_visibility_consumers(self):
         for file, signature in (

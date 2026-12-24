@@ -5,7 +5,7 @@ cd "$(dirname "$0")"
 if [ "${1:-}" = --verify ]; then echo "Package verified"; exit; fi
 if [ "$(uname -m)" != x86_64 ]; then echo "Requires Linux x86-64"; exit 1; fi
 prefix="${XDG_DATA_HOME:-$HOME/.local/share}"
-dest="$prefix/overquake/1.1.5"
+dest="$prefix/overquake/1.1.6"
 case "$prefix" in /*) ;; *) echo "XDG_DATA_HOME must be absolute"; exit 1;; esac
 case "$prefix" in *[!a-zA-Z0-9_./\ -]*) echo "Unsupported desktop path. Run app/overquake directly."; exit 1;; esac
 mkdir -p "$prefix/overquake" "$prefix/applications"
@@ -16,7 +16,7 @@ verify_install() {
   (cd "$1" && sha256sum -c -) < app/SHA256SUMS.txt
 }
 if [ -e "$dest" ] || [ -L "$dest" ]; then
-  verify_install "$dest" || { echo "Existing v1.1.5 differs. Move that folder aside before installing."; exit 1; }
+  verify_install "$dest" || { echo "Existing v1.1.6 differs. Move that folder aside before installing."; exit 1; }
 else
   stage=$(mktemp -d "$prefix/overquake/.install.XXXXXXXX")
   cp -R app/. "$stage/"
@@ -27,7 +27,7 @@ fi
 cat > "$prefix/applications/overquake.desktop" <<EOF
 [Desktop Entry]
 Type=Application
-Name=OverQuake v1.1.5
+Name=OverQuake v1.1.6
 Exec="$dest/overquake"
 Icon=$dest/overquake.svg
 Terminal=false

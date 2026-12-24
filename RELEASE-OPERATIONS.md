@@ -231,7 +231,8 @@ Compare each platform's engine, three renderer modules and matching qzbin with i
 
 ## 1.1.1
 
-Check all five presets against the desktop table. Verify activation from Competitive and a saved zero-strength profile. Use the short GitHub label with the legacy -Update filename for 1.1.1. Keep -Update in each future client filename and omit it only in the GitHub display label. Older launchers reject a previous release once the signed policy advances. Check both forms in the updater tests.
+Check all six presets against the desktop table. Verify activation from Competitive and a saved zero-strength profile. Ship one full client archive per platform named PROJECT-vVERSION-PLATFORM-x64.zip (Windows) or PROJECT-vVERSION-PLATFORM-x64.tar.gz (Linux). Never append -Update, even with a shorter display label. Keep the internal Update role and legacy filename recognition. Run test_release.py and test_update_client.py before signing. Verify the installed previous client can select the short filename and reject Dedicated packages. Old launchers that require a suffix need a fresh extraction into a new folder.
+
 
 ## Vulkan sky regression checks
 
@@ -328,3 +329,5 @@ Run the independent desktop test_busy.py and test_preferences.py against a stage
 ## 1.1.5 release scope
 
 Verify the launcher version, engine, HUD, Linux installer, both updater policies and Windows resources together. Test the previous updater with a disposable profile. Compare the client archive with the previous file list and verify that the local game cache stays separate.
+
+Check all six named presets and Custom with a fresh profile. Compare the same Campgrounds bridge camera across several headings with individual Cinema effects disabled in turn. Inspect the rocket tube from both sides. Exercise the editor windows, tooltip expiry, profile round trip, console and first-run intro. Verify Windows and Linux upgrades from the previous public clients and confirm the short names in the actual asset list.

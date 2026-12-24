@@ -134,8 +134,8 @@ def check_audio_inputs(root):
 
 def archive_name(platform, role):
     suffix = ".zip" if platform == "Windows" else ".tar.gz"
-    # Legacy clients require -Update on the currently authorized release.
-    tail = "-" + role
+    # Update is a manifest role only. Both installation paths use one client.
+    tail = "" if role == "Update" else "-" + role
     return f"{PROJECT}-v{VERSION}-{platform}-x64{tail}{suffix}"
 
 

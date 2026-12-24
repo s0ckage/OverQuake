@@ -994,7 +994,7 @@ void sceneEffects() {
         // Wide skylines should not light the whole arena like a shaft.
         // Preserve narrow apertures, fading scattered light below the lintel.
         float openSkyFade = 1.-.96*smoothstep(.105,.44,sunCoverage.z);
-        float opening = smoothstep(0.,.025,sunCoverage.z)*openSkyFade;
+        float opening = smoothstep(0.,.038,sunCoverage.z)*openSkyFade;
         float fade = smoothstep(80.,440.,distance) * exp(-4.6*uv.y*uv.y);
         float weight = fade*opening*(1.-sunCoverage.x);
         // Below half a display level, even a fully open beam is invisible.
@@ -1012,7 +1012,11 @@ void sceneEffects() {
             float saturated=log(tailScale/.0015)/extinction;
             vec2 slope=axis/axis.y;
             vec2 parity=mod(floor(gl_FragCoord.xy),2.);
-            float phase=mix(.25,.75,abs(parity.x-parity.y));
+            // Offset all four lanes, decorrelating adjacent quads. Two
+            // repeated row heights made roof edges snap into horizontal bands.
+            float lane=2.*abs(parity.x-parity.y)+parity.y;
+            float phase=(lane+.25+.50*fract(dot(floor(gl_FragCoord.xy*.5),
+                         vec2(.75487767,.56984029))))*.25;
             float sky=0.;
             for(int j=0;j<24;j++){
                 float y=(float(j)+phase)*stepY;
