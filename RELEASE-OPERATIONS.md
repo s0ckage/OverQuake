@@ -331,3 +331,6 @@ Run the independent desktop test_busy.py and test_preferences.py against a stage
 Verify the launcher version, engine, HUD, Linux installer, both updater policies and Windows resources together. Test the previous updater with a disposable profile. Compare the client archive with the previous file list and verify that the local game cache stays separate.
 
 Check all six named presets and Custom with a fresh profile. Compare the same Campgrounds bridge camera across several headings with individual Cinema effects disabled in turn. Inspect the rocket tube from both sides. Exercise the editor windows, tooltip expiry, profile round trip, console and first-run intro with and without keyboard focus. Verify Windows and Linux upgrades from the previous public clients and confirm the short names in the actual asset list.
+
+
+Check Vulkan Cinema with r_lodbias -2 and SSR 94 on Campgrounds and Overkill. Check both sides and the first-person view of the stock rocket. Keep the vent backing local, preserving animation and material groups. Verify saved server searches on restart and preserve personal profiles. Keep QL server restrictions and FXAA. Do not import arena-specific weapon effects.

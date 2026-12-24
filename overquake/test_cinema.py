@@ -12,6 +12,26 @@ from prepare_local_hq import lathe_normal, rocket_fin_normal
 
 
 class Cinema(unittest.TestCase):
+    def test_stock_vent_backing(self):
+        from unittest.mock import patch
+        from types import SimpleNamespace
+        import prepare_local_hq as gen
+        blob = gen.VERTEX.pack(1461,-24,321,0)
+        model = SimpleNamespace(header=[0]*11,surfaces=[([0]*11+[len(blob)],blob,[])])
+        with patch.object(gen,"load_model",return_value=model), \
+                patch.object(gen,"repack_surface",side_effect=StopIteration) as rep:
+            model.header[4] = 2
+            self.assertEqual(gen.rocket_vent_liner(blob),blob)
+            rep.assert_not_called()
+            model.header[4] = 1
+            self.assertRaises(StopIteration,gen.rocket_vent_liner,blob)
+            points = rep.call_args.args[2][1:]
+            self.assertEqual(len(points),22)
+            self.assertEqual(len(rep.call_args.args[4]),20)
+            self.assertEqual({p[0] for p in points},{1452,1676})
+            self.assertLess(points[0][1],-150)
+            self.assertGreater(points[-1][1],125)
+
     def test_tube_chart_join(self):
         from unittest.mock import patch
         from types import SimpleNamespace
@@ -160,7 +180,7 @@ class Cinema(unittest.TestCase):
             "r_dofFocusDistance": "540",
             "r_dofTransitionDistance": "760",
             "r_vkScreenSpaceReflections": "1",
-            "r_screenSpaceReflectionStrength": "78",
+            "r_screenSpaceReflectionStrength": "94",
             "r_colorGrade": "4",
             "r_oqFXAA": "1",
             "r_flareStrength": "60",

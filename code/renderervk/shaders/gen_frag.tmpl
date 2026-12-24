@@ -401,7 +401,7 @@ vec3 finishSurface(vec3 colour, vec2 uv) {
         float conductor = smoothstep(.02,.36,orm.b);
         float headroom = 1. - smoothstep(.12, .49, peak + mix(shine,sheen,conductor));
         float highlight = steel * orm.r * headroom * (1.-rough);
-        sheen += highlight * (.30*stripe + .04*fresnel*band);
+        sheen += highlight * (.46*stripe + .06*fresnel*band);
         // Preserve the stock finish away from directional highlights.
         colour += albedo * (.12 * highlight * smoothstep(.53, .65, orm.b))
                 + .21 * steel * orm.r * headroom * metalReturn(albedo,orm.b,stripe);
