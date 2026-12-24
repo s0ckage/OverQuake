@@ -36,9 +36,9 @@ class Graphics(unittest.TestCase):
         self.assertEqual(left, (right[0], -right[1], right[2]))
 
     def test_cinema(self):
-        source = (ROOT / "code/qcommon/graphics_profile.inc").read_text()
+        source = (ROOT / "code/qcommon/graphics_profiles.def").read_text()
         for name, value in (("r_lodbias", "-2"), ("r_specularMapping", "1"),
-                            ("r_normalMapping", "1"), ("r_dofFocusDistance", "704")):
+                            ("r_normalMapping", "1"), ("r_dofFocusDistance", "340")):
             self.assertRegex(source, r'"'+name+r'", [^\n]*GFX_VK[^\n]*"'+value+r'" *\}' if name != "r_lodbias"
                              else r'"r_lodbias", GFX_ALL[^\n]*"'+value+r'" *\}')
 

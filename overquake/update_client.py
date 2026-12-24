@@ -23,7 +23,7 @@ import urllib.request
 import zipfile
 
 PROJECT = "OverQuake"
-VERSION = (1, 1, 3)
+VERSION = (1, 1, 4)
 OVA = PROJECT == "OpenVampArena"
 WINDOWS = os.name == "nt"
 ROOT = Path(__file__).resolve().parents[1]
@@ -108,6 +108,7 @@ class GitHubRedirect(urllib.request.HTTPRedirectHandler):
 
 UPDATE_LANG = 'en'
 UPDATE_TEXT = {
+    "Local test build. Updates require a signed release.": ["Lokale Testversion. Updates benötigen eine signierte Version.", "Version de test locale. Les mises à jour nécessitent une version signée.", "Versione di prova locale. Gli aggiornamenti richiedono una versione firmata.", "Versión de prueba local. Las actualizaciones requieren una versión firmada."],
     "This client is up to date.": ["Der Client ist aktuell.", "Le client est à jour.", "Il client è aggiornato.", "El cliente está actualizado."],
     "No stable client release is available.": ["Es ist keine stabile Version verfügbar.", "Aucune version stable disponible.", "Nessuna versione stabile disponibile.", "No hay una versión estable disponible."],
     "An update check is already running.": ["Es wird bereits nach Updates gesucht.", "Une recherche de mises à jour est en cours.", "Ricerca aggiornamenti già in corso.", "Ya se están buscando actualizaciones."],
@@ -928,6 +929,10 @@ def probe(args, ticket, timeout=12):
 
 
 def check(args):
+    if not (ROOT / MANIFEST).exists() and (ROOT / "runtime/local-test.build").is_file():
+        if not args.startup:
+            message("Local test build. Updates require a signed release.")
+        return
     ticket = probe_ticket(args)
     with contextlib.nullcontext() if args.startup else progress:
         found = probe(args, ticket)
@@ -952,15 +957,14 @@ def check(args):
             f" ({asset['size']/1048576:.1f} MiB).\n\n"+
             update_label("Download, verify and install it now? The launcher will restart. Your profiles and local game data will be kept.")+
             "\n\n"+update_label("Choose No to update later using Update client."))
-    if ticket and not ticket.is_dir():
-        return
+    # Claim the prompt before showing it. Play can cancel a background
+    # lookup, but must not run underneath a modal prompt or installation.
+    if ticket:
+        try:
+            ticket.rmdir()
+        except FileNotFoundError:
+            return
     if message(text,ask=True):
-        if ticket:
-            # Atomic claim: either Play cancels the check, or installation wins.
-            try:
-                ticket.rmdir()
-            except FileNotFoundError:
-                return
         args.startup = False  # After consent, always report failures.
         with progress:
             install(ROOT,asset,version,private,args)

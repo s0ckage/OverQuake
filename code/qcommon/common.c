@@ -2920,7 +2920,8 @@ void Com_Frame(void) {
         static int priority;
 
         serviceTime = serviceNow;
-        if (!com_dedicated->integer) {
+        /* A detached demo or encoder keeps its own scheduling policy. */
+        if (!com_dedicated->integer && !com_demoWindowParent) {
             static int active = -1;
             const int playing = com_oqLatency->integer && !com_minimized->integer &&
                 !com_unfocused->integer && CL_SubMsecFrames();
@@ -3028,6 +3029,12 @@ void Com_Frame(void) {
 
             remainUs = com_frameTargetUs - Sys_Microseconds();
             if (remainUs <= 0) {
+                // An oversleep has already consumed this frame. Do not
+                // compress the next interval to repay a long scheduler stall.
+                if (com_oqLatency->integer && -remainUs >= (capUs+1)/2) {
+                    com_frameTargetUs -= remainUs;
+                    com_framePhase = 0;
+                }
                 NET_Sleep(0);
                 break;
             }

@@ -24,7 +24,7 @@ float skyCoverage(vec2 anchor, vec2 radius, float farDepth, int samples) {
         vec2 p = anchor + radius * vec2(cos(a), sin(a)) * sqrt(r2);
         if (any(lessThanEqual(p, vec2(0.0))) || any(greaterThanEqual(p, vec2(1.0))))
             continue;
-        float w = 1.0 - 0.75 * r2;
+        float w = 1.0 - smoothstep(.15, 1.0, r2);
         visible += w * float(textureLod(sceneDepth, p, 0.0).r == farDepth);
         weight += w;
     }
@@ -51,9 +51,9 @@ vec2 solarCoverage() {
     float farDepth = camera.projectionZ.x > 0.0 ? 0.0 : 1.0;
     vec2 coverage = vec2(0.0);
     if (rays)
-        coverage.x = skyCoverage(anchor, aspect * 0.105, farDepth, 192);
+        coverage.x = skyCoverage(anchor, aspect * 0.105, farDepth, 384);
     if (flare)
-        coverage.y = skyCoverage(anchor, disc, farDepth, 64);
+        coverage.y = skyCoverage(anchor, disc, farDepth, 96);
     return coverage;
 }
 
@@ -63,7 +63,7 @@ void main() {
     sunCoverage.z = 0.;
     if (camera.previousView[3].w != 0. && ((camera.atmosphere >> 16) & 255u) != 0u) {
         float farDepth = camera.projectionZ.x > 0.0 ? 0.0 : 1.0;
-        sunCoverage.z = skyCoverage(vec2(.5,.17),vec2(.60,.29),farDepth,384);
+        sunCoverage.z = skyCoverage(vec2(.5,.17),vec2(.60,.29),farDepth,1152);
     }
 	vec2 corner = vec2(gl_VertexIndex >> 1, 1 - (gl_VertexIndex & 1));
 	gl_Position = vec4(corner * 2.0 - 1.0, 0.0, 1.0);

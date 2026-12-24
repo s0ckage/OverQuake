@@ -80,11 +80,11 @@ float skyRim(vec2 uv, vec2 texel) {
 }
 float sunShaftVisibility(vec2 uv, vec2 ray) {
     float sum = 0.0, jitter = spatialPhase();
-    for(int i=0; i<16; ++i) {
-        float t = (float(i)+jitter) / 16.;
+    for(int i=0; i<32; ++i) {
+        float t = (float(i)+jitter) / 32.;
         sum += (1.-t) * skyVisibility(uv+t*ray);
     }
-    return clamp(sum * .125, 0., 1.);
+    return clamp(sum * .0625, 0., 1.);
 }
 
 float surfaceWeight(vec2 uv, float distance) {
@@ -948,20 +948,25 @@ void sceneEffects() {
         // Wide skylines should not light the whole arena like a shaft.
         // Preserve narrow apertures, fading scattered light below the lintel.
         float openSkyFade = 1.-.96*smoothstep(.105,.44,sunCoverage.z);
-        float opening = smoothstep(0.,.055,sunCoverage.z)*openSkyFade;
+        float opening = smoothstep(0.,.025,sunCoverage.z)*openSkyFade;
         float fade = smoothstep(80.,440.,distance) * exp(-4.6*uv.y*uv.y);
         float weight = fade*opening*(1.-smoothstep(.18,.75,sunCoverage.x));
-        if (weight > .001) {
+        // Below half a display level, even a fully open beam is invisible.
+        float peak = .24*rays*weight;
+        if (peak > .0019) {
             vec2 axis=vec2(.5+.32*sunDirection.x,-.58)-uv;
-            // Integrate a smooth aperture across each row. Refine occluder
-            // edges instead of shifting the sample pattern between pixels.
-            float sky=0.;
-            const float stepY=.60/32.;
-            for(int j=0;j<32;j++){
+            // Fixed row spacing keeps the sampling lattice stationary.
+            // Integrate partial rows when a beam crosses a roof edge.
+            const float stepY=.60/18.;
+            float extinction=8.*stepY/max(.1,uv.y);
+            float saturated=log(peak/.0015)/extinction;
+            vec2 stepUV=axis*(stepY/axis.y);
+            float sky=0., previous=-1., previousLight=0.;
+            for(int j=0;j<18;j++){
                 float y=(float(j)+.5)*stepY;
                 float travel=uv.y-y;
                 if(travel<=0.) break;
-                vec2 q=uv+axis*(travel/-axis.y);
+                vec2 q=uv-stepUV*(travel/stepY);
                 float radius=(texel.x/texel.y)*(.006+.135*travel);
                 float center=skyVisibility(q);
                 float coverage=center;
@@ -970,16 +975,31 @@ void sceneEffects() {
                     float edge=skyVisibility(q+offset);
                     if(edge==center) continue;
                     float lo=0.,hi=1.;
-                    for(int k=0;k<4;k++){
+                    for(int k=0;k<3;k++){
                         float mid=.5*(lo+hi);
                         if(skyVisibility(q+offset*mid)==center) lo=mid;
                         else hi=mid;
                     }
                     coverage+=(edge-center)*(1.-smoothstep(-1.,1.,.5*(lo+hi)));
                 }
-                sky+=coverage*smoothstep(0.,.075,y)*smoothstep(0.,.036,travel)*exp(-3.2*travel);
+                float light=coverage*smoothstep(0.,.075,y)*smoothstep(0.,.036,travel)
+                           *exp(-3.2*travel)*(1.-smoothstep(.46,.60,y));
+                if(previous>=0. && previous!=center) {
+                    float lo=0.,hi=1.;
+                    for(int k=0;k<3;k++) {
+                        float mid=.5*(lo+hi);
+                        if(skyVisibility(q-stepUV*mid)==center) lo=mid;
+                        else hi=mid;
+                    }
+                    sky+=(light-previousLight)*(.5*(lo+hi)-.5);
+                }
+                sky+=light;
+                // Contributions beyond this point change less than half a level.
+                if(sky>=saturated) break;
+                previous=center;
+                previousLight=light;
             }
-            float beam=1.-exp(-sky*(8.*stepY/max(.1,uv.y)));
+            float beam=1.-exp(-sky*extinction);
             out_color.rgb+=vec3(1.,.88,.71)*(.24*rays*weight*beam);
         }
     }
@@ -1000,29 +1020,34 @@ void sceneEffects() {
 			vec3 sunRadiance = vec3(packedSun & 255u, (packedSun >> 8) & 255u,
 				(packedSun >> 16) & 255u) / 255.0;
 			float farMask = smoothstep(192.0, 384.0, distance);
-            float skyEdge = skyRim(frag_tex_coord, texel);
-            float shafts = mix(smoothstep(256.0, 960.0, distance), skyEdge, .34);
-            if (rays > 0.0 && shaftAperture > 0.0 && cone > 0.0 && shafts > 0.0) {
-				float openSky = sunShaftVisibility(frag_tex_coord, ray);
-				// Normalize the Henyey-Greenstein lobe to unit forward response.
-				float angle = clamp(dot(normalize(eyePosition(frag_tex_coord, distance)), sunDirection), -1.0, 1.0);
-				float lobe = inversesqrt(1.3025 - 1.10 * angle);
-				float forwardScatter = 0.091125 * lobe * lobe * lobe;
-				out_color.rgb += sunRadiance * (0.67 * rays * shaftAperture * cone * openSky)
-					* (0.50 + 0.50 * forwardScatter) * shafts;
-			}
-			if (flare > 0.0 && flareAperture > 0.0) {
-				vec2 lensAxis = (sunUV - 0.5) * aspect;
-				vec2 pixel = (frag_tex_coord - 0.5) * aspect;
-				float halo = 1.0 - smoothstep(0.0, 0.12, radiusFromSun);
-				float ghost = 1.0 - smoothstep(0.008, 0.068, length(pixel + lensAxis * 0.52));
-				float edge = 1.0 - smoothstep(0.37, 0.65, length(lensAxis));
-				float aimFade = mix(0.22, 1.0, smoothstep(0.075, 0.20, length(pixel)));
-				out_color.rgb += sunRadiance * (.28 * halo + vec3(.08,.135,.18)*ghost +
-                    vec3(.14,.08,.035)*exp(-120.*abs(length(pixel+lensAxis*1.24)-.037)) +
-                    vec3(.14,.16,.21)*exp(-abs(ray.y)*141.-abs(ray.x)*10.))
-					* flare * flareAperture * edge * aimFade * mix(farMask, skyEdge, .25);
-			}
+            // Avoid four depth reads per pixel when both apertures are closed.
+            bool drawShaft = rays > 0.0 && shaftAperture > 0.0 && cone > 0.0;
+            bool drawFlare = flare > 0.0 && flareAperture > 0.0;
+            if (drawShaft || drawFlare) {
+                float skyEdge = skyRim(frag_tex_coord, texel);
+                float shafts = mix(smoothstep(256.0, 960.0, distance), skyEdge, .34);
+                if (drawShaft && shafts > 0.0) {
+                    float openSky = sunShaftVisibility(frag_tex_coord, ray);
+                    // Normalize the Henyey-Greenstein lobe to unit forward response.
+                    float angle = clamp(dot(normalize(eyePosition(frag_tex_coord, distance)), sunDirection), -1.0, 1.0);
+                    float lobe = inversesqrt(1.3025 - 1.10 * angle);
+                    float forwardScatter = 0.091125 * lobe * lobe * lobe;
+                    out_color.rgb += sunRadiance * (0.67 * rays * shaftAperture * cone * openSky)
+                        * (0.50 + 0.50 * forwardScatter) * shafts;
+                }
+                if (drawFlare) {
+                    vec2 lensAxis = (sunUV - 0.5) * aspect;
+                    vec2 pixel = (frag_tex_coord - 0.5) * aspect;
+                    float halo = 1.0 - smoothstep(0.0, 0.12, radiusFromSun);
+                    float ghost = 1.0 - smoothstep(0.008, 0.068, length(pixel + lensAxis * 0.52));
+                    float edge = 1.0 - smoothstep(0.37, 0.65, length(lensAxis));
+                    float aimFade = mix(0.22, 1.0, smoothstep(0.075, 0.20, length(pixel)));
+                    out_color.rgb += sunRadiance * (.28 * halo + vec3(.08,.135,.18)*ghost +
+                        vec3(.14,.08,.035)*exp(-120.*abs(length(pixel+lensAxis*1.24)-.037)) +
+                        vec3(.14,.16,.21)*exp(-abs(ray.y)*141.-abs(ray.x)*10.))
+                        * flare * flareAperture * edge * aimFade * mix(farMask, skyEdge, .25);
+                }
+            }
 		}
 	}
 #endif

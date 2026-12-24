@@ -13,14 +13,14 @@ from prepare_local_hq import lathe_normal, rocket_fin_normal
 
 class Cinema(unittest.TestCase):
     def test_profile(self):
-        source = (ROOT / "code/qcommon/graphics_profile.inc").read_text()
+        source = (ROOT / "code/qcommon/graphics_profiles.def").read_text()
         rows = {}
         for line in source.splitlines():
             if "GFX_VK" in line or "GFX_ALL" in line:
                 fields = re.findall(r'"([^"]*)"', line)
-                if len(fields) == 4:
+                if len(fields) in (6, 7):
                     rows[fields[0]] = fields[1:]
-        self.assertEqual(rows["r_mapGreyScale"], ["", "", ""])
+        self.assertEqual(rows["r_mapGreyScale"], [""] * 5)
         for key, value in {
             "r_depthOfFieldStrength": "35",
             "r_motionBlurStrength": "24",

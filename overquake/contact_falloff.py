@@ -6,7 +6,7 @@ from pathlib import Path
 
 def kernel():
     side = 64
-    data = bytearray(struct.pack("<BBB9xHHBB", 0, 0, 2, side, side, 24, 32))
+    data = bytearray(struct.pack("<BBB9xHHBB", 0, 0, 2, side, side, 24, 0))
     for y in range(side):
         for x in range(side):
             r2 = ((2*x+1-side)**2 + (2*y+1-side)**2) / side**2

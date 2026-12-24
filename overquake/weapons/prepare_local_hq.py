@@ -916,8 +916,10 @@ def rocket_fin_normal(p, face):
         return unit((-.08, .57 * side, .82))
     if z > 99:
         return None
-    if x <= 1502 and 178 <= abs(offset) <= 188:
-        return unit((-.55, .82 * side, .20))
+    # The recessed rear root follows the outer fin edge. Apply the same
+    # normal after the crown pass shifts it ten units into the shell.
+    if x <= 1512 and 158 <= abs(offset) <= 188:
+        return unit((-.54, .84 * side, .12))
     if 1550 <= x <= 1570 and 265 <= abs(offset) <= 282:
         return unit((-.54, .84 * side, .12))
     if x >= 1710 and 288 <= abs(offset) <= 304:
@@ -980,6 +982,11 @@ def rocket_crown(chart):
     h, buf, faces = chart
     verts = list(VERTEX.iter_unpack(buf[h[10]:h[11]]))
     uv = list(UV.iter_unpack(buf[h[9]:h[10]]))
+    # Sink the two inner fin roots under the tube on both UV islands.
+    # Move duplicate vertices together to keep the shell closed.
+    for i, (x, y, z, n) in enumerate(verts):
+        if (x, y, z) in ((1498,160,91),(1526,151,36),(1496,-203,86),(1525,-193,31)):
+            verts[i] = (x+10, y-18 if y>0 else y+18, z, n)
     cuts, result = {}, []
     for face in faces:
         parts = [face]
@@ -1002,6 +1009,24 @@ def rocket_crown(chart):
             c = next(j for j in tri if j not in (a,b))
             parts.extend(((b,k,c),(k,a,c)))
         result.extend(parts)
+    # The two vent floors collapse onto a single atlas row. Give them
+    # their own planar UVs in the dark recess of the stock inner shell.
+    # Split only the UV seam. All positions and the convex lips stay intact.
+    if any(v[:3] == (1528,102,154) for v in verts):
+        floor_indices = {}
+        for index,tri in enumerate(result):
+            points = [verts[k] for k in tri]
+            if not all(1460 <= x <= 1667 and 149 <= z <= 155 for x,y,z,n in points):
+                continue
+            if max(p[1] for p in points)-min(p[1] for p in points)<32:
+                continue
+            for k in tri:
+                if k not in floor_indices:
+                    x,y,z,n = verts[k]
+                    floor_indices[k] = len(verts)
+                    verts.append(verts[k])
+                    uv.append(((110 + (x-1460)*.16)/256, (85 + (abs(y+24)-125)*.28)/256))
+            result[index] = tuple(floor_indices[k] for k in tri)
     return repack_surface(h,buf,verts,uv,result)
 
 

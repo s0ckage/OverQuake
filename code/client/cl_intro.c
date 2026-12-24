@@ -48,6 +48,7 @@ static struct {
     float time;
     int last, warm, swallowKey, frame, played;
     int warmWidth, warmHeight;
+    unsigned warmStart;
     float delay;
     qboolean gore;
     char held[MAX_STRING_CHARS];
@@ -160,6 +161,7 @@ static void Intro_Start(void) {
     intro.state = INTRO_RUNNING;
     intro.time = 0.0f;
     intro.last = cls.realtime;
+    intro.warmStart = Sys_Milliseconds();
     intro.warm = INTRO_WARM_MS;
 }
 
@@ -216,6 +218,14 @@ void CL_IntroDraw(void) {
     // the game window can present frames. Discard the last startup delta.
     if (intro.warm) {
         SDL_Window *active = SDL_GetKeyboardFocus();
+        // Windows may keep focus on the launcher. Never leave the menu
+        // covered indefinitely or block a pending connect in that case.
+        if ((unsigned)Sys_Milliseconds() - intro.warmStart >= 1500u) {
+            Com_DPrintf("Intro: window handoff timed out, revealing menu\n");
+            Intro_End();
+            Intro_Release();
+            return;
+        }
         if (!active || (SDL_GetWindowFlags(active) & (SDL_WINDOW_HIDDEN | SDL_WINDOW_MINIMIZED)) ||
             cls.glconfig.vidWidth < 32 || cls.glconfig.vidHeight < 32) {
             intro.warm = INTRO_WARM_MS;

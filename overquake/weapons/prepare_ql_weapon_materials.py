@@ -475,7 +475,7 @@ def bake(parts, name, finish, detail=None):
                 rail = (slot//SIZE)<SIZE*.17
                 rough = max(.46 if rail else .59,rough+(.035 if rail else .12))
                 reflect *= 1.23 if rail else .85
-                relief *= 1.28
+                relief *= 1.18
                 x, y = ((slot%SIZE+.5)*256/SIZE, (slot//SIZE+.5)*256/SIZE)
                 if 40 < x < 252 and 1 < y < 17:
                     # Ground rail edges and the central plate joint.
@@ -485,11 +485,14 @@ def bake(parts, name, finish, detail=None):
                     dx += .36*max(0.,1.-abs(abs(x-129.5)-1.)/1.2)*(1 if x<129.5 else -1)
                     metal += (1-metal)*edge*.27
                     rough -= .058*edge
-                elif 45 < y < 90:
-                    # Temper the painted light stripe along the cylindrical shroud.
-                    rough = max(.59,rough)
-                    metal *= .88
-                    reflect *= .82
+                elif 43 < y < 93:
+                    # Diffuse already carries a painted streak. Feather the
+                    # clearcoat into the curved upper jacket on both sides.
+                    jacket = min(1., (y-43.)/7., (93.-y)/6.)
+                    rough += jacket * (max(rough, .77)-rough)
+                    metal *= 1.-.63*jacket
+                    reflect *= 1.-.76*jacket
+                    relief *= 1.-.35*jacket
             else:
                 rough = max(.56, rough + .13)
             reflect *= .65
@@ -529,7 +532,7 @@ def bake(parts, name, finish, detail=None):
                     reflect *= 1.+.4*lip-.58*cavity
         reflect = min(.096, reflect) * (1. - (.16 if exposed else .36) * cavity)
         # The strongest contrast on a chart boundary is usually UV padding.
-        fine = min(.86, relief*3.6) * (1.-.8*min(1.,seam))
+        fine = min(.76, relief*3.15) * (1.-.8*min(1.,seam))
         nx, ny = nx * relief * .76 + dx*fine, ny * relief * .76 + dy*fine
         inv = 1 / sqrt(1 + nx * nx + ny * ny)
         normals.extend((byte(inv), byte(.5 + .5 * ny * inv), byte(.5 + .5 * nx * inv)))

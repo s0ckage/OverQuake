@@ -445,13 +445,10 @@ void CL_MouseEvent(int dx, int dy, int time) {
         return;
     }
 
-    if (Key_GetCatcher() & KEYCATCH_UI) {
+    const int catcher = Key_GetCatcher();
+    if (catcher & KEYCATCH_UI) {
         VM_Call(uivm, UI_MOUSE_EVENT, dx, dy);
-    } else if (Key_GetCatcher() & KEYCATCH_CGAME) {
-    } else if (!(Key_GetCatcher() & ~0x10)) {
-        if (clc.state != CA_ACTIVE) {
-            return;
-        }
+    } else if (!(catcher & ~0x10) && clc.state == CA_ACTIVE) {
         cl.mouseDx[0] += dx;
         cl.mouseDy[0] += dy;
     }
@@ -627,6 +624,9 @@ void CL_MouseMove(usercmd_t* cmd) {
     cl.mouseDx[0] = 0;
     cl.mouseDy[0] = 0;
 
+    // Preserve filter decay and diagnostic samples on zero-count frames.
+    if (mx == 0.0f && my == 0.0f && !m_filter->integer && !debug) return;
+
     if (m_cpi->value != 0.0f) {
         float countsPerCm = m_cpi->value / 2.54f;
 
@@ -656,11 +656,10 @@ void CL_MouseMove(usercmd_t* cmd) {
                 power = 0.0f;
             }
 
-            if (cl_mouseAccel->value > 0.0f) {
-                sensitivity += pow(rate, power);
-            } else {
-                sensitivity -= pow(rate, power);
-            }
+            // The default exponent is one. Preserve the double addition
+            // and single rounding of the original curve for both signs.
+            const double change = power == 1.0f ? (double)rate : pow(rate, power);
+            sensitivity += cl_mouseAccel->value > 0.0f ? change : -change;
         }
 
         if (cl_mouseSensCap->value > 0.0f && sensitivity > cl_mouseSensCap->value) {
@@ -918,7 +917,25 @@ static qboolean CL_CommandChangedSinceSent(int oldPacketNum) {
 // Phase-lock normal packets to the packet clock, not to multiples of the
 // latest render frame. Preserve the existing immediate button/weapon path.
 enum { OQ_SEND_TOLERANCE_US = 250 };
-static int64_t oqSendDue;
+static int64_t oqSendDue, oqSendEarliest;
+static int oqSendPhase;
+
+// Keep fractional packet periods across render frames. Bound the credit
+// separately so a late frame does not permanently move the packet clock.
+static void CL_AdvanceSendClock(int64_t now, int rate, qboolean paced) {
+    const int interval = 1000000 / rate;
+    if (!paced || !oqSendDue || now - oqSendDue >= interval) {
+        oqSendDue = now;
+        oqSendPhase = 0;
+    }
+    oqSendDue += interval;
+    oqSendPhase += 1000000 % rate;
+    if (oqSendPhase >= rate) {
+        ++oqSendDue;
+        oqSendPhase -= rate;
+    }
+    oqSendEarliest = now + (interval * 3 + 3) / 4;
+}
 static int oqSendSequence,oqSendRate,oqSendServer;
 static qboolean oqPacedSend;
 static cvar_t *cl_oqPacedActions;
@@ -970,7 +987,8 @@ qboolean CL_ReadyToSendPacket(void) {
         // At 250 FPS a check a few microseconds early would miss the
         // 8 ms send slot and delay movement for a whole extra frame.
         // Keep the original deadline as the basis for the next slot.
-        if (now + OQ_SEND_TOLERANCE_US < oqSendDue) return qfalse;
+        if (oqSendDue && (now + OQ_SEND_TOLERANCE_US < oqSendDue ||
+                          now + OQ_SEND_TOLERANCE_US < oqSendEarliest)) return qfalse;
         oqPacedSend=qtrue;
         return qtrue;
     }
@@ -1092,11 +1110,7 @@ void CL_WritePacket(void) {
     CL_Netchan_Transmit(&clc.netchan, &buf);
     if (com_oqLatency->integer && clc.state==CA_ACTIVE && cl_maxpackets->integer>=15 &&
         cl_maxpackets->integer<=125 && clc.netchan.remoteAddress.type!=NA_LOOPBACK) {
-        const int64_t now=Sys_Microseconds();
-        const int interval=(1000000+cl_maxpackets->integer-1)/cl_maxpackets->integer;
-        // At most 1/4 interval of overshoot credit. Never send backlogged bursts.
-        if (!oqPacedSend || !oqSendDue || now - oqSendDue > interval / 4) oqSendDue = now;
-        oqSendDue+=interval;
+        CL_AdvanceSendClock(Sys_Microseconds(),cl_maxpackets->integer,oqPacedSend);
         oqSendRate=cl_maxpackets->integer;
         oqSendServer=cl.serverId;
         oqSendSequence=clc.netchan.outgoingSequence;
@@ -1153,7 +1167,7 @@ static void CL_OqUsercmdStats_f(void) {
 
 void CL_InitInput(void) {
     cl_attackBackup = Cvar_Get("cl_attackBackup", "0", CVAR_TEMP);
-    cl_oqPacedActions = Cvar_Get("cl_oqPacedActions", "0", CVAR_TEMP);
+    cl_oqPacedActions = Cvar_Get("cl_oqPacedActions", "1", CVAR_TEMP);
     Cvar_CheckRange(cl_oqPacedActions, 0, 1, qtrue);
     Cmd_AddCommand("oq_usercmdStats", CL_OqUsercmdStats_f);
     Cmd_AddCommand("centerview", IN_CenterView);
