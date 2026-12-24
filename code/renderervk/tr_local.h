@@ -401,6 +401,7 @@ typedef struct {
 } fogParms_t;
 
 typedef struct shader_s {
+    byte bloodParticle;
 	char		name[MAX_QPATH];
 	int			lightmapSearchIndex;
 	int			lightmapIndex;
@@ -1147,6 +1148,8 @@ typedef struct {
 	float					fogTable[FOG_TABLE_SIZE];
 
 	qboolean				mapLoading;
+    qboolean legacyRegistration, localMaterials;
+    int legacyHint, legacyCount, legacyHits, legacyBytes, legacyGroups[5];
 
 	int						needScreenMap;
 #ifdef USE_VULKAN
@@ -1214,6 +1217,8 @@ extern cvar_t	*r_vbo;
 #endif
 extern cvar_t	*r_fbo;
 extern cvar_t	*r_hdr;
+extern cvar_t *r_legacyMaterials, *r_legacyParticles;
+int R_LegacyShaderHint(const char *name,const char *text);
 extern cvar_t *r_oqNatural, *r_oqSoftLightmaps, *r_oqWeaponLight, *r_oqMaterials, *r_oqNormalMapping, *r_oqSpecularMapping, *r_oqDirectRaw;
 extern cvar_t	*r_bloom;
 extern cvar_t	*r_bloom_threshold;

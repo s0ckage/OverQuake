@@ -39,7 +39,7 @@ IDI_ICON1               ICON    DISCARDABLE     "misc/overquake.ico"
 
 STRINGTABLE DISCARDABLE 
 BEGIN
-    IDS_STRING1             "OverQuake v1.1.4"
+    IDS_STRING1             "OverQuake v1.1.5"
 END
 
 CREATEPROCESS_MANIFEST_RESOURCE_ID RT_MANIFEST "win_manifest.xml"
@@ -48,8 +48,8 @@ CREATEPROCESS_MANIFEST_RESOURCE_ID RT_MANIFEST "win_manifest.xml"
 
 
 1 VERSIONINFO
- FILEVERSION 1,1,4,0
- PRODUCTVERSION 1,1,4,0
+ FILEVERSION 1,1,5,0
+ PRODUCTVERSION 1,1,5,0
  FILEOS 0x40004
  FILETYPE 1
 BEGIN
@@ -58,9 +58,9 @@ BEGIN
   BLOCK "040904B0"
   BEGIN
    VALUE "ProductName", "OverQuake"
-   VALUE "FileDescription", "OverQuake v1.1.4"
-   VALUE "ProductVersion", "1.1.4"
-   VALUE "FileVersion", "1.1.4"
+   VALUE "FileDescription", "OverQuake v1.1.5"
+   VALUE "ProductVersion", "1.1.5"
+   VALUE "FileVersion", "1.1.5"
    VALUE "Comments", "See COPYING.txt and THIRD-PARTY.md for notices"
   END
  END

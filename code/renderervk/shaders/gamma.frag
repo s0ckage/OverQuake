@@ -73,11 +73,11 @@ void main() {
 
 	if ( toneMap != 0 ) {
 		vec3 scene = max(base * obScale, vec3(0));
-		// Leave midtones intact and apply a luminance shoulder above 0.6.
-		float luminance = dot(scene, sRGB);
-		float shoulder = max(luminance - 0.6, 0.0);
-		float mapped = min(luminance, 0.6) + shoulder / (1.0 + shoulder / 0.4);
-		vec3 color = scene * (mapped / max(luminance, 1e-6));
+        // A luma-only shoulder still clips a saturated plasma core.
+        // Apply one gain to the triplet, retaining the neutral response.
+        float peak = max(scene.r, max(scene.g, scene.b));
+        float excess = max(peak - .60, 0.);
+        vec3 color = scene * ((.60 + excess / (1. + excess / .40)) / max(.60, peak));
 		out_color = vec4(pow(color, vec3(gamma)), 1);
 	}
 	else if ( gamma != 1.0 )

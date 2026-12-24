@@ -19,7 +19,8 @@ class GraphicsContract(unittest.TestCase):
             if row[0] == "r_motionBlurStrength":
                 # This slider is its own enable switch.
                 self.assertEqual(row[1:5], ["0"] * 4)
-                self.assertGreater(float(row[-1]), 0)
+                self.assertGreater(float(row[5]), 0)
+                self.assertEqual(row[6:], [row[5], "0"])
             else:
                 self.assertGreater(float(row[1]), 0, row[0])
         ui = (ROOT / "code/ui/ui_settings.c").read_text()

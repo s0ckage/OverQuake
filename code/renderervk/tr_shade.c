@@ -928,7 +928,7 @@ static void RB_IterateStagesGeneric( const shaderCommands_t *input )
             else {
                 const image_t *base=pStage->bundle[0].image[0];
                 const qboolean mapped=base && base->oqNormal && base->oqOrmh &&
-                    !Q_stricmpn(base->imgName,"models/",7);
+                    (!Q_stricmpn(base->imgName,"models/",7) || !Q_stricmpn(base->imgName,"textures/ova_gore/gibs/",23));
                 if (mapped && tess.depthRange == DEPTH_RANGE_WEAPON && !tr.oqWeaponMapped) {
                     tr.oqWeaponMapped = qtrue;
                     ri.Cvar_SetValue("r_oqWeaponMapsActive", 1);

@@ -12,29 +12,140 @@ from prepare_local_hq import lathe_normal, rocket_fin_normal
 
 
 class Cinema(unittest.TestCase):
+    def test_grating_and_filter_limits(self):
+        scene = (ROOT / "code/renderervk/shaders/scene_effects.frag").read_text()
+        count = int(re.search(r"float stepY=span/(\d+)\.", scene)[1])
+        self.assertIn(f"for(int j=0;j<{count};j++)", scene)
+        self.assertIn("smoothstep(vec2(.008),vec2(.036),stepZ)", scene)
+        self.assertIn("filterScattering(occlusion,distance)", scene)
+        # Multiple bars inside the aperture with both edges and centre clear.
+        for phase in (.25, .75):
+            blocked = 0
+            for j in range(count):
+                u = 2*((j*.61803399+.5+.36*(phase-.5)) % 1)-1
+                side = u/(1+math.sqrt(max(0,1-abs(u))))
+                blocked += .12 < abs(side) < .31 or .54 < abs(side) < .69
+            self.assertGreater(blocked/count, .25)
+            self.assertLess(blocked/count, .55)
+        for dx, dy in ((0.,0.),(.5,1.),(1.,1.)):
+            weights = (1-.25*(dx+dy), .25*dx, .25*dy)
+            self.assertAlmostEqual(sum(weights), 1.)
+            self.assertGreaterEqual(min(weights), 0.)
+            if dx == dy == 0.: self.assertEqual(weights[0], 1.)
+
+    def test_fractional_focus(self):
+        scene = (ROOT / "code/renderervk/shaders/scene_effects.frag").read_text()
+        self.assertIn("segment * coverage * aperture", scene)
+        def kernel(count):
+            return [min(1., max(0., count-i)) for i in range(32)]
+        for n in range(6,33):
+            a,b = kernel(n-1e-6),kernel(n+1e-6)
+            self.assertLess(sum(abs(x-y) for x,y in zip(a,b)), 3e-6)
+            self.assertEqual(sum(kernel(n)), n)
+
+    def test_subpixel_aperture(self):
+        shaders = ROOT / "code/renderervk/shaders"
+        scene = (shaders / "scene_effects.frag").read_text()
+        vert = (shaders / "scene_effects.vert").read_text()
+        self.assertIn("coverage) * viewFade", vert)
+        self.assertIn("textureGather(sceneDepth, clamp(uv", scene)
+        self.assertIn("mix(sky.w,sky.z,f.x),mix(sky.x,sky.y,f.x)", scene)
+        self.assertIn("skyEdge * smoothstep(80.,256.,distance)", scene)
+        self.assertNotIn("if(edge==center)", scene)
+        self.assertIn("filterScattering(scattering,distance)", scene)
+        self.assertIn("visible=vec4(equal(depths", scene)
+        # Vulkan gather order is lower-left, lower-right, upper-right, upper-left.
+        # Only clear depth admits light. Even one ULP from clear is opaque.
+        for far in (0., 1.):
+            other = math.nextafter(far, 1. - far)
+            for mask in range(16):
+                depths = [far if mask & (1 << i) else other for i in range(4)]
+                a, b, c, d = [float(v == far) for v in depths]
+                for i in range(17):
+                    x, y = i/16, .25
+                    value = ((1-x)*d+x*c)*(1-y)+((1-x)*a+x*b)*y
+                    self.assertTrue(0. <= value <= 1.)
+                    if mask == 0: self.assertEqual(value, 0.)
+                    if mask == 15: self.assertEqual(value, 1.)
+                    if mask == 6: self.assertEqual(value, x)
+                    if mask == 9: self.assertEqual(value, 1.-x)
+
+    def test_sun_cutoff_and_angular_coverage(self):
+        scene = (ROOT / "code/renderervk/shaders/scene_effects.frag").read_text()
+        self.assertIn("log(tailScale/.0015)/extinction", scene)
+        self.assertIn("1.-tail*smoothstep(.0015,.0045,tailScale*tail)", scene)
+        self.assertIn("float((i*13)&31)", scene)
+        self.assertEqual(sorted((13*i)&31 for i in range(32)), list(range(32)))
+        for peak in (.00191, .005, .012, .05, .13, .24):
+            scale = max(.012, peak)
+            cutoff = math.log(scale/.0015)
+
+            def beam(integral):
+                residual = math.exp(-integral)
+                t = min(1., max(0., (scale*residual-.0015)/.003))
+                return peak*(1.-residual*t*t*(3.-2.*t))
+
+            self.assertEqual(beam(0.), 0.)
+            # Crossing the early exit, even by a whole sample interval,
+            # no longer causes a jump in intensity.
+            self.assertAlmostEqual(beam(cutoff-1.e-5), beam(cutoff+1.), places=10)
+            curve = [beam(cutoff*i/100) for i in range(101)]
+            self.assertEqual(curve, sorted(curve))
+            self.assertAlmostEqual(curve[-1], peak)
+
+    def test_material_chart_limits(self):
+        shader = (ROOT / "code/renderervk/shaders/gen_frag.tmpl").read_text()
+        self.assertIn("abs(dx.x*dy.y - dx.y*dy.x)", shader)
+        self.assertGreaterEqual(shader.count("chartQuality("), 3)
+        self.assertIn("shadow*conductor*(1.-lobe)", shader)
+        self.assertIn("smoothstep(.23,.37,metal)", shader)
+        # A line may have two nonzero derivatives. Its tangent is still singular.
+        def quality(u, v):
+            area = abs(u[0]*v[1] - u[1]*v[0])
+            ratio = area/max(sum(t*t for t in u+v), 1.e-20)
+            t = min(1., max(0., (ratio-.0001)/.0009))
+            return t*t*(3.-2.*t)
+        for scale in (.00001, 1., 1024.):
+            self.assertEqual(quality((scale, scale), (2*scale, 2*scale)), 0.)
+            for sign in (-1., 1.):
+                self.assertEqual(quality((scale, 0.), (0., sign*scale)), 1.)
+            self.assertTrue(0. < quality((scale, 0.), (0., scale*.0005)) < 1.)
+
+    def test_rocket_floor_keeps_position_and_samples_steel(self):
+        from prepare_local_hq import rocket_crown, repack_surface, UV, VERTEX
+        points = [(1461,103,154,0),(1528,146,155,0),(1528,102,154,0)]
+        head = [b"IDP3",b"shell",0,1,0,3,1,108,120,120,144,168]
+        header, buf, faces = rocket_crown(repack_surface(head,b"",points,[(0.,0.)]*3,[(0,1,2)]))
+        vertices = list(VERTEX.iter_unpack(buf[header[10]:header[11]]))
+        uv = list(UV.iter_unpack(buf[header[9]:header[10]]))
+        self.assertEqual([vertices[i] for i in faces[0]], points)
+        self.assertEqual(len(set(uv[i] for i in faces[0])), 3)
+        for i in faces[0]:
+            self.assertTrue(0 < uv[i][0] < .19 and .2 < uv[i][1] < .4)
+
     def test_profile(self):
         source = (ROOT / "code/qcommon/graphics_profiles.def").read_text()
         rows = {}
         for line in source.splitlines():
             if "GFX_VK" in line or "GFX_ALL" in line:
                 fields = re.findall(r'"([^"]*)"', line)
-                if len(fields) in (6, 7):
-                    rows[fields[0]] = fields[1:]
+                if len(fields) in (6, 7, 8):
+                    rows[fields[0]] = fields[1:7]
         self.assertEqual(rows["r_mapGreyScale"], [""] * 5)
         for key, value in {
-            "r_depthOfFieldStrength": "35",
-            "r_motionBlurStrength": "24",
-            "r_dofFocusDistance": "340",
-            "r_dofTransitionDistance": "1220",
+            "r_depthOfFieldStrength": "26",
+            "r_motionBlurStrength": "16",
+            "r_dofFocusDistance": "780",
+            "r_dofTransitionDistance": "1280",
             "r_vkScreenSpaceReflections": "1",
-            "r_screenSpaceReflectionStrength": "66",
+            "r_screenSpaceReflectionStrength": "56",
             "r_colorGrade": "4",
             "r_oqFXAA": "1",
-            "r_flareStrength": "70",
+            "r_flareStrength": "48",
             "r_vkSSAO": "1",
-            "r_ssaoStrength": "100",
+            "r_ssaoStrength": "62",
             "r_cinemaStrength": "100",
-            "r_sunRayStrength": "65",
+            "r_sunRayStrength": "54",
             "r_oqWeaponLight": "0.68",
             "r_adaptiveSharpening": "1",
             "r_lodbias": "-2",
@@ -87,6 +198,109 @@ class Cinema(unittest.TestCase):
             mesh = code.split("void R_AddMD3Surfaces(", 1)[1]
             self.assertLess(mesh.index("R_SkipMeshSurface("), mesh.index("ent->e.customShader"))
 
+    def test_sky_batches(self):
+        shader = (ROOT / "code/renderervk/shaders/scene_effects.vert").read_text()
+        size = int(re.search(r"const int batch = (\d+);", shader)[1])
+        counts = [int(n) for n in re.findall(r"skyCoverage\(.*?farDepth,\s*(\d+)\)", shader)]
+        self.assertEqual(sorted(counts), [96, 384, 1152])
+        self.assertIn("skyTap(anchor, radius, farDepth, samples, k + i)", shader)
+        self.assertIn("sum += taps[i]", shader)
+        self.assertIn("inside ? 1.0 - smoothstep(.15, 1.0, r2) : 0.0", shader)
+        for count in counts:
+            order = [k + i for k in range(0, count, size) for i in range(size)]
+            self.assertEqual(order, list(range(count)))
+
+    def test_hdr_shoulder_and_depth_reuse(self):
+        shaders = ROOT / "code/renderervk/shaders"
+        output = (shaders / "gamma.frag").read_text()
+        scene = (shaders / "scene_effects.frag").read_text()
+        self.assertIn("adjacent = vec4(left, top, right, bottom)", scene)
+        self.assertIn("float positive = adjacent[i + 2]", scene)
+        self.assertIn("float negative = adjacent[i]", scene)
+        self.assertIn("if (scatter > 0.)", scene)
+        self.assertIn("float peak = max(scene.r, max(scene.g, scene.b));", output)
+        knee = float(re.search(r"excess = max\(peak - (\.\d+)", output)[1])
+        shoulder = float(re.search(r"excess / \(1\. \+ excess / (\.\d+)", output)[1])
+        self.assertAlmostEqual(knee + shoulder, 1.)
+        last = -1.
+        for i in range(2049):
+            peak = i / 128.
+            gain = (knee + max(0., peak-knee)/(1.+max(0., peak-knee)/shoulder))/max(knee, peak)
+            r, g, b = [v * gain for v in (.12*peak, .86*peak, peak)]
+            self.assertTrue(last < b < 1.)
+            if peak <= knee:
+                self.assertEqual(peak, b)
+            self.assertAlmostEqual(r, .12*b)
+            self.assertAlmostEqual(g, .86*b)
+            last = b
+
+    def test_view_weapon_steel(self):
+        shader = (ROOT / "code/renderervk/shaders/gen_frag.tmpl").read_text()
+        functions = shader[shader.index("float weaponSteel("):]
+        self.assertIn("mix(alloy, 1., bare)", functions)
+        self.assertIn("dot(delta, delta)", functions)
+        lobe = functions.split("float steelRecovery")[0]
+        self.assertNotRegex(lobe, r"\btexture\w*\(")
+        self.assertIn("vec3 delta = ray - key;", lobe)
+        self.assertNotIn("ray.yz", lobe)
+        # The dominant light, not a fixed model-space strip, sets the axis.
+        for rough in (.44, .56, .65):
+            width = .24 + .55 * rough
+            def response(angle):
+                d = 2. - 2. * math.cos(angle)
+                band = width**2 / (width**2 + d)
+                return band * (.52 + .48 * band)
+            values = [response(i * math.pi/64) for i in range(65)]
+            self.assertEqual(values[0], 1.)
+            self.assertTrue(all(a > b > 0. for a, b in zip(values, values[1:])))
+        recovery = functions.split("float steelRecovery")[1].split("}")[0]
+        self.assertLess(recovery.index("if (steel <= 0.)"), recovery.index("textureLod"))
+        self.assertIn("dot(chromaShift,chromaShift)", recovery)
+        self.assertIn("clamp(.56*delta/max(.12,y),0.,.26)", recovery)
+
+        # Derive the ramp endpoints from the shader. Test actual finish
+        # ranges shared by the stock QL weapon atlases without game data.
+        def ramp(argument, x, index=0):
+            pairs = re.findall(r"smoothstep\(([.\d]+), ([.\d]+), " + argument + r"\)",
+                               functions.split("float brushedLobe")[0])
+            low, high = map(float, pairs[index])
+            self.assertGreater(high, low)
+            t = min(1., max(0., (x-low)/(high-low)))
+            return t*t*(3.-2.*t)
+
+        def steel(metal, smoothness, peak, chroma):
+            metal_confidence = ramp("metal", metal)
+            signal = ((1.-metal_confidence)*ramp("peak", peak)
+                      + metal_confidence*ramp("peak", peak, 1))
+            bare = (1.-ramp("chroma", chroma))*signal
+            alloy = .43*ramp("metal", metal, 1) + .57*ramp("metal", metal, 2)
+            return ramp("metal", metal, 3)*ramp("smoothness", smoothness)*(alloy*(1.-bare)+bare)
+
+        # Baked shade on an otherwise uniform conductor must not change
+        # which specular lobe is selected. Preserve paint and black grips.
+        for peak in (.15, .19, .31, .53):
+            self.assertAlmostEqual(steel(.38, .45, peak, .03), 1.)
+        self.assertEqual(steel(.19, .45, .08, .01), 0.)
+        self.assertEqual(steel(.38, .45, .18, .15), steel(.38, .45, .60, .15))
+
+        self.assertEqual(steel(0., .50, .55, 0.), 0.)    # grip
+        self.assertEqual(steel(.19, .48, .60, .40), 0.)  # paint
+        self.assertGreater(steel(.67, .46, .18, 0.), .95)  # vent floor
+        self.assertGreater(steel(.44, .38, .62, .30), .30)  # oxidised blade
+        self.assertGreater(steel(.46, .36, .46, .04), .95)  # shotgun
+        self.assertIn("if (lightPos.w > .5)\n            steel = weaponSteel(", shader)
+        self.assertIn("clamp(lightColor.y, 0., 1.)", shader)
+        self.assertIn("steel * orm.r * headroom", shader)
+        # Headroom follows the same interpolation as the reflected lobe.
+        self.assertIn("peak + mix(shine,sheen,conductor)", shader)
+        self.assertIn("shine=mix(shine,sheen/(1.+.66*sheen),conductor)", shader)
+        self.assertNotIn("peak + shine + sheen", shader)
+        self.assertIn("lightColor.z>.5 ? color0.rgb : color1.rgb", shader)
+        world = shader.split("vec3 worldSurface(")[1].split("#elif")[0]
+        self.assertIn("dot(baked,", world)
+        self.assertNotIn("vec3(.38,-.42,.82)", world)
+        self.assertIn("brushedLobe(reflection, key, rough)", shader)
+
     def test_partial_sun_occlusion(self):
         source = (ROOT / "code/renderervk/shaders/scene_effects.vert").read_text()
         rays = re.search(r"coverage\.x = skyCoverage\(anchor, aspect \* ([.\d]+), farDepth, (\d+)\)", source)
@@ -98,7 +312,8 @@ class Cinema(unittest.TestCase):
             for k in range(samples):
                 r2 = (k + .5) / samples
                 x = radius * math.cos(k * 2.39996323) * math.sqrt(r2)
-                weight = 1 - .75 * r2
+                t = max(0., (r2 - .15) / .85)
+                weight = 1 - t * t * (3 - 2 * t)
                 total += weight
                 if abs(x) > half_width:
                     visible += weight

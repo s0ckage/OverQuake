@@ -21,6 +21,7 @@ static float OVA_SpawnRandom(void){
 typedef enum { OQ_AIR, OQ_SLIDE, OQ_REST, OQ_STUCK } oqMotion_t;
 typedef struct {
     oqMotion_t state;
+    unsigned gibPoseToken;
     int born,last,until,trail,slot,hits,drip,detach,contact;
     qboolean mini,adhered,dripping,rebounded;
     int released,variant,stamps,nextStamp;
@@ -301,6 +302,8 @@ void OQ_Gib(const vec3_t p,const vec3_t dir,const vec3_t inherited) {
             if(oqCorpse)g->v[2]=fabsf(g->v[2])*.72f+45;
         }
     }
+    CG_StartGibPose(oqVictim,p);
+    if(gibSource)for(i=0;i<count;i++)burst[i]->gibPoseToken=CG_LinkGibPose(burst[i]->slot,i,burst[i]->p,burst[i]->v);
     particles=(int)OVA_GS(PARTICLES);
     qboolean submerged=(CG_PointContents(p,-1)&CONTENTS_WATER)!=0;
     if(submerged && particles){
@@ -323,8 +326,10 @@ void OQ_Gib(const vec3_t p,const vec3_t dir,const vec3_t inherited) {
         for(j=0;j<3;j++)vel[j]=(2*OVA_SpawnRandom()-1)*90;
         if(i && count)VectorMA(vel,.29f,burst[(i-1)%count]->v,vel);
         localEntity_t *mist=CG_SmokePuff(p,vel,16+OVA_SpawnRandom()*13,1,1,1,.57f,380,cg.time,0,0,spray);
+        if(gibSource && count)mist->gibPoseToken=CG_LinkGibPose(burst[i%count]->slot,i,p,vel);
         mist->blast=mistFloor;
     }
+    gibSource=NULL;
     OQ_Sound(p,0);
     if(OVA_GS(DEBUG))CG_Printf("OQ GIB pieces=%i drops=%i impulse=%.1f body=%i\n",count,particles,impulse,oqCorpse);
     ovaSpawnEvent=qfalse;lastBurst=cg.time;
@@ -791,6 +796,10 @@ void OQ_DrawGibs(void){
             OQ_Frames(g,&re);
             re.nonNormalizedAxes=qtrue;
             OQ_Pose(g,&re,fade);
+            if(g->gibPoseToken && !g->hits && g->state==OQ_AIR && cg.time-g->born<96) {
+                CG_DrawGibPose(g->gibPoseToken,&re);
+                continue;
+            }
         }
         trap_R_AddRefEntityToScene(&re);
     }

@@ -141,6 +141,7 @@ cvar_t	*r_roundImagesDown;
 cvar_t	*r_colorMipLevels;
 cvar_t	*r_picmip;
 cvar_t *cg_bloodMaterials;
+cvar_t *r_legacyMaterials, *r_legacyParticles;
 cvar_t *r_neatWeapons;
 cvar_t	*r_nomip;
 cvar_t	*r_showtris;
@@ -1342,6 +1343,8 @@ static void R_Register( void )
 	r_vertexLight = ri.Cvar_Get( "r_vertexLight", "0", CVAR_ARCHIVE | CVAR_LATCH | CVAR_REPLICATE | CVAR_USERSAVE );
 	ri.Cvar_SetDescription( r_vertexLight, "Set to 1 to use vertex light instead of lightmaps, collapse all multi-stage shaders into single-stage ones, might cause rendering artifacts." );
 
+	r_legacyParticles = ri.Cvar_Get("r_legacyParticles","1",CVAR_ARCHIVE | CVAR_LATCH);
+    r_legacyMaterials = ri.Cvar_Get("r_legacyMaterials","1",CVAR_ARCHIVE | CVAR_LATCH);
 	r_neatWeapons = ri.Cvar_Get("r_neatWeapons", "1", CVAR_ARCHIVE | CVAR_LATCH | CVAR_USERSAVE);
 	r_picmip = ri.Cvar_Get( "r_picmip", "0", CVAR_ARCHIVE | CVAR_LATCH | CVAR_REPLICATE | CVAR_USERSAVE );
 	cg_bloodMaterials = ri.Cvar_Get( "cg_bloodMaterials", "1", CVAR_ARCHIVE );
@@ -1906,6 +1909,10 @@ static void RE_Shutdown( qboolean destroyWindow ) {
 }
 
 static void RE_EndRegistration( void ) {
+    tr.legacyRegistration=qfalse;
+    if (tr.legacyCount && ri.Cvar_VariableIntegerValue("developer"))
+        ri.Printf(PRINT_ALL,"Legacy materials: %d world, %d weapon, %d skin, %d item, %d gib, %d cache hits\n",
+            tr.legacyGroups[0],tr.legacyGroups[1],tr.legacyGroups[2],tr.legacyGroups[3],tr.legacyGroups[4],tr.legacyHits);
 	R_SyncRenderThread();
 	R_PrefetchFinish();
 	R_ImageLoadStatsReport();

@@ -232,3 +232,99 @@ Compare each platform's engine, three renderer modules and matching qzbin with i
 ## 1.1.1
 
 Check all five presets against the desktop table. Verify activation from Competitive and a saved zero-strength profile. Use the short GitHub label with the legacy -Update filename for 1.1.1. Keep -Update in each future client filename and omit it only in the GitHub display label. Older launchers reject a previous release once the signed policy advances. Check both forms in the updater tests.
+
+## Vulkan sky regression checks
+
+Run overquake/test_sky_order.py with a C11 compiler and
+overquake/test_cinema.py. Rebuild the embedded scene vertex shader
+with the Vulkan shader toolchain. Verify the embedded bytes against the
+compiled module before building the renderer. Use isolated profiles to
+compare the same bridge view with and without MSAA, then exercise Cinema
+with an occluded sun. Verify actual backend, resolution, camera, depth
+format and effect values from the client logs. Count successful Vulkan
+presentations after warmup. Exclude input-only iterations, loads,
+screenshots and restarts. Keep local map packs and diagnostics out of all
+packages. Verify fog, portals and translucent materials before release.
+
+## Competitive client checks
+
+Run overquake/test_competitive_paths.py and the input timing checks with a C11 toolchain.
+Check ties and probe data across radix passes, a wrapped snapshot and
+a map restart. Use isolated profiles and compare successful presentations
+with identical focus, renderer, window, latency mode and cap. Inspect
+the present call separately from client work. Keep unsigned candidates
+outside the update channel. No dedicated package change is required.
+
+## Vulkan frame slot scheduling
+
+Run overquake/test_competitive_paths.py with a C11 compiler and
+the existing input tests. Compare visible Vulkan windows with matching
+focus, client extent, present mode, MSAA, cap and latency mode. Exclude
+hidden launcher previews. Record successful presentations and separate
+fence time before input from waits during drawing. Check capture, resize
+and a capped match. Never ship measurement layers or imported game data.
+
+## Frame deadline checks
+
+Run the competitive path tests and native input tests. Check the empty,
+pending and rate-limited fragment cases. Verify UDP reception at the
+deadline and after a network restart. Exercise 125, 250, 360 and 500 FPS
+in visible foreground windows with identical settings. Compare CPU time
+and P99 for successful presents separately from isolated timer checks.
+Keep external multiplayer sessions free of measurement layers. Exclude
+unfocused runs from performance results. No content or protocol change.
+
+## Integrated desktop checks
+
+Run tests/test_console_display.py, overquake/test_video_filename.py,
+the client policy checks and the desktop preference, header and HUD tests
+against the staged runtime. Exercise all renderer and preset combinations
+including readback as Custom. Check new profiles and existing CFG files
+separately. Verify that a newer engine selection takes precedence over
+an old launcher marker and that a backup CFG cannot select a renderer.
+
+Record and replay a local demo, export a long filename and verify both
+audio and video streams. Check name collisions and the AVI fallback.
+Do not include local profiles, captures, game data or measurement layers.
+
+## Linux installer alignment
+
+Run overquake/test_installer_version.py together with the offline updater tests. Verify the SHA256SUMS file, a new XDG installation and a second installation using the same files in an isolated Linux guest. Reject mismatched existing files and keep previous desktop versions intact. Test builds carry the unsigned local marker.
+
+## Linux installation verification
+
+Run overquake/test_installer_version.py on Linux. Repeat an installation under a path with spaces. Missing execute permissions and an altered installed inventory must leave the desktop entry untouched. Include cmp and sha256sum in the installer prerequisites.
+
+## Local QL steel checks
+
+Run overquake/test_cinema.py and test_sky_order.py. Rebuild the finish variants with code/renderervk/shaders/compile_finish.py and both Vulkan modules. Compare weapons 1 to 8 offline from a fixed view with a disposable Cinema profile and local stock material cache. Inspect dark rocket vents, the gauntlet, both lightning prongs and bright shotgun and grenade surfaces. Check the specular switch and repeat without prepared maps. Never ship the private weapon archive.
+
+## Local profile and pose qualification
+
+Run overquake/test_legacy_surface.py with a C compiler on PATH, then the Cinema, relief, profile and launcher checks. Package the matching engine, Vulkan library, profile definition and launcher/editor. Rebuild UI and cgame in qzbin for each platform. Compare the unmodified game module byte for byte. Recheck the application checksums, archive modes and external Pure behavior.
+
+Compare six profiles on the same camera, then a second map in Cinema. Use isolated homes and a fresh local cache, repeat with a warmed cache and unprepared assets. Keep all generated weapon and material data outside packages. For a visual fallback set cg_gibTransition 0 before reloading the map. Check stationary and strafing subjects with distinct models, a spectator view, slow playback, teleport, first impact and map restart. Compare physical motion after 96 ms. Confirm that disabled effects do not force another pass. Recheck audio on a real device before release. The numeric stereo fixture does not assess acoustic localization.
+
+For material qualification include the local prepare_ql_weapon_materials.py tool, never its outputs. Rebuild the OQ finish shader variants with compile_finish.py and both Vulkan platform libraries. Verify embedded SPIR-V, the local tool digest and the lm3 cache namespace. Run the synthetic paint, highlight, skin ramp, seam, tiled groove and class checks in test_legacy_surface.py and test_relief.py. Compare classic material switches, the previous generator and the candidate on the same map, camera, profile and model. Confirm weapon changes in the images with noclip off. Check chroma edges, high contrast strips, grazing highlights and unprepared maps. Keep private captures and caches out of distributions.
+
+### Vulkan edge qualification
+
+Run test_cinema.py for both depth conventions and mirrored, collapsed and minified UVs. Rebuild both scene stages and the finish variants using compile_finish.py. Check the embedded shader bytes in both platform modules. Compare an oblique roof opening, a sweep past the screen edge and a dark metal joint from fixed views. Keep clear-depth diagnostics and local gameplay captures outside packages. Use a short frame sample with the same limiter and distinguish capped timing from throughput. No cache migration or replacement game data is needed.
+
+For the aperture regression, run test_cinema.py and capture a fixed view with shafts on and off followed by a camera sweep. Check the penumbra, near silhouettes and flat walls at the early exit. Compare an unshadowed part and the adjacent baked shadow on the same conductor. Check that painted and nonmetallic controls retain their response. Use equal camera commands and verify the captured views before comparing timing or images. Keep test captures out of the client.
+
+### Cinema lighting regression
+
+Rebuild gamma, both scene stages and the prepared world and model variants via compile_finish.py. Check the embedded SPIR-V in both target libraries. Run test_cinema.py, material, graphics and competitive path tests. In isolated profiles compare identical camera positions before and after the change. Include an oblique steel surface, saturated plasma, stone, a character and a sky opening. Inspect for false stripes, colour clipping and near-edge spill. Record short uncapped Vulkan GPU timestamp samples at the same resolution and view. Keep screenshots, cache files and local game data outside all deliverables. A Linux module load check alone cannot certify image quality.
+
+### Vulkan effect regression
+
+Run the Cinema, relief, sky-order and competitive path tests. Recompile the embedded Vulkan shaders and verify the Windows and Linux modules against their SPIR-V. In isolated profiles, capture a grating, a receding floor and a wall at grazing incidence with unchanged optics and maximum shaft, reflection, focus and occlusion strengths. Compare identical views and short GPU timestamps. Check the stationary image for patterns and the near silhouette for light leaks. Keep captures and local material caches outside the packages.
+
+## Desktop wait state verification
+
+Run the independent desktop test_busy.py and test_preferences.py against a staged runtime. Simulate overlapping updater and directory callbacks, a failed launch and clicks queued before unlock. Verify the modal editor and signed installer remain separate and that ordinary controls recover on the next idle cycle. Include the updated desktop entry point and refresh the nested Linux checksum list. Keep tests outside the client.
+
+## 1.1.5 release scope
+
+Verify the launcher version, engine, HUD, Linux installer, both updater policies and Windows resources together. Test the previous updater with a disposable profile. Compare the client archive with the previous file list and verify that the local game cache stays separate.

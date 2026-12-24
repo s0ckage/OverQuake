@@ -725,7 +725,7 @@ int SV_SendQueuedMessages(void) {
     for (i = 0; i < sv_maxclients->integer; i++) {
         cl = &svs.clients[i];
 
-        if (cl->state) {
+        if (cl->state && (cl->netchan.unsentFragments || cl->netchan_start_queue)) {
             nextFragT = SV_RateMsec(cl);
 
             if (!nextFragT)

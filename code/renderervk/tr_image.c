@@ -1611,56 +1611,63 @@ static void R_ReliefFilter(const byte *src, byte *smooth, unsigned short *rows, 
 }
 
 static void R_BakeRelief(byte *dst, const byte *source, int w, int h, int player, int metal) {
-    int x, row;
-    byte *smooth = NULL;
-    const byte *y = source;
-    if (!player) {
-        /* Reuse the as yet unwritten normal plane for the intermediate rows. */
-        smooth = ri.Malloc(w*h);
-        R_ReliefFilter(source,smooth,(unsigned short *)dst,w,h);
-        y = smooth;
-    }
-    for (row=0; row<h; ++row) for (x=0; x<w; ++x) {
-        const int i = row*w+x;
-        byte *n = dst+4*i, *p = n+4*w*h;
-#define SAMPLE(dx,dy) R_ReliefTap(y,w,h,x+(dx),row+(dy),player)
-        int l=SAMPLE(-1,0), r=SAMPLE(1,0), u=SAMPLE(0,-1), d=SAMPLE(0,1);
-        int local = (l+r+u+d+SAMPLE(-3,0)+SAMPLE(3,0)+SAMPLE(0,-3)+SAMPLE(0,3)+4)/8;
-        int cavity = MAX(-44, MIN(44, local-y[i]));
-        float dx, dy, z;
-        if (player) {
-            dx=.0026f*(2*(l-r)+SAMPLE(-2,0)-SAMPLE(2,0));
-            dy=.0026f*(2*(u-d)+SAMPLE(0,-2)-SAMPLE(0,2));
-        } else {
-            /* Keep persistent seams. Limit the slope of painted high-contrast
-             * stripes and keep noisy areas rough instead of mirror bright. */
-            const int grain=abs(source[i]-y[i]);
-            const float k=metal ? .00130f : .00155f;
-            float gain;
-            dx=k*(2*(l-r)+SAMPLE(-2,0)-SAMPLE(2,0));
-            dy=k*(2*(u-d)+SAMPLE(0,-2)-SAMPLE(0,2));
-            gain=1.f/sqrtf(1.f+(metal ? 32.f : 22.f)*(dx*dx+dy*dy));
-            dx*=gain; dy*=gain;
-            cavity=MAX(-3,MIN(8,(local-y[i])/3));
-            local=MAX(0,local-MIN(60,grain*2));
+    int x,row;
+    const int count=w*h;
+    byte *field=dst+4*count;
+    byte *y=field+count;
+    const float gain=player?.0024f:metal?.0037f:.0050f;
+    /* The unused material plane holds both scratch images. Model atlases
+     * cannot wrap. Never filter the padding of one island into another. */
+    if(!player) R_ReliefFilter(source,y,(unsigned short*)dst,w,h);
+    else memcpy(y,source,count);
+    for(row=0;row<h;row++) for(x=0;x<w;x++) {
+        const int i=row*w+x;
+#define TAP(dx,dy) R_ReliefTap(y,w,h,x+(dx),row+(dy),player)
+        const int l=TAP(-1,0),r=TAP(1,0),u=TAP(0,-1),d=TAP(0,1);
+        const int nearSum=l+r+u+d-4*y[i];
+        const int left=TAP(-3,0),right=TAP(3,0),up=TAP(0,-3),down=TAP(0,3);
+        const int farSum=left+right+up+down-4*y[i];
+        /* Require consistent curvature at two scales. Ramps, clipped
+         * highlights, fine alternating noise and atlas cuts carry no depth. */
+        const int flank=MAX(MIN(left,right),MIN(up,down));
+        int groove=nearSum>0 && farSum>0 && flank>y[i]+1 ? MIN(32,MIN(nearSum,farSum)/2) : 0;
+        if(player) {
+            int step=MAX(MAX(abs(l-y[i]),abs(r-y[i])),MAX(abs(u-y[i]),abs(d-y[i])));
+            if(x<3 || row<3 || x>=w-3 || row>=h-3 || step>42 ||
+               y[i]<20 || y[i]>223)groove=0;
+            groove=MIN(12,groove);
         }
-        z = 127.f/sqrtf(1.f+dx*dx+dy*dy);
-#undef SAMPLE
-        n[0]=(byte)((player?128.f:128.5f)+dx*z);
-        n[1]=(byte)((player?128.f:128.5f)+dy*z);
-        n[2]=(byte)((player?128.f:128.5f)+z);
-        n[3]=(byte)(metal?170:156);
-        /* Bind the OVA relief field in the native OQ_AO / roughness / metal / height layout. */
-        p[0]=(byte)(255-2*MAX(0,cavity));
-        p[1]=(byte)(255-((metal?90:32)+local/10-cavity/2));
-        p[2]=metal?22:0;
-        p[3]=(byte)(128-cavity*2);
+        field[i]=(byte)groove;
+#undef TAP
     }
-    if (smooth) ri.Free(smooth);
+    for(row=0;row<h;row++) for(x=0;x<w;x++) {
+        const int i=row*w+x;
+        byte *n=dst+4*i;
+#define TAP(dx,dy) R_ReliefTap(field,w,h,x+(dx),row+(dy),player)
+        float dx=gain*(TAP(1,0)-TAP(-1,0)+.4f*(TAP(2,0)-TAP(-2,0)));
+        float dy=gain*(TAP(0,1)-TAP(0,-1)+.4f*(TAP(0,2)-TAP(0,-2)));
+        float z=127.f/sqrtf(1.f+dx*dx+dy*dy);
+#undef TAP
+        n[0]=(byte)(128.5f+dx*z);
+        n[1]=(byte)(128.5f+dy*z);
+        n[2]=(byte)(128.5f+z);
+        n[3]=(byte)(metal?163:156);
+    }
+    /* Expand backwards so no unread scratch byte is overwritten. */
+    for(x=count-1;x>=0;x--) {
+        int cavity=field[x]/4;
+        byte *p=field+4*x;
+        p[0]=(byte)(255-cavity);p[1]=(byte)((metal?152:204)+cavity);
+        p[2]=metal?22:0;p[3]=255;
+    }
 }
 
 /* Replacement models have their own UV layout. Only accept named body
  * atlases and never apply stock companion images to a different mesh. */
+#define LEGACY_OQ
+#include "legacy_surface.inc"
+#undef LEGACY_OQ
+
 static qboolean R_CustomWeaponAtlas(const char *name) {
     static const char *const weapons[] = {
         "gauntlet","machinegun","shotgun","grenadel","rocketl","lightning","railgun","plasma","bfg"
@@ -1683,14 +1690,14 @@ static void R_OqSurfaceRelief(image_t *image, const byte *luma, int w, int h, qb
     const char *s=image->imgName;
     int metal=weapon || Q_stristr(s,"metal") || Q_stristr(s,"steel") || Q_stristr(s,"chrome") ||
               Q_stristr(s,"plate") || Q_stristr(s,"grate");
-    R_BakeRelief(maps,luma,w,h,weapon,metal);
+    R_BakeRelief(maps,luma,w,h,weapon,metal && !weapon);
     if (weapon) {
         int i;
         for (i=0;i<count;++i) {
             byte *p=maps+4*(count+i);
-            p[1]=(byte)Com_Clamp(110,205,170-luma[i]/3+(128-p[3])/3);
-            p[2]=114;
-            maps[4*i+3]=185;
+            p[1]=184;
+            p[2]=0;
+            maps[4*i+3]=157;
         }
     }
     Com_sprintf(name,sizeof(name),"*oq_relief_n%d",tr.numImages);
@@ -1863,7 +1870,11 @@ image_t	*R_FindImageFile( const char *name, imgFlags_t flags )
 	}
 
 	// Only process environment albedo. Keep the HUD, player colours and effects unchanged.
-    if(r_oqNatural->value>0 && !Q_stricmpn(name,"textures/",9) && !(flags&(IMGFLAG_LIGHTMAP|IMGFLAG_UI))){
+    if (!blur) {
+        image=R_LegacyUpload(name,localName,pic,width,height,flags);
+        if (image) { ri.Free(pic); return image; }
+    }
+    if(tr.localMaterials && r_oqNatural->value>0 && !Q_stricmpn(name,"textures/",9) && !(flags&(IMGFLAG_LIGHTMAP|IMGFLAG_UI))){
         int chroma=(int)(r_oqNatural->value*54);
         for(int i=0;i<width*height;i++){
             byte *p=pic+4*i;
@@ -1877,7 +1888,7 @@ image_t	*R_FindImageFile( const char *name, imgFlags_t flags )
         int i;
         const qboolean materials=(VK_UseMaterialMaps() || (r_oqMaterials->integer && !Q_stricmpn(name,"models/weapons2/",16))) && !(flags & (IMGFLAG_LIGHTMAP|IMGFLAG_UI));
         int reliefWidth=width, reliefHeight=height;
-        const qboolean customWeapon=materials && r_oqMaterials->integer && R_CustomWeaponAtlas(name);
+        const qboolean customWeapon=tr.legacyRegistration && materials && r_oqMaterials->integer && R_CustomWeaponAtlas(name);
         Q_strncpyz(path,localName?localName:name,sizeof(path));
         if (customWeapon && width>=32 && height>=32 && width<=2048 && height<=2048 &&
             tr.numImages+3<MAX_DRAWIMAGES) {
@@ -1903,7 +1914,7 @@ image_t	*R_FindImageFile( const char *name, imgFlags_t flags )
         if(!customWeapon && materials && !r_picmip->integer && tr.mapLoading && !blur && !Q_stricmpn(path,"textures/",9) &&
            width>=16 && height>=16 && width<=2048 && height<=2048 &&
            tr.numImages+3<MAX_DRAWIMAGES && tr.oqReliefCount<384 &&
-           tr.oqReliefBytes+width*height*11<=48*1024*1024 &&
+           tr.oqReliefBytes+width*height*11<=(r_legacyMaterials->integer && tr.localMaterials ? 38 : 48)*1024*1024 &&
            !Q_stristr(path,"sky") && !Q_stristr(path,"glass") && !Q_stristr(path,"water") &&
            !Q_stristr(path,"lava") && !Q_stristr(path,"fog") && !Q_stristr(path,"light") &&
            !Q_stristr(path,"flame") && !Q_stristr(path,"portal") && !Q_stristr(path,"decal")) {

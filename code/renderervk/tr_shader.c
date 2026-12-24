@@ -2510,6 +2510,11 @@ static shader_t *FinishShader( void ) {
 	qboolean	fogCollapse;
 	shaderStage_t *lastStage[NUM_TEXTURE_BUNDLES];
 
+    if (r_legacyParticles->integer && tr.localMaterials && r_oqMaterials->integer && !r_picmip->integer) {
+        if (!Q_stricmp(shader.name,"gfx/ova_gore/blood/compact_drop")) shader.bloodParticle=1;
+        else if (!Q_stricmp(shader.name,"gfx/ova_gore/blood/flesh_spray")) shader.bloodParticle=2;
+        else if (!Q_stricmpn(shader.name,"oq/stain",8)) shader.bloodParticle=3;
+    }
 	hasLightmapStage = qfalse;
 	vertexLightmap = qfalse;
 	colorBlend = qfalse;
@@ -3026,7 +3031,7 @@ static shader_t *FinishShader( void ) {
                 const char *tex=pStage->bundle[0].image[0]->imgName;
                 static const char prefix[]="gfx/ova_gore/user_blood/";
                 unsigned kind=0;
-                const qboolean mappedModel=!Q_stricmpn(tex,"models/",7) &&
+                const qboolean mappedModel=(!Q_stricmpn(tex,"models/",7) || !Q_stricmpn(tex,"textures/ova_gore/gibs/",23)) &&
                     pStage->bundle[0].image[0]->oqNormal && pStage->bundle[0].image[0]->oqOrmh;
                 if (!Q_stricmpn(tex,prefix,sizeof(prefix)-1)) {
                     const char *mask=tex+sizeof(prefix)-1;
@@ -3050,10 +3055,7 @@ static shader_t *FinishShader( void ) {
                             (mappedModel && (pStage->stateBits&GLS_DEPTHMASK_TRUE) &&
                              (pStage->stateBits&GLS_BLEND_BITS)==(GLS_SRCBLEND_SRC_ALPHA|GLS_DSTBLEND_ZERO))) &&
                            !shader.entityMergable &&
-                           (mappedModel || !Q_stricmpn(shader.name,"models/players/",15) ||
-                            !Q_stricmpn(shader.name,"ova/ql/models/players/",22) ||
-                            !Q_stricmpn(shader.name,"models/ova/oa/",14) ||
-                            !Q_stricmpn(shader.name,"models/weapons2/",16)) &&
+                           mappedModel &&
                            !Q_stristr(shader.name,"bright") && !Q_stristr(tex,"bright") &&
                            !Q_stristr(shader.name,"tone") && !Q_stristr(tex,"tone") &&
                            !Q_stristr(shader.name,"color") && !Q_stristr(shader.name,"skinflat")) {
@@ -3334,10 +3336,11 @@ static shader_t *R_FindShaderInner( const char *name, int lightmapIndex, qboolea
 			ri.Printf( PRINT_ALL, "*SHADER* %s\n", name );
 		}
 
+		tr.legacyHint=lightmapIndex==LIGHTMAP_2D ? 0 : R_LegacyShaderHint(strippedName,shaderText);
 		if ( !ParseShader( &shaderText ) ) {
 			shader.defaultShader = qtrue;
 		}
-
+        tr.legacyHint=0;
 		return FinishShader();
 	}
 
@@ -3355,7 +3358,9 @@ static shader_t *R_FindShaderInner( const char *name, int lightmapIndex, qboolea
 			flags |= IMGFLAG_CLAMPTOEDGE;
 		}
 
+		tr.legacyHint=lightmapIndex==LIGHTMAP_2D ? 0 : R_LegacyShaderHint(strippedName,NULL);
 		image = R_FindImageFile( name, flags );
+        tr.legacyHint=0;
 		if ( !image ) {
 			ri.Printf( PRINT_DEVELOPER, "Couldn't find image file for shader %s\n", name );
 			shader.defaultShader = qtrue;

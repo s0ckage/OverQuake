@@ -595,6 +595,7 @@ typedef struct {
 	float pacingDelay;
 	int pacingFloor;
 	int64_t pacingMark;
+	int64_t presentEnd;
 	qboolean swapchainPending;
 
 	float maxAnisotropy;

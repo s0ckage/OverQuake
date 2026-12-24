@@ -7,12 +7,12 @@
 #define GFX_LAST "oq_lastQuality"
 #define GFX_BACKEND "oq_lastBackend"
 #define GFX_VERSION "5"
-enum { GFX_CUSTOM, GFX_NORMAL, GFX_COMPETITIVE, GFX_CINEMA, GFX_VISIBILITY, GFX_BALANCED };
+enum { GFX_CUSTOM, GFX_NORMAL, GFX_COMPETITIVE, GFX_CINEMA, GFX_VISIBILITY, GFX_BALANCED, GFX_HIGH };
 enum { GFX_VK=1, GFX_GL2=2, GFX_GL1=4, GFX_ALL=7 };
 typedef struct {
     const char *name;
     int paths;
-    const char *competitive, *balanced, *visibility, *normal, *cinema, *vkCinema;
+    const char *competitive, *balanced, *visibility, *normal, *cinema, *vkCinema, *high;
 } gfxOption_t;
 static const gfxOption_t gfxOptions[] = {
 #include "graphics_profiles.def"
@@ -30,6 +30,9 @@ static const char *Gfx_Value(const gfxOption_t *o, int id, int path) {
     case GFX_COMPETITIVE: return o->competitive;
     case GFX_BALANCED: return o->balanced;
     case GFX_VISIBILITY: return o->visibility;
+    case GFX_HIGH:
+        if (o->high) return o->high;
+        /* Fall through for options shared with Cinema. */
     case GFX_CINEMA: return path==GFX_VK && o->vkCinema ? o->vkCinema : o->cinema;
     default: return o->normal;
     }
@@ -38,11 +41,12 @@ static const char *Gfx_Value(const gfxOption_t *o, int id, int path) {
 static int Gfx_Id(const char *s) {
     if (!Q_stricmp(s,"match") || !Q_stricmp(s,"competitive")) return GFX_COMPETITIVE;
     if (!Q_stricmp(s,"online") || !Q_stricmp(s,"normal")) return GFX_NORMAL;
+    if (!Q_stricmp(s,"high")) return GFX_HIGH;
     if (!Q_stricmp(s,"balanced")) return GFX_BALANCED;
     if (!Q_stricmp(s,"cinema")) return GFX_CINEMA;
     if (!Q_stricmp(s,"visibility") || !Q_stricmp(s,"visual")) return GFX_VISIBILITY;
     if (!Q_stricmp(s,"custom")) return GFX_CUSTOM;
-    if (*s>='0' && *s<='5' && !s[1]) return *s-'0';
+    if (*s>='0' && *s<='6' && !s[1]) return *s-'0';
     return -1;
 }
 /* Archived with the local hardware config, never executed as a script.
@@ -110,7 +114,7 @@ static qboolean Gfx_ReadCustom(int path, char *data, int size, const char **valu
     *next++=0;
     if (strcmp(data,va("%u",Gfx_Signature(path,count)))) {
         /* Earlier profiles stored only the prefix. Never shift user values. */
-        static const int savedCounts[]={80,78,77,74,71,67,66};
+        static const int savedCounts[]={81,80,78,77,74,71,67,66};
         for (i=0;i<ARRAY_LEN(savedCounts);i++) {
             count=savedCounts[i];
             if (!strcmp(data,va("%u",Gfx_Signature(path,count)))) break;
@@ -139,7 +143,7 @@ void Com_GraphicsEdited(const cvar_t *var) {
     if (!var || gfxApplying || !com_fullyInitialized || !com_dedicated || com_dedicated->integer) return;
     if (Q_stricmpn(var->name,"r_",2) && Q_stricmpn(var->name,"cg_",3)) return;
     id=Cvar_VariableIntegerValue(GFX_ID);
-    if (id<=GFX_CUSTOM || id>GFX_BALANCED) return;
+    if (id<=GFX_CUSTOM || id>GFX_HIGH) return;
     path=Cvar_VariableIntegerValue(GFX_BACKEND);
     for (i=0;i<ARRAY_LEN(gfxOptions);i++) {
         const gfxOption_t *opt=&gfxOptions[i];
@@ -155,7 +159,7 @@ static void Gfx_Apply(int id, qboolean startup) {
     int previous=Cvar_VariableIntegerValue(GFX_BACKEND);
     char data[960];
     const char *values[ARRAY_LEN(gfxOptions)];
-    if (id<0 || id>GFX_BALANCED) return;
+    if (id<0 || id>GFX_HIGH) return;
     if (!startup && Cvar_VariableIntegerValue(GFX_ID)==GFX_CUSTOM) Gfx_SaveCustom(previous);
     gfxApplying=qtrue;
     if (startup && Cvar_VariableIntegerValue(GFX_ID)==GFX_CUSTOM &&
@@ -164,7 +168,7 @@ static void Gfx_Apply(int id, qboolean startup) {
         Gfx_SaveCustom(previous);
     /* Debug views suppress the reflection pass even with valid scene depth.
      * Never serialize these switches in a portable Custom slot. */
-    if (id==GFX_CINEMA && path==GFX_VK) {
+    if ((id==GFX_CINEMA || id==GFX_HIGH || id==GFX_BALANCED) && path==GFX_VK) {
         if (Cvar_VariableIntegerValue("r_fullbright")) Cvar_SetLatched("r_fullbright","0");
         if (Cvar_VariableIntegerValue("r_lightmap")) Cvar_SetLatched("r_lightmap","0");
     }
@@ -254,7 +258,7 @@ static void Gfx_CheckCustom(void) {
         Gfx_SaveCustom(path);
         return;
     }
-    if (id<0 || id>GFX_BALANCED || !path) return;
+    if (id<0 || id>GFX_HIGH || !path) return;
     for (i=0;i<ARRAY_LEN(gfxOptions);i++) {
         const gfxOption_t *o=gfxOptions+i;
         if (!*o->normal || !(o->paths & path)) continue;

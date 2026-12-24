@@ -69,3 +69,14 @@ when the list changes. Test the header with and without the banner.
 ## 1.1.1
 
 The 1.1.1 updater recognizes the legacy and short archive names. The preset table keeps the existing Custom slot order. Retain local profiles when changing graphics presets.
+
+## Renderer and profile readback
+
+The launcher reads repconfig.cfg followed by qzconfig.cfg. Backup files
+are ignored. A newer qzconfig.cfg with a supported renderer supersedes an
+older launcher selection. Verify the first-run window, graphics profile,
+Custom readback and renderer after restarting the desktop application.
+
+## Work in progress
+
+While the launcher checks updates, loads the server list, prepares assets or opens an editor, a wait panel replaces the controls. Continue in the separate updater or editor window when prompted. Input during the wait is discarded. The launcher restores its controls after all pending jobs finish.

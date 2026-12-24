@@ -160,6 +160,9 @@ qboolean NET_GetLoopPacket(netsrc_t sock, netadr_t* net_from, msg_t* net_message
 void NET_JoinMulticast6(void);
 void NET_LeaveMulticast6(void);
 void NET_Sleep(int msec);
+#ifdef _WIN32
+qboolean NET_WaitForPacketUs(int64_t usec);
+#endif
 
 #define MAX_MSGLEN 32768
 

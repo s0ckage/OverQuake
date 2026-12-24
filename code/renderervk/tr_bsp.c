@@ -228,6 +228,7 @@ static void OQ_FilterLightmap(byte *tile, int stride) {
     static const int weights[7]={1,6,15,20,15,6,1};
     int x,y,j,k;
     byte row[LIGHTMAP_SIZE][3];
+    if(!tr.localMaterials)return;
     if(mix<0)mix=Com_Clamp(0,1,(r_picmip->integer-2)*.25f)*.92f;
     if(mix>0){
         // A QL lightmap page packs unrelated walls tightly together. Never
@@ -2149,7 +2150,8 @@ void RE_LoadWorldMap( const char *name ) {
 		ri.Error( ERR_DROP, "%s: %s has truncated header", __func__, name );
 	}
 
-	tr.mapLoading = qtrue;
+	tr.localMaterials=ri.Cvar_VariableIntegerValue("sv_running");
+    tr.mapLoading = qtrue;
 
 	tr.world = NULL;
 

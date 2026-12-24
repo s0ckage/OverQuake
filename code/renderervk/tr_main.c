@@ -961,43 +961,54 @@ static int R_SpriteFogNum( const trRefEntity_t *ent ) {
 	return 0;
 }
 
-static ID_INLINE void R_Radix( int byte, int size, const drawSurf_t *source, drawSurf_t *dest )
-{
-  int           count[ 256 ] = { 0 };
-  int           index[ 256 ];
-  int           i;
-  unsigned char *sortKey;
-  unsigned char *end;
-
-  sortKey = ( (unsigned char *)&source[ 0 ].sort ) + byte;
-  end = sortKey + ( size * sizeof( drawSurf_t ) );
-  for( ; sortKey < end; sortKey += sizeof( drawSurf_t ) )
-    ++count[ *sortKey ];
-
-  index[ 0 ] = 0;
-
-  for( i = 1; i < 256; ++i )
-    index[ i ] = index[ i - 1 ] + count[ i - 1 ];
-
-  sortKey = ( (unsigned char *)&source[ 0 ].sort ) + byte;
-  for( i = 0; i < size; ++i, sortKey += sizeof( drawSurf_t ) )
-    dest[ index[ *sortKey ]++ ] = source[ i ];
-}
-
+// Keep equal keys in submission order, including translucent surfaces.
+// Most small views contain just a few entities. Larger views can count all
+// four bytes on the first read and skip uniform digits entirely.
 static void R_RadixSort( drawSurf_t *source, int size )
 {
-  static drawSurf_t scratch[ MAX_DRAWSURFS ];
-#ifdef Q3_LITTLE_ENDIAN
-  R_Radix( 0, size, source, scratch );
-  R_Radix( 1, size, scratch, source );
-  R_Radix( 2, size, source, scratch );
-  R_Radix( 3, size, scratch, source );
-#else
-  R_Radix( 3, size, source, scratch );
-  R_Radix( 2, size, scratch, source );
-  R_Radix( 1, size, source, scratch );
-  R_Radix( 0, size, scratch, source );
-#endif
+	static drawSurf_t scratch[MAX_DRAWSURFS];
+	static int buckets[4][256];
+	drawSurf_t *in = source, *out = scratch;
+	int i, j, digit;
+
+	for (i = 1; i < size && source[i-1].sort <= source[i].sort; ++i) {}
+	if (i >= size) return;
+	if (size <= 16) {
+		for (; i < size; ++i) {
+			const drawSurf_t item = source[i];
+			for (j = i; j > 0 && source[j-1].sort > item.sort; --j)
+				source[j] = source[j-1];
+			source[j] = item;
+		}
+		return;
+	}
+
+	memset(buckets, 0, sizeof(buckets));
+	for (i = 0; i < size; ++i) {
+		const unsigned key = source[i].sort;
+		++buckets[0][key & 255];
+		++buckets[1][(key >> 8) & 255];
+		++buckets[2][(key >> 16) & 255];
+		++buckets[3][key >> 24];
+	}
+	for (digit = 0; digit < 4; ++digit) {
+		const int shift = 8 * digit;
+		int *offset = buckets[digit];
+		int pos = 0;
+		drawSurf_t *swap;
+		if (offset[(in[0].sort >> shift) & 255] == size) continue;
+		for (i = 0; i < 256; ++i) {
+			const int count = offset[i];
+			offset[i] = pos;
+			pos += count;
+		}
+		for (i = 0; i < size; ++i)
+			out[offset[(in[i].sort >> shift) & 255]++] = in[i];
+		swap = in;
+		in = out;
+		out = swap;
+	}
+	if (in != source) memcpy(source, in, size * sizeof(*source));
 }
 
 #ifdef USE_PMLIGHT
@@ -1144,6 +1155,41 @@ void R_DecomposeSort( unsigned sort, int *entityNum, shader_t **shader,
 	*dlightMap = sort & DLIGHT_MASK;
 }
 
+// The sky uses far depth. Let unblended world geometry reject hidden sky
+// pixels before shading them. Preserve order within each run and never move
+// across a portal, entity, remap, fog or translucent surface.
+static void R_DeferSky( drawSurf_t *surfs, int count ) {
+	drawSurf_t sky[64];
+	int i, j, n = 0, entity, fog, light;
+	shader_t *shader;
+
+	if (count < 2 || r_fastsky->integer || r_showsky->integer ||
+		tr.viewParms.portalView != PV_NONE || (tr.refdef.rdflags & RDF_NOWORLDMODEL) ||
+		r_showtris->integer || r_shownormals->integer || r_debugSort->integer)
+		return;
+
+	for (i = 0; i < count; ++i) {
+		R_DecomposeSort(surfs[i].sort, &entity, &shader, &fog, &light);
+		if (entity != REFENTITYNUM_WORLD || fog || shader->remappedShader) break;
+		if (shader->isSky && shader->sort == SS_ENVIRONMENT) {
+			if (i != n || n == (int)ARRAY_LEN(sky)) return;
+			for (j = 0; j < shader->numUnfoggedPasses; ++j)
+				if (!shader->stages[j] || (shader->stages[j]->stateBits & GLS_DEPTHTEST_DISABLE)) return;
+			++n;
+			continue;
+		}
+		if (!n || shader->isSky || shader->sort != SS_OPAQUE || shader->polygonOffset ||
+			shader->numUnfoggedPasses != 1 || !shader->stages[0] ||
+			shader->stages[0]->stateBits != GLS_DEPTHMASK_TRUE)
+			break;
+	}
+	if (n && i > n) {
+		memcpy(sky, surfs, n * sizeof(*sky));
+		memmove(surfs, surfs + n, (i - n) * sizeof(*surfs));
+		memcpy(surfs + i - n, sky, n * sizeof(*sky));
+	}
+}
+
 static void R_SortDrawSurfs( drawSurf_t *drawSurfs, int numDrawSurfs ) {
 	shader_t		*shader;
 	int				fogNum;
@@ -1157,6 +1203,7 @@ static void R_SortDrawSurfs( drawSurf_t *drawSurfs, int numDrawSurfs ) {
 	}
 
 	R_RadixSort( drawSurfs, numDrawSurfs );
+	R_DeferSky( drawSurfs, numDrawSurfs );
 
 	for ( i = 0 ; i < numDrawSurfs ; i++ ) {
 		R_DecomposeSort( (drawSurfs+i)->sort, &entityNum, &shader, &fogNum, &dlighted );

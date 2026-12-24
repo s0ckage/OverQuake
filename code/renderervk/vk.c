@@ -818,6 +818,7 @@ static void vk_create_swapchain( VkPhysicalDevice physical_device, VkDevice devi
 	desc.flags = 0;
 
 	vk.latencyModeSet = -1;
+	vk.presentEnd = 0;
 	if ( vk.lowLatency2 ) {
 		latency_desc.sType = VK_STRUCTURE_TYPE_SWAPCHAIN_LATENCY_CREATE_INFO_NV;
 		latency_desc.pNext = NULL;
@@ -8545,7 +8546,13 @@ static void vk_pacing_wait( void )
 	}
 
 	now = ri.Microseconds();
-	end = vk.pacingDelay < 50.0f ? now : now + (int64_t)vk.pacingDelay;
+	// Time already spent on the client limiter, packets and services counts
+	// toward the adaptive interval. The driver frame floor is independent.
+	end = now;
+	if ( vk.pacingDelay >= 50.0f ) {
+		const int64_t base = !glConfig.smpActive && vk.presentEnd ? vk.presentEnd : now;
+		end = base + (int64_t)vk.pacingDelay;
+	}
 	if ( vk.pacingFloor && vk.pacingMark ) {
 		end = MAX( end, vk.pacingMark + vk.pacingFloor );
 	}
@@ -8580,6 +8587,24 @@ static void vk_pacing_update( void )
 
 static uint64_t latencyReportFrom;
 
+// Probe the slot vk_begin_frame will reuse. Never wait on a newer
+// submission or touch a slot owned by the SMP renderer. Keep retirement,
+// tracing and fence reset in vk_begin_frame.
+static void vk_prepare_slot( void )
+{
+	const vk_tess_t *slot;
+	VkResult result;
+	if ( glConfig.smpActive || !vk.swapchain || vk.swapchainPending ||
+		vk.frame_count || backEnd.screenshotMask || RI_CL_IsMinimized() ) return;
+	slot = &vk.tess[vk.cmd_index];
+	if ( !slot->waitForFence ) return;
+	result = qvkGetFenceStatus( vk.device, slot->rendering_finished_fence );
+	if ( result == VK_NOT_READY )
+		result = qvkWaitForFences( vk.device, 1, &slot->rendering_finished_fence, VK_FALSE, 300000ULL );
+	if ( result != VK_SUCCESS && result != VK_TIMEOUT )
+		ri.Error( ERR_FATAL, "Vulkan: input fence returned %s", vk_result_string( result ) );
+}
+
 void vk_low_latency_input( void )
 {
 	qboolean live;
@@ -8599,6 +8624,7 @@ void vk_low_latency_input( void )
 	if ( vk_pacing_enabled() ) {
 		vk_pacing_wait();
 	}
+	vk_prepare_slot();
 	R_SmpInputMark();
 
 	if ( !vk.antiLag && !vk.lowLatency2 ) {
@@ -8802,6 +8828,8 @@ void vk_present_frame( void )
 		res = qvkQueuePresentKHR( vk.queue, &present_info );
 	}
 
+	if ( !glConfig.smpActive )
+		vk.presentEnd = res == VK_SUCCESS ? ri.Microseconds() : 0;
 	vk_latency_marker( VK_LATENCY_MARKER_PRESENT_END_NV );
 	vk_latency_report();
 	switch ( res ) {

@@ -24,6 +24,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 #include "q_steam.h"
 #include "q_zmq.h"
 #include <setjmp.h>
+#include <limits.h>
 #ifndef _WIN32
 #include <netinet/in.h>
 #include <sys/stat.h>
@@ -3013,21 +3014,35 @@ void Com_Frame(void) {
     if (capUs > 0 && (com_subMsec || (com_preciseFrameTiming->integer && capUs >= 1000))) {
         int64_t nowUs = Sys_Microseconds();
 
-        // Opt-in: preserve the fractional frame clock and the existing command
-        // and packet cadence. Bound active socket polling to one 50 us slice.
-        const int budget = com_oqLatency->integer && !com_busyWait->integer &&
-            !com_sv_running->integer && !com_dedicated->integer && !com_unfocused->integer &&
-            CL_SubMsecFrames() ? com_oqWaitBudget->integer : 0;
+        // Keep checking the deadline at full precision. Avoid a socket
+        // syscall on every clock read in the focused client's spin tail.
+        const int liveWait = com_oqLatency->integer && !com_busyWait->integer &&
+            !com_dedicated->integer && !com_unfocused->integer && !com_minimized->integer &&
+            CL_SubMsecFrames();
+        const int remoteWait = liveWait && !com_sv_running->integer;
+        const int budget = remoteWait ? com_oqWaitBudget->integer : 0;
         int64_t nextPump = nowUs;
+#ifdef _WIN32
+        static int guardUs = 800;
+        int packetWait = liveWait && !budget && targetFps >= 125 && targetFps <= 500;
+#endif
         Com_NextFrameTarget(nowUs, targetFps, capUs, com_oqLatency->integer);
 
         for (;;) {
             int64_t remainUs;
             int sleepMs;
 
+            int64_t stamp = Sys_Microseconds();
+#ifdef _WIN32
+            // In the final slice no new local work can arrive between
+            // network pumps. Always service it at the frame boundary.
+            if (packetWait && stamp < nextPump)
+                continue;
+#endif
             timeValSV = com_sv_running->integer ? SV_SendQueuedPackets() : 0;
-
-            remainUs = com_frameTargetUs - Sys_Microseconds();
+            if (com_sv_running->integer && timeValSV != INT_MAX)
+                stamp = Sys_Microseconds();
+            remainUs = com_frameTargetUs - stamp;
             if (remainUs <= 0) {
                 // An oversleep has already consumed this frame. Do not
                 // compress the next interval to repay a long scheduler stall.
@@ -3039,19 +3054,41 @@ void Com_Frame(void) {
                 break;
             }
 
-            if (budget) {
-                const int64_t stamp = com_frameTargetUs - remainUs;
-                if (remainUs > budget + 100 && Sys_SleepMicroseconds(remainUs - budget))
+#ifdef _WIN32
+            if (packetWait) {
+                // Never sleep through a queued fragment or a download.
+                if (com_sv_running->integer && timeValSV != INT_MAX) {
+                    packetWait = 0;
+                } else if (remainUs > guardUs + 100) {
+                    if (NET_WaitForPacketUs(remainUs - guardUs)) {
+                        // Early UDP wakes say nothing about timer precision.
+                        const int64_t spare = com_frameTargetUs - Sys_Microseconds();
+                        if (spare < 50)
+                            guardUs = (int)MIN(1000, guardUs + 80 - spare);
+                        else if (spare < guardUs && spare > 150 && guardUs > 800)
+                            guardUs = MAX(800, guardUs - 2);
+                        continue;
+                    }
+                    packetWait = 0;
+                    continue; // timer setup may have taken time
+                } else {
+                    NET_Sleep(0);
+                    nextPump = MIN(com_frameTargetUs, stamp + 25);
                     continue;
-                if (remainUs <= budget + 100) {
+                }
+            }
+#endif
+            if (remoteWait) {
+                const int tail = budget ? budget + 100 : 1200;
+                if (remainUs <= tail) {
                     if (stamp >= nextPump) {
                         NET_Sleep(0);
-                        nextPump = stamp + 50;
+                        nextPump = stamp + (budget ? 50 : 25);
                     }
                     continue;
                 }
-                // If high resolution timers are unavailable, keep the
-                // original sleep fallback below.
+                if (budget && Sys_SleepMicroseconds(remainUs - budget))
+                    continue;
             }
             if (!com_busyWait->integer && !com_sv_running->integer &&
                 remainUs > 1200 && Sys_SleepMicroseconds(remainUs - 1000)) {

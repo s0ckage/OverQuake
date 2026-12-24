@@ -27,7 +27,7 @@ static const stOption_t stOpts_cg_speedometer[] = {{"None", "0"}, {"Right Graph"
 static const stOption_t stOpts_cg_poweruppois[] = {{"Off", "0"}, {"Through Walls", "1"}, {"Always On", "2"}};
 static const stOption_t oqRenderers[] = {{"Vulkan","vulkan"},{"OpenGL 2","opengl2"},{"OpenGL 1","opengl1"}};
 static const stOption_t oqFormats[] = {{"8-bit","0"},{"16-bit","1"},{"FP16 (experimental)","2"}};
-static const stOption_t oqProfiles[]={{"Competitive","2"},{"Balanced","5"},{"Visibility","4"},{"Normal","1"},{"Cinema","3"},{"Custom","0"}};
+static const stOption_t oqProfiles[]={{"Competitive","2"},{"Visibility","4"},{"Normal","1"},{"Balanced","5"},{"High","6"},{"Cinema","3"},{"Custom","0"}};
 static const stOption_t oqModelDetail[]={{"Maximum","-2"},{"High","-1"},{"Medium","0"},{"Low","1"}};
 static const stOption_t oqSkinStyles[] = {
     {"Original", ""}, {"Bright", "bright"}, {"Textured bright", "oqtex"}, {"Two-tone", "oqdual"},
@@ -373,7 +373,7 @@ static const stCvar_t stCvars[] = {
     {ST_TAB_WEAPONS, "Chaingun", "cg_weaponconfig_cg", ST_INPUT, 0.0f, 0.0f, 0.0f, NULL, 0, "The cg weapon config will be applied when the chaingun is selected.", 1},
     {ST_TAB_WEAPONS, "Prox Launcher", "cg_weaponconfig_pl", ST_INPUT, 0.0f, 0.0f, 0.0f, NULL, 0, "The pl weapon config will be applied when the proximity launcher is selected.", 1},
     {ST_TAB_VIDEO, "Renderer", "cl_renderer", ST_SELECT, 0, 0, 0, oqRenderers, ARRAY_LEN(oqRenderers), "Apply video settings to load the chosen renderer. Vulkan provides SSR and depth of field.", 0, 0, 0, 0},
-    {ST_TAB_VIDEO, "Graphics profile", "oq_graphicsProfile", ST_SELECT, 0, 5, 1, oqProfiles, 6, "Choose a profile, then apply video settings. Custom recalls your changes for this renderer.", 0, 0, 0, 0},
+    {ST_TAB_VIDEO, "Graphics profile", "oq_graphicsProfile", ST_SELECT, 0, 6, 1, oqProfiles, 7, "Choose a profile, then apply video settings. Custom recalls your changes for this renderer.", 0, 0, 0, 0},
     {ST_TAB_VIDEO, "Play Fullscreen", "r_fullscreen", ST_SELECT, 0.0f, 0.0f, 0.0f, stOpts_r_fullscreen, 3, "Play OverQuake windowed, fullscreen, or borderless fullscreen, which alt-tabs instantly and never changes the screen mode.", 0, 0, 0, 0},
     {ST_TAB_VIDEO, "Fullscreen resolution", "r_mode", ST_SELECT, 0.0f, 0.0f, 0.0f, stOpts_r_mode, 18, "Choose the video resolution.", 0, 0, 0, 0},
     {ST_TAB_VIDEO, "Windowed resolution", "r_windowedmode", ST_SELECT, 0.0f, 0.0f, 0.0f, stOpts_r_windowedmode, 18, "Window size when Play Fullscreen is off. Desktop matches your screen; Custom uses r_windowedWidth and r_windowedHeight.", 0, 0, 0, 0},

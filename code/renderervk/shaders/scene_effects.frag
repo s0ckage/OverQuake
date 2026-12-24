@@ -1,4 +1,5 @@
 #version 450
+#extension GL_EXT_control_flow_attributes : require
 #extension GL_GOOGLE_include_directive : require
 #include "material_brdf.glsl"
 
@@ -62,10 +63,16 @@ bool isSkyDepth(float depth) {
 	return depth == farDepth;
 }
 
-float skyVisibility(vec2 uv) {
-	if (any(lessThanEqual(uv, vec2(0.0))) || any(greaterThanEqual(uv, vec2(1.0))))
-		return 0.0;
-	return float(isSkyDepth(textureLod(sceneDepth, uv, 0.0).r));
+// Interpolate visibility, never depth. A foreground tap must not be
+// mistaken for sky, including at a reversed-Z silhouette.
+float skyFootprint(vec2 uv, vec2 texel) {
+    vec2 size = vec2(textureSize(sceneDepth,0));
+    vec2 p = uv * size - .5;
+    vec2 f = fract(clamp(p,vec2(0.),size-1.));
+    vec4 depth = textureGather(sceneDepth, clamp(uv, .5*texel, 1.-.5*texel));
+    vec4 sky = vec4(equal(depth, vec4(camera.projectionZ.x > 0. ? 0. : 1.)));
+    vec2 border = clamp(min(p+1.,size-p),0.,1.);
+    return border.x*border.y*mix(mix(sky.w,sky.z,f.x),mix(sky.x,sky.y,f.x),f.y);
 }
 
 // Sample along the projected ray, with a time-invariant substep offset.
@@ -74,15 +81,21 @@ float spatialPhase() {
 }
 // The screen-space edge of a roof should roll off over a few pixels.
 float skyRim(vec2 uv, vec2 texel) {
-    vec2 d = texel * 2.5;
-    return .25 * (skyVisibility(uv+d) + skyVisibility(uv-d) +
-                  skyVisibility(uv+vec2(d.x,-d.y)) + skyVisibility(uv+vec2(-d.x,d.y)));
+    // Four adjacent 2x2 footprints instead of four isolated point
+    // samples. Never filter the scene colour or average raw depth.
+    vec2 d = texel * 1.5;
+    return .25 * (skyFootprint(uv+d,texel) + skyFootprint(uv-d,texel) +
+                  skyFootprint(uv+vec2(d.x,-d.y),texel) + skyFootprint(uv+vec2(-d.x,d.y),texel));
 }
-float sunShaftVisibility(vec2 uv, vec2 ray) {
+float sunShaftVisibility(vec2 uv, vec2 ray, vec2 texel) {
     float sum = 0.0, jitter = spatialPhase();
     for(int i=0; i<32; ++i) {
         float t = (float(i)+jitter) / 32.;
-        sum += (1.-t) * skyVisibility(uv+t*ray);
+        // Paired, stationary samples across a finite solar aperture.
+        // The footprint collapses at the receiver, preserving silhouettes.
+        float side = float((i*13)&31) * (2./31.) - 1.;
+        vec2 across = vec2(-ray.y*texel.x/texel.y,ray.x*texel.y/texel.x);
+        sum += (1.-t) * skyFootprint(uv+t*(ray+across*(.045*side)),texel);
     }
     return clamp(sum * .0625, 0., 1.);
 }
@@ -173,10 +186,11 @@ vec2 projectedUV(vec3 point) {
 	return point.xy * camera.lens.xy / point.z * flipY * 0.5 + 0.5;
 }
 
-vec3 sceneNormal(vec2 uv, float depth, vec2 texel, vec3 position, out float reflectionContinuity) {
+vec3 sceneNormal(vec2 uv, float depth, vec2 texel, vec3 position, out float reflectionContinuity, out vec4 adjacent) {
 	vec2 dx = vec2(texel.x, 0.0), dy = vec2(0.0, texel.y);
 	float left = viewDistance(uv - dx), right = viewDistance(uv + dx);
 	float top = viewDistance(uv - dy), bottom = viewDistance(uv + dy);
+	adjacent = vec4(left, top, right, bottom);
 	// Reciprocal eye depth changes linearly across a projected plane. Measuring
 	// its second difference preserves grazing floors while fading thin edges,
 	// hard normal changes and unstable silhouettes on curved geometry.
@@ -437,8 +451,11 @@ vec3 sceneReflection(vec3 base, vec3 start, vec3 normal, vec2 inner, float conti
 	float sourcePeak = max(reflected.r, max(reflected.g, reflected.b));
 	float sourceChroma = sourcePeak - min(reflected.r, min(reflected.g, reflected.b));
 	float sourceWeight = reflectionSourceWeight(sourcePeak, sourceChroma);
-	float roughnessResponse = 1.0;
-	float roughnessSpread = 1.0;
+	// Unclassified surfaces have a rough dielectric lobe. Its
+    // footprint grows with travel and its visible energy follows Fresnel.
+    // Authored roughness and wet surfaces override both terms below.
+    float roughnessResponse = mix(.33,.94,grazing2*grazing2*grazing);
+    float roughnessSpread = mix(2.6,1.12,grazing2);
 	float receiverFresnel = 1.0;
 #ifdef OVA_WET_REFLECTIONS
 	if (bloodRoughness > 0u) {
@@ -495,6 +512,7 @@ vec3 sceneReflection(vec3 base, vec3 start, vec3 normal, vec2 inner, float conti
 				materialFresnel = MaterialFresnel(encodedF0 * encodedF0, 1.0 - grazing);
 				roughnessResponse = mix(1.0, 0.32, roughness2);
 			} else {
+				roughnessResponse = 1.0;
 				float encodedF0 = float((packedMaterial >> 6) & 0x1Fu) / 31.0;
 				float fresnel = mix(encodedF0 * encodedF0, 1.0, grazing2 * grazing2 * grazing);
 				receiverFresnel = clamp(fresnel / materialFresnel.r, 0.0, 2.2);
@@ -507,8 +525,9 @@ vec3 sceneReflection(vec3 base, vec3 start, vec3 normal, vec2 inner, float conti
 	// Filter dry surfaces without spreading reflections across depth edges.
 	// Anchor detail in the center tap. Use a small depth-aware footprint
 	// that gets softer over longer ray paths and near the hit silhouette.
-	reflected *= 2.0;
-	float samples = 2.0;
+	float coreWeight=2.0/max(1.,roughnessSpread);
+    reflected *= coreWeight;
+    float samples = coreWeight;
 	float spread = mix(0.85, 2.8, max(depthEdge, smoothstep(40.0, 380.0, hitDistance)));
 	spread *= roughnessSpread;
 	for (int tap = 0; tap < 4; ++tap) {
@@ -572,7 +591,7 @@ vec3 sceneReflection(vec3 base, vec3 start, vec3 normal, vec2 inner, float conti
 	return base + max(delta, -removable) * weight;
 }
 
-vec3 contactNormal(vec3 position, vec3 normal, vec2 texel, float continuity) {
+vec3 contactNormal(vec3 position, vec3 normal, vec2 texel, float continuity, vec4 adjacent) {
 	if (continuity >= 0.78 && dot(normal, normal) >= 0.5)
 		return normal;
 
@@ -582,8 +601,8 @@ vec3 contactNormal(vec3 position, vec3 normal, vec2 texel, float continuity) {
 	for (int i = 0; i < 2; ++i) {
 		vec2 stepUV = i == 0 ? vec2(texel.x, 0.0) : vec2(0.0, texel.y);
 		vec2 uv = frag_tex_coord;
-		float negative = viewDistance(uv - stepUV);
-		float positive = viewDistance(uv + stepUV);
+		float negative = adjacent[i];
+		float positive = adjacent[i + 2];
 		float before = abs(1.0 - 2.0 * position.z / negative + position.z / viewDistance(uv - 2.0 * stepUV));
 		float after = abs(1.0 - 2.0 * position.z / positive + position.z / viewDistance(uv + 2.0 * stepUV));
 		axis[i] = before < after ? position - eyePosition(uv - stepUV, negative) :
@@ -596,24 +615,42 @@ vec3 contactNormal(vec3 position, vec3 normal, vec2 texel, float continuity) {
 	return plane * inversesqrt(area) * (dot(plane, position) > 0.0 ? -1.0 : 1.0);
 }
 
+// Only invoke from uniform control flow. In a continuous quad this
+// reconstructs the central estimate plus its two axial neighbours.
+// Lost support at depth discontinuities stays with the centre sample.
+float filterScattering(float value, float depth) {
+    vec2 stepZ=abs(vec2(dFdxFine(depth),dFdyFine(depth)))/max(1.,depth);
+    vec2 compatible=1.-smoothstep(vec2(.008),vec2(.036),stepZ);
+    vec2 delta=vec2(dFdxFine(value),dFdyFine(value));
+    vec2 direction=1.-2.*mod(floor(gl_FragCoord.xy),2.);
+    return value+.25*dot(direction*compatible,delta);
+}
+
 // Evaluate the angle above the receiver plane at actual pixel centers.
 float contactOcclusion(vec3 position, vec3 normal, vec2 texel, vec2 inner) {
     vec2 pixels = clamp(0.5 * camera.lens.xy / (position.z * texel) * 23.,vec2(2.),vec2(54.));
     float angle = spatialPhase() * 6.2831853;
     vec2 dir = vec2(cos(angle),sin(angle));
     float total = 0.;
-    for(int i=0;i<8;++i) {
-        vec2 uv = frag_tex_coord + round(dir*pixels*(.17+.11*float(i)))*texel;
-        dir = mat2(-.7373689,.6754903,-.6754903,-.7373689) * dir;
-        if(any(lessThan(uv,inner)) || any(greaterThan(uv,1.-inner))) continue;
-        float z = viewDistance(uv);
-        if(z < 32.) continue;
-        vec3 delta = eyePosition(uv,z)-position;
-        float rr = max(.001,dot(delta,delta));
-        float h = max(dot(delta,normal)-max(.12,.00045*position.z),0.)*inversesqrt(rr);
-        total += max(0.,h-.055) * max(0.,1.-rr/900.);
+    // Stratify interleaved radii across the quad. Reconstruct each
+    // offset in eye space without subtracting large world positions.
+    vec2 pixelToEye = texel * (2. * flipY / camera.lens.xy);
+    vec2 rayXY = position.xy / position.z;
+    float bias = max(.12,.00045*position.z);
+    float offset = .17 + .11 * mod(floor(gl_FragCoord.x)+floor(gl_FragCoord.y),2.);
+    [[unroll]] for(int i=0;i<4;++i) {
+        vec2 stepPixels=round(dir*pixels*(offset+.22*float(i)));
+        dir=mat2(-.7373689,.6754903,-.6754903,-.7373689)*dir;
+        vec2 uv=frag_tex_coord+stepPixels*texel;
+        float z=viewDistance(clamp(uv,inner,1.-inner));
+        float dz=z-position.z;
+        vec3 delta=vec3(rayXY*dz+stepPixels*pixelToEye*z,dz);
+        float rr=max(.001,dot(delta,delta));
+        float h=(dot(delta,normal)-bias)*inversesqrt(rr);
+        if(z>=32. && all(greaterThanEqual(uv,inner)) && all(lessThanEqual(uv,1.-inner)))
+            total+=max(0.,h-.055)*max(0.,1.-rr/900.);
     }
-    return min(.21,total*.084);
+    return total*.168;
 }
 
 float directionalContactShadow(vec3 position, vec3 normal, vec3 sunDirection, vec2 inner) {
@@ -704,21 +741,18 @@ vec3 cinemaGrade(vec3 color, float strength) {
     return mix(color, max(graded, 0.0), strength);
 }
 
+// Grade the scene before display encoding. Keep a single white point:
+// hue comes from the surface and the light, including in the shadows.
 vec3 technicolorGrade(vec3 color, float strength) {
-	float y = dot(color, sRGB);
-	float tone = clamp(y, 0.0, 1.0);
-	float reserve = 1.0 - smoothstep(0.58, 1.05, max(max(color.r, color.g), color.b));
-	vec3 balanced = vec3(dot(color, vec3(1.12, -0.045, -0.075)),
-	                     dot(color, vec3(-0.042, 1.082, -0.040)),
-	                     dot(color, vec3(-0.032, -0.052, 1.084)));
-    float cool = (1.0 - smoothstep(0.18, 0.62, tone)) * smoothstep(0.01, 0.12, tone);
-    float warm = smoothstep(0.22, 0.68, tone) * (1.0 - smoothstep(0.80, 1.10, tone));
-    vec3 graded = filmChroma(mix(color,balanced,0.74 * reserve),y,0.40);
-    graded *= vec3(1.0 - 0.12 * cool + 0.18 * warm,
-                   1.0 + 0.04 * cool + 0.028 * warm,
-                   1.0 + 0.24 * cool - 0.14 * warm);
-    graded += vec3(0.35 * tone * (tone - 0.38) * (1.0 - tone));
-	return mix(color, max(graded, 0.0), strength);
+    float y = dot(color, sRGB);
+    float pivot = smoothstep(.035, .37, y);
+    float curve = .83 + .24 * pivot;
+    // Fade back to unity towards emissive peaks, never invert the HDR slope.
+    curve = mix(curve, 1., smoothstep(.38, .96, y));
+    // Mild adaptation to warm baked light, weighted away from emitters.
+    float adapt = smoothstep(.01,.08,y) * (1. - smoothstep(.24,.68,y));
+    vec3 balance = vec3(1.) + vec3(-.051,.004,.105) * adapt;
+    return mix(color, filmChroma(color, y, .14) * balance * curve, strength);
 }
 
 // Contrast-adaptive directional edge filter on the HDR scene before UI.
@@ -758,6 +792,7 @@ void sceneEffects() {
     vec3 color = out_color.rgb * 2.0;
 	float weight = 2.0;
 	uint focusSettings = camera.focusSettings;
+	float defocus = 0.;
 	float focus = float(focusSettings & 127u) * 0.01;
 	if (focus > 0.0 && !isSkyDepth(centerDepth)) {
 		bool raceView = (focusSettings & (1u << 23)) != 0;
@@ -791,18 +826,23 @@ void sceneEffects() {
 			float fringe = float((focusSettings >> 8) & 63u) * 0.01 * smoothstep(1.0, 5.0, radius);
 			float centerWeight;
 			float aperture = smoothstep(0.5, 1.35, radius);
+			defocus = aperture;
 			// Vogel disk with Gaussian apodization. Rotation is stable across frames.
-            int taps = radius < 2.0 ? 6 : (radius < 5.0 ? 12 : (radius < 10.0 ? 20 : 32));
+            // Grow the same spiral continuously. Whole-ring changes
+            // make defocus jump on receding floors and moving cameras.
+            float count=clamp(2.+2.*radius,6.,32.);
+            int taps=int(ceil(count));
             float phase = spatialPhase() * 6.2831853;
             vec2 dir = vec2(cos(phase),sin(phase));
-            float invTaps = 1.0/float(taps);
+            float invTaps = 1.0/count;
             centerWeight = mix(1.4,0.36,smoothstep(.6,3.2,radius));
 			vec3 focusWeights = vec3(centerWeight);
 			vec3 focusColor = out_color.rgb * centerWeight;
 			vec2 limits = 0.5 * texel;
 			weight = centerWeight;
 			for (int i = 0; i < taps; ++i) {
-                float r2 = (float(i)+.5)*invTaps;
+                float segment=min(1.,count-float(i));
+                float r2 = (float(i)+.5*segment)*invTaps;
                 vec2 tap = dir * sqrt(r2);
                 dir = mat2(-.7373689,.6754903,-.6754903,-.7373689) * dir;
                 vec2 uv = clamp(frag_tex_coord + texel * radius * tap, limits, 1.0 - limits);
@@ -816,7 +856,7 @@ void sceneEffects() {
 						continue;
 					sampleColor = texture(sceneColor, uv).rgb;
 				}
-				float surface = coverage * aperture * exp2(-3.1*r2);
+				float surface = segment * coverage * aperture * exp2(-3.1*r2);
 				float dispersion = fringe * dot(tap, radial) * 1.35;
 				vec3 wavelength = surface * (1.0 + dispersion * vec3(0.78, -0.82, 1.0));
 				focusColor += sampleColor * wavelength;
@@ -860,7 +900,8 @@ void sceneEffects() {
 			float radius = 18.0 * clamp(1.0 / (texel.y * 1080.0), 0.65, 1.7);
 			pixels *= min(1.0, radius / max(0.01, length(pixels)));
 			pixels *= (float(camera.focusMotion & 127u) * 0.01) * (movesModel ? smoothstep(48.0, 144.0, distance) : smoothstep(96.0, 480.0, distance));
-			if (dot(pixels, pixels) >= 0.25) {
+			pixels *= 1. - defocus;
+            if (dot(pixels, pixels) >= 0.25) {
 				for (int i = 1; i <= 4; ++i)
 					accumulate(frag_tex_coord + pixels * texel * (0.25 * float(i)), distance, color, weight);
 			}
@@ -876,20 +917,24 @@ void sceneEffects() {
 			float span = profile.y > 0.0 ? max(512.0, profile.y - profile.x) : 1800.0;
 			float travel = (range - profile.x) / span;
 			float amount = haze * (1.0 - exp(-profile.z * travel * smoothstep(0.0, 1.0, travel)));
-			float radius = mix(0.7, 2.4, amount) * clamp(1.0 / (texel.y * 1080.0), 0.65, 1.7);
-			vec3 soft = out_color.rgb;
-			float softWeight = 1.0;
-			float tolerance = max(8.0, distance * 0.015);
-			for (int i = 0; i < 4; ++i) {
-				vec2 uv = clamp(frag_tex_coord + 2.7 * texel * radius * focusDisk[i], texel * 0.5, 1.0 - texel * 0.5);
-				float raw = textureLod(sceneDepth, uv, 0.0).r;
-				float tapWeight = isSkyDepth(raw) ? 0.0 :
-					0.5 * (1.0 - smoothstep(tolerance, 2.0 * tolerance, abs(eyeDepth(raw) - distance)));
-				if (tapWeight > 0.0)
-					soft += texture(sceneColor, uv).rgb * tapWeight;
-				softWeight += tapWeight;
-			}
-			out_color.rgb = mix(out_color.rgb, soft / softWeight, 0.65 * amount) * (1.0 - 0.58 * amount);
+            float scatter = .65 * amount * (1. - defocus);
+            if (scatter > 0.) {
+                float radius = mix(0.7, 2.4, amount) * clamp(1.0 / (texel.y * 1080.0), 0.65, 1.7);
+                vec3 soft = out_color.rgb;
+                float softWeight = 1.;
+                float tolerance = max(8., distance * .015);
+                for (int i = 0; i < 4; ++i) {
+                    vec2 uv = clamp(frag_tex_coord + 2.7 * texel * radius * focusDisk[i], texel * .5, 1. - texel * .5);
+                    float raw = textureLod(sceneDepth, uv, 0.).r;
+                    float tapWeight = isSkyDepth(raw) ? 0. :
+                        .5 * (1. - smoothstep(tolerance, 2. * tolerance, abs(eyeDepth(raw) - distance)));
+                    if (tapWeight > 0.)
+                        soft += textureLod(sceneColor, uv, 0.).rgb * tapWeight;
+                    softWeight += tapWeight;
+                }
+                out_color.rgb = mix(out_color.rgb, soft / softWeight, scatter);
+            }
+            out_color.rgb *= 1. - .58 * amount;
 		}
 	}
 	float rays = float((camera.atmosphere >> 16) & 255) * 0.01;
@@ -943,65 +988,54 @@ void sceneEffects() {
 	}
 	// Sky shafts extend below a visible skylight, without moving the lens flare.
     // Trace up to the frame boundary. The depth mask breaks the shafts at roof beams.
-    if (rays > 0. && sunCoverage.z > 0. && distance > 80. && !isSkyDepth(centerDepth)) {
+    if (rays > 0. && sunCoverage.z > 0.) {
+        float scattering=0.;
         vec2 uv = frag_tex_coord;
         // Wide skylines should not light the whole arena like a shaft.
         // Preserve narrow apertures, fading scattered light below the lintel.
         float openSkyFade = 1.-.96*smoothstep(.105,.44,sunCoverage.z);
         float opening = smoothstep(0.,.025,sunCoverage.z)*openSkyFade;
         float fade = smoothstep(80.,440.,distance) * exp(-4.6*uv.y*uv.y);
-        float weight = fade*opening*(1.-smoothstep(.18,.75,sunCoverage.x));
+        float weight = fade*opening*(1.-sunCoverage.x);
         // Below half a display level, even a fully open beam is invisible.
         float peak = .24*rays*weight;
-        if (peak > .0019) {
+        if (peak > .0019 && !isSkyDepth(centerDepth)) {
             vec2 axis=vec2(.5+.32*sunDirection.x,-.58)-uv;
-            // Fixed row spacing keeps the sampling lattice stationary.
-            // Integrate partial rows when a beam crosses a roof edge.
-            const float stepY=.60/18.;
+            // Integrate the visible aperture in two dimensions. Endpoints
+            // cannot bracket a roof with several openings. Stratify along
+            // the shaft and use a low-discrepancy transverse sequence.
+            float span=min(.60,uv.y);
+            float stepY=span/24.;
             float extinction=8.*stepY/max(.1,uv.y);
-            float saturated=log(peak/.0015)/extinction;
-            vec2 stepUV=axis*(stepY/axis.y);
-            float sky=0., previous=-1., previousLight=0.;
-            for(int j=0;j<18;j++){
-                float y=(float(j)+.5)*stepY;
+            float spread=mix(.15,.32,smoothstep(80.,440.,distance));
+            float tailScale=max(.012,peak);
+            float saturated=log(tailScale/.0015)/extinction;
+            vec2 slope=axis/axis.y;
+            vec2 parity=mod(floor(gl_FragCoord.xy),2.);
+            float phase=mix(.25,.75,abs(parity.x-parity.y));
+            float sky=0.;
+            for(int j=0;j<24;j++){
+                float y=(float(j)+phase)*stepY;
                 float travel=uv.y-y;
-                if(travel<=0.) break;
-                vec2 q=uv-stepUV*(travel/stepY);
-                float radius=(texel.x/texel.y)*(.006+.135*travel);
-                float center=skyVisibility(q);
-                float coverage=center;
-                for(int side=-1;side<=1;side+=2){
-                    vec2 offset=vec2(float(side)*radius,0.);
-                    float edge=skyVisibility(q+offset);
-                    if(edge==center) continue;
-                    float lo=0.,hi=1.;
-                    for(int k=0;k<3;k++){
-                        float mid=.5*(lo+hi);
-                        if(skyVisibility(q+offset*mid)==center) lo=mid;
-                        else hi=mid;
-                    }
-                    coverage+=(edge-center)*(1.-smoothstep(-1.,1.,.5*(lo+hi)));
-                }
-                float light=coverage*smoothstep(0.,.075,y)*smoothstep(0.,.036,travel)
+                float radius=(texel.x/texel.y)*(.024+spread*travel);
+                // Triangular aperture, sampled by inverse CDF. Use fixed
+                // screen-space phase so a stationary view never scintillates.
+                float u=2.*fract(float(j)*.61803399+.5+.36*(phase-.5))-1.;
+                float side=u/(1.+sqrt(max(0.,1.-abs(u))));
+                vec2 q=uv-slope*travel+vec2(side*radius,0.);
+                vec4 depths=textureGather(sceneDepth,clamp(q,.5*texel,1.-.5*texel));
+                vec4 visible=vec4(equal(depths,vec4(camera.projectionZ.x>0.?0.:1.)));
+                float coverage=dot(visible,vec4(.25))*smoothstep(0.,.012,min(q.x,1.-q.x));
+                float rowWeight=smoothstep(0.,.075,y)*smoothstep(0.,.036,travel)
                            *exp(-3.2*travel)*(1.-smoothstep(.46,.60,y));
-                if(previous>=0. && previous!=center) {
-                    float lo=0.,hi=1.;
-                    for(int k=0;k<3;k++) {
-                        float mid=.5*(lo+hi);
-                        if(skyVisibility(q-stepUV*mid)==center) lo=mid;
-                        else hi=mid;
-                    }
-                    sky+=(light-previousLight)*(.5*(lo+hi)-.5);
-                }
-                sky+=light;
-                // Contributions beyond this point change less than half a level.
+                sky+=coverage*rowWeight;
                 if(sky>=saturated) break;
-                previous=center;
-                previousLight=light;
             }
-            float beam=1.-exp(-sky*extinction);
-            out_color.rgb+=vec3(1.,.88,.71)*(.24*rays*weight*beam);
+            float tail=exp(-sky*extinction);
+            float beam=1.-tail*smoothstep(.0015,.0045,tailScale*tail);
+            scattering=peak*beam;
         }
+        out_color.rgb+=vec3(1.,.88,.71)*filterScattering(scattering,distance);
     }
     if (any(greaterThan(sunCoverage.xy, vec2(0.0)))) {
 		vec2 sunUV = projectedUV(sunDirection);
@@ -1010,12 +1044,9 @@ void sceneEffects() {
 		float radiusFromSun = length(ray * aspect);
 		float cone = 1.0 - smoothstep(0.12, 0.65, radiusFromSun);
 		if (cone > 0.0 || flare > 0.0) {
-            vec2 margin = min(sunUV, 1.0 - sunUV) * aspect;
-            float edge = min(margin.x, margin.y);
-            float viewFade = smoothstep(-.18,.045,edge) * smoothstep(.12,.36,sunDirection.z);
-            float shaftAperture = viewFade * smoothstep(0.,1.,sunCoverage.x)
+            float shaftAperture = sunCoverage.x
                 * (1.-.72*smoothstep(.22,.72,sunCoverage.z));
-            float flareAperture = viewFade * smoothstep(0.,1.,sunCoverage.y) * smoothstep(-.025,.065,edge);
+            float flareAperture = sunCoverage.y;
 			uint packedSun = uint(camera.previousView[3].w);
 			vec3 sunRadiance = vec3(packedSun & 255u, (packedSun >> 8) & 255u,
 				(packedSun >> 16) & 255u) / 255.0;
@@ -1024,10 +1055,10 @@ void sceneEffects() {
             bool drawShaft = rays > 0.0 && shaftAperture > 0.0 && cone > 0.0;
             bool drawFlare = flare > 0.0 && flareAperture > 0.0;
             if (drawShaft || drawFlare) {
-                float skyEdge = skyRim(frag_tex_coord, texel);
-                float shafts = mix(smoothstep(256.0, 960.0, distance), skyEdge, .34);
+                float skyEdge = drawFlare || distance > 80. ? skyRim(frag_tex_coord, texel) : 0.;
+                float shafts = mix(smoothstep(256.0, 960.0, distance), skyEdge * smoothstep(80.,256.,distance), .34);
                 if (drawShaft && shafts > 0.0) {
-                    float openSky = sunShaftVisibility(frag_tex_coord, ray);
+                    float openSky = sunShaftVisibility(frag_tex_coord, ray, texel);
                     // Normalize the Henyey-Greenstein lobe to unit forward response.
                     float angle = clamp(dot(normalize(eyePosition(frag_tex_coord, distance)), sunDirection), -1.0, 1.0);
                     float lobe = inversesqrt(1.3025 - 1.10 * angle);
@@ -1055,41 +1086,50 @@ void sceneEffects() {
 	float aoStrength = float(camera.atmosphere & 255) * 0.01;
 	bool shadeContact = aoStrength > 0.0 && distance >= 32.0 && distance < 1400.0;
 	bool shadowContact = contactStrength > 0.0 && distance >= 48.0 && distance < 780.0;
-	if (reflectScene || shadeContact || shadowContact) {
-		vec2 inner = texel * 1.5;
-		if (any(lessThan(frag_tex_coord, inner)) || any(greaterThan(frag_tex_coord, 1.0 - inner)))
-			return;
+	float localShade=0., ambientScale=0., occlusion=0.;
+	vec2 inner = texel * 1.5;
+	if ((reflectScene || shadeContact || shadowContact) && all(greaterThanEqual(frag_tex_coord, inner)) &&
+		all(lessThanEqual(frag_tex_coord, 1.0-inner))) {
 		vec3 position = eyePosition(frag_tex_coord, distance);
 		float reflectionContinuity;
-		vec3 normal = sceneNormal(frag_tex_coord, distance, texel, position, reflectionContinuity);
+		vec4 adjacent;
+		vec3 normal = sceneNormal(frag_tex_coord, distance, texel, position, reflectionContinuity, adjacent);
 		if (reflectScene && dot(normal, normal) >= 0.5)
 			out_color.rgb = sceneReflection(out_color.rgb, position, normal, inner, reflectionContinuity);
 		if (shadeContact || shadowContact) {
-			vec3 receiver = contactNormal(position, normal, texel, reflectionContinuity);
-			if (dot(receiver, receiver) < 0.5)
-				return;
-			float range = length(position);
-			float ambient = shadeContact ? aoStrength * smoothstep(32.0, 96.0, range) *
-				(1.0 - smoothstep(560.0, 1400.0, range)) : 0.0;
-			float local = shadowContact ? contactStrength * smoothstep(48.0, 100.0, range) *
-				(1.0 - smoothstep(320.0, 780.0, range)) : 0.0;
-			float continuity = smoothstep(0.16, 0.78, reflectionContinuity);
-			float occlusion = max(ambient,local)>0. ? contactOcclusion(position, receiver, texel, inner) : 0.;
-			float depthShade = occlusion * max(ambient, local * 1.50);
+			vec3 receiver = contactNormal(position, normal, texel, reflectionContinuity, adjacent);
+			if (dot(receiver, receiver) >= 0.5) {
+				float range = length(position);
+				float ambient = shadeContact ? aoStrength * smoothstep(32.0, 96.0, range) *
+					(1.0 - smoothstep(560.0, 1400.0, range)) : 0.0;
+				float local = shadowContact ? contactStrength * smoothstep(48.0, 100.0, range) *
+					(1.0 - smoothstep(320.0, 780.0, range)) : 0.0;
+				ambientScale = max(ambient, local * 1.50);
+				if (ambientScale > 0.) occlusion = contactOcclusion(position, receiver, texel, inner);
 #ifndef OVA_HALF_DOF_GATHER
-			// Only a validated sun can cast directional screen-space shadows.
-			if (local > 0.0 && continuity > 0.06 && camera.previousView[3].w > 0.0)
-				depthShade = max(depthShade, 0.46 * local * continuity *
-					directionalContactShadow(position, receiver, sunDirection, inner));
+				float continuity = smoothstep(0.16, 0.78, reflectionContinuity);
+				if (local > 0.0 && continuity > 0.06 && camera.previousView[3].w > 0.0)
+					localShade = 0.46 * local * continuity *
+						directionalContactShadow(position, receiver, sunDirection, inner);
 #endif
-			out_color.rgb *= 1.0 - min(0.22, depthShade);
+			}
 		}
+	}
+	if (aoStrength > 0. || contactStrength > 0.) {
+		float ambientShade=min(.21,filterScattering(occlusion,distance))*ambientScale;
+		out_color.rgb *= 1.0-min(.22,max(localShade,ambientShade));
 	}
 }
 
 void main(){
     sceneEffects();
     float amount=camera.reflectionView.w;
+    if(amount<0.) {
+        // HDR output already has a luminance shoulder. Preserve the
+        // emissive range until bloom and the final display conversion.
+        out_color.rgb=technicolorGrade(out_color.rgb,-amount);
+        return;
+    }
     if(amount>0.) out_color.rgb=cinemaGrade(out_color.rgb,amount);
     // Start a soft, hue-preserving shoulder before the SDR transfer.
     float peak=max(out_color.r,max(out_color.g,out_color.b));
@@ -1097,5 +1137,4 @@ void main(){
         float shoulder=peak-.36;
         out_color.rgb*=(.36+shoulder/(1.+shoulder/.34))/peak;
     }
-    if(amount<0.) out_color.rgb=technicolorGrade(out_color.rgb,-amount);
 }

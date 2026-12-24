@@ -108,13 +108,22 @@ float CorrectAlpha(float threshold, float alpha, vec2 tc)
 #endif
 #endif
 
+#if defined(USE_FINISH) || defined(WORLD_FINISH)
+// Legacy charts include triangles collapsed onto one UV line. Compare
+// the oriented area to the footprint, independent of distance and UV scale.
+float chartQuality(vec2 dx, vec2 dy) {
+    float area = abs(dx.x*dy.y - dx.y*dy.x);
+    return smoothstep(.0001,.001,area/max(dot(dx,dx)+dot(dy,dy),1e-20));
+}
+#endif
+
 #ifdef WORLD_FINISH
 layout(location=9) in vec3 finishEye;
 layout(set=3,binding=0) uniform sampler2D worldNormal;
 layout(set=4,binding=0) uniform sampler2D worldOrm;
 // Preserve the map's baked illumination. Only the change in normal modifies
 // diffuse response. A broad reflection lobe follows the eye on smooth areas.
-vec3 worldSurface(vec3 base) {
+vec3 worldSurface(vec3 base, vec3 baked) {
     vec2 uv=lightColor.z>.5?frag_tex_coord1:frag_tex_coord0;
     vec3 orm=texture(worldOrm,uv).rgb;
     vec2 slope=texture(worldNormal,uv).xy*2.-1.;
@@ -126,18 +135,24 @@ vec3 worldSurface(vec3 base) {
     vec3 t=cross(py,n)*dx.x+cross(n,px)*dy.x;
     vec3 b=cross(py,n)*dx.y+cross(n,px)*dy.y;
     vec3 delta=(t*slope.x+b*slope.y)*inversesqrt(max(1e-16,max(dot(t,t),dot(b,b))));
-    vec3 m=normalize(n+1.48*lightColor.x*delta);
+    delta*=chartQuality(dx,dy);
+    vec3 m=normalize(n+lightColor.x*delta);
     vec3 v=normalize(finishEye);
-    vec3 key=normalize(vec3(.38,-.42,.82));
-    float wrap=clamp(dot(m-n,key)*.94,-.19,.19);
-    float rough=clamp(orm.g,.25,.96);
-    vec3 reflection=reflect(-v,m);
-    float facing=clamp(dot(m,v),0.,1.);
-    float gloss=(1.-rough)*(.055+.09*orm.b);
-    float highlight=pow(max(0.,dot(reflection,key)),mix(34.,4.,rough));
+    // A scalar lightmap supplies colour and an in-plane gradient, not
+    // a second white key. Differentiate irradiance, never painted albedo.
+    float y=dot(baked,vec3(.2126,.7152,.0722));
+    float area=dot(axis,n);
+    vec3 gradient=(cross(py,n)*dFdx(y)+cross(n,px)*dFdy(y))*sign(area)/max(abs(area),1e-7);
+    gradient*=inversesqrt(dot(gradient,gradient)+.00004);
+    float wrap=clamp(dot(m-n,.68*gradient+.12*v),-.17,.17);
+    float rough=clamp(orm.g+.12*min(1.,length(fwidth(delta))*3.),.32,.96);
+    vec3 key=normalize(n+.85*gradient);
+    float grazing=1.-clamp(dot(m,v),0.,1.);
+    float gloss=(1.-rough)*(.036+.13*orm.b);
+    float highlight=pow(clamp(dot(reflect(-v,m),key),0.,1.),mix(34.,4.,rough));
     float energy=smoothstep(.025,.28,max(base.r,max(base.g,base.b)));
-    float spec=gloss*(highlight+.38*pow(1.-facing,4.))*energy*lightColor.y;
-    return base*(1.+wrap)*mix(1.,orm.r,.75*lightColor.x)+spec;
+    float spec=gloss*(highlight*dot(gradient,gradient)+.38*grazing*grazing*grazing*grazing)*energy*lightColor.y;
+    return base*(1.+wrap)*mix(1.,orm.r,.75*lightColor.x)+min(baked*2.,vec3(1.))*spec;
 }
 #elif defined(USE_FINISH)
 layout(location=9) in vec3 finishEye;
@@ -186,6 +201,61 @@ layout(set=2,binding=0) uniform sampler2D deposit;
 // Degenerate UVs and edge-on triangles fade to the undisturbed base.
 
 #if defined(MODEL_FINISH) || defined(USE_ENTITY_MATERIAL)
+// Stock skins mix bare steel, oxidised blades and paint on one atlas.
+// Use the authored metal channel for coloured alloys and neutral cut steel
+// on coated parts. Keep black grips and low-specular recesses dark.
+float weaponSteel(vec3 skin, float metal, float smoothness) {
+    float peak = max(skin.r, max(skin.g, skin.b));
+    float chroma = peak - min(skin.r, min(skin.g, skin.b));
+    // Shadows painted into a legacy skin must not switch the finish at
+    // a joint. Trust neutral metal with a resolved conductor channel,
+    // retaining the original rejection of black texels and paint.
+    float signal = mix(smoothstep(.12, .38, peak), smoothstep(.025, .145, peak),
+                       smoothstep(.23, .37, metal));
+    float bare = (1. - smoothstep(.08, .24, chroma)) * signal;
+    // Machined returns share dark atlas texels with the painted shell.
+    // Trust the cut-metal channel even there to avoid black triangles.
+    float alloy = .43 * smoothstep(.32, .45, metal) + .57 * smoothstep(.53, .65, metal);
+    return smoothstep(.10, .19, metal) * smoothstep(.12, .36, smoothness)
+         * mix(alloy, 1., bare);
+}
+
+// A dark baked return is not a second occlusion map. Keep a broad
+// ambient component on bare metal where the directional lobe misses.
+// Match the original hue and vanish on black, paint and bright highlights.
+vec3 metalReturn(vec3 skin, float metal, float lobe) {
+    float peak=max(skin.r,max(skin.g,skin.b));
+    float shadow=1.-smoothstep(.12,.51,peak);
+    float conductor=smoothstep(.23,.37,metal);
+    return skin*(shadow*conductor*(1.-lobe));
+}
+
+// Use a smooth roughness-dependent lobe around the actual grid light.
+// A fixed horizontal strip would follow the model through every room.
+float brushedLobe(vec3 ray, vec3 key, float roughness) {
+    float width = .24 + .55 * roughness;
+    vec3 delta = ray - key;
+    float d = dot(delta, delta);
+    float band = width * width / (width * width + d);
+    return band * (.52 + .48 * band);
+}
+
+// Compare the authored value to a local low frequency reference. Limit
+// the return to moderate dips on neutral conductors. Never replace RGB
+// with a coarse mip (neighbouring UV islands can contain paint or skin).
+float steelRecovery(vec3 skin, vec2 uv, float steel) {
+    if (steel <= 0.) return 1.;
+    vec3 mean = textureLod(texture0, uv, 2.5).rgb;
+    const vec3 luma = vec3(.2126, .7152, .0722);
+    float y = dot(skin,luma);
+    float delta = dot(mean,luma) - y;
+    float neutral = 1. - smoothstep(.06,.19,max(skin.r,max(skin.g,skin.b))-min(skin.r,min(skin.g,skin.b)));
+    float support = smoothstep(.055,.16,y) * (1.-smoothstep(.14,.28,delta));
+    vec3 chromaShift = (mean-skin) - vec3(delta);
+    support *= 1. - smoothstep(.0025,.012,dot(chromaShift,chromaShift));
+    return 1. + steel * neutral * support * clamp(.56*delta/max(.12,y),0.,.26);
+}
+
 // Texture-space machining marks. Fade each octave before the pixel
 // footprint reaches its grid spacing, including at grazing angles.
 float metalCell(vec2 cell) {
@@ -196,6 +266,7 @@ float metalCell(vec2 cell) {
 float metalBand(vec2 uv,vec2 frequency) {
     vec2 p=uv*frequency;
     float area=max(length(dFdx(p)),length(dFdy(p)));
+    if (area >= 1.) return 0.;
     vec2 cell=floor(p), f=smoothstep(vec2(0.),vec2(1.),fract(p));
     float a=mix(metalCell(cell),metalCell(cell+vec2(1,0)),f.x);
     float b=mix(metalCell(cell+vec2(0,1)),metalCell(cell+vec2(1,1)),f.x);
@@ -224,27 +295,31 @@ vec3 finishSurface(vec3 colour, vec2 uv) {
     vec2 dx=dFdx(uv), dy=dFdy(uv);
 #ifdef MODEL_FINISH
     vec3 n=normalize(finishAxis);
-    const vec3 luma=vec3(.2126,.7152,.0722);
+    // Geometry is the fallback. Diffuse texels carry baked highlights,
+    // stripes and UV seams. They are never a second source of normals.
     vec3 albedo=texture(texture0,uv).rgb;
-    vec2 slope=vec2(dot(luma,textureOffset(texture0,uv,ivec2(-1,0)).rgb-textureOffset(texture0,uv,ivec2(1,0)).rgb),
-                    dot(luma,textureOffset(texture0,uv,ivec2(0,-1)).rgb-textureOffset(texture0,uv,ivec2(0,1)).rgb));
-    float grain=abs(slope.x)+abs(slope.y);
-    slope*=.76*(1.0-smoothstep(.28,.78,grain));
-    float chroma=max(albedo.r,max(albedo.g,albedo.b))-min(albedo.r,min(albedo.g,albedo.b));
-    float alloy=smoothstep(.16,.60,dot(luma,albedo))*(1.0-smoothstep(.09,.27,chroma));
-    // Retain midtone contrast without lifting the whole skin under overbright.
+    vec2 slope=vec2(0.);
     float peak=max(colour.r,max(colour.g,colour.b));
-    colour*=.96/(1.+.21*peak);
-    float gloss=mix(.008,.078,alloy);
-    float rough=mix(.72,.31,alloy);
+    float gloss=0.;
+    float rough=.78;
     vec4 packedNormal=texture(weaponNormals,uv,.35);
     vec3 orm=texture(weaponOrm,uv,.35).rgb;
     bool prepared=packedNormal.a>.5 && packedNormal.a<.999;
+    float steel = 0.;
     if(prepared){
-        slope=.32*slope+1.08*(packedNormal.xy*2.-1.);
+        if (lightPos.w > .5)
+            steel = weaponSteel(albedo, orm.b, 1.-orm.g) * clamp(lightColor.y, 0., 1.);
+        slope=packedNormal.xy*2.-1.;
         rough=clamp(orm.g,.28,.94);
         gloss=clamp((packedNormal.a*255.-128.)*(.16/126.),.008,.16);
-        colour*=mix(.64,1.,orm.r);
+        rough = mix(rough, clamp(rough, .44, .65), steel);
+        // Compress bright baked returns on the view weapon only.
+        // Keep dark oxide, player colours and the separate emission pass.
+        if (lightPos.w > .5) {
+            // Preserve texture contrast under the stock overbright stage.
+            colour *= (1. - .18*steel) / (1. + .20*max(0.,peak-.085));
+        }
+        colour*=mix(.64,1.,orm.r) * steelRecovery(albedo,uv,steel);
     }
 #else
     vec3 geometric=cross(px,py);
@@ -270,18 +345,20 @@ vec3 finishSurface(vec3 colour, vec2 uv) {
 #endif
 #ifdef MODEL_FINISH
     vec2 tooling=.4*metalGrain(uv)+machinedSurface(eyePos.xyz-finishEye);
-    float metalMask=mix(1.,.38,smoothstep(.10,.35,chroma))*step(.5,lightPos.w)*clamp(lightColor.x,0.,1.)*(.58+.42*smoothstep(.005,.065,gloss));
+    float metalMask=steel*clamp(lightColor.x,0.,1.);
     float wear=dot(tooling,vec2(.75,.55))*metalMask;
-    slope+=.155*tooling*metalMask;
+    slope *= 1. - .20*steel;
+    slope += .035*tooling*metalMask;
+    wear *= 1. - .5*steel;
     rough=clamp(rough+.24*wear,.24,1.);
     gloss*=1.-.50*wear;
-    colour*=1.+.26*wear;
+    colour*=1.+.05*wear;
 #endif
     vec3 u=cross(py,n)*dx.x+cross(n,px)*dy.x;
     vec3 t=cross(py,n)*dx.y+cross(n,px)*dy.y;
     vec3 perturb=(u*slope.x+t*slope.y)*inversesqrt(max(1e-16,max(dot(u,u),dot(t,t))));
 #ifdef MODEL_FINISH
-    perturb*=lightColor.x;
+    perturb*=lightColor.x*chartQuality(dx,dy);
 #endif
 #ifdef MODEL_FINISH
     // Integrate subpixel relief into roughness. Keep resolved grooves intact.
@@ -317,10 +394,22 @@ vec3 finishSurface(vec3 colour, vec2 uv) {
         float band=pow(max(0.,dot(reflection,key)),mix(14.,2.,width));
         float rim=smoothstep(.1,.95,dot(surface,key));
         float polish=(1.-rough)*(.26+.88*orm.b)*orm.r;
-        float sheen=polish*(.43*band+.10*rim+.065*fresnel)*(.60+3.4*gloss);
-        shine+=sheen/(1.+.66*sheen);
+        float sheen=polish*(.30*band+.065*rim+.055*fresnel)*(.60+3.4*gloss);
+        float stripe = brushedLobe(reflection, key, rough);
+        // Preserve headroom for the existing QL overbright and specular
+        // stages, especially on top of the grenade and shotgun barrels.
+        float conductor = smoothstep(.02,.36,orm.b);
+        float headroom = 1. - smoothstep(.12, .49, peak + mix(shine,sheen,conductor));
+        float highlight = steel * orm.r * headroom * (1.-rough);
+        sheen += highlight * (.30*stripe + .04*fresnel*band);
+        // Preserve the stock finish away from directional highlights.
+        colour += albedo * (.12 * highlight * smoothstep(.53, .65, orm.b))
+                + .21 * steel * orm.r * headroom * metalReturn(albedo,orm.b,stripe);
+        // One response per pixel. A broad prepared lobe replaces the
+        // dielectric fallback on exposed metal instead of adding both.
+        shine=mix(shine,sheen/(1.+.66*sheen),conductor);
     }
-    shine*=lightColor.y*(1.-.045*step(.5,lightPos.w)-.29*wear);
+    shine*=lightColor.y*(1.-.11*step(.5,lightPos.w)-.29*wear);
 #else
     // The unlit deposit still needs to read the bevel under it. Shape the
     // diffuse term with the receiving surface, never a constant red fill.
@@ -336,6 +425,25 @@ void main() {
 	vec4 fog = texture(fog_texture, fog_tex_coord);
 #endif
 
+#ifdef WORLD_FINISH
+    // Only the four opaque MUL pipelines bind the prepared world maps.
+    // Retain the original stage order and both vertex colours for MUL2.
+    vec4 color0 = texture(texture0, frag_tex_coord0);
+    vec4 color1 = texture(texture1, frag_tex_coord1);
+    vec3 baked = lightColor.z>.5 ? color0.rgb : color1.rgb;
+#ifdef USE_FIXED_COLOR
+    vec4 fixedColor = vec4(vec3(identity_color), identity_alpha);
+    color0 *= fixedColor;
+    color1 *= fixedColor;
+#elif !defined(USE_CLX_IDENT)
+    color0 *= frag_color0;
+#ifdef USE_CL1
+    color1 *= frag_color1;
+#endif
+#endif
+    vec4 base = color0 * color1;
+    base.rgb = worldSurface(base.rgb, baked);
+#else
 #if defined (USE_CLX_IDENT)
 	vec4 color0 = texture(texture0, frag_tex_coord0);
 #elif defined (USE_FIXED_COLOR)
@@ -647,6 +755,7 @@ void main() {
 #endif
 #endif
 
+#endif // WORLD_FINISH
 #ifdef USE_ATEST
 #if 0
 	if (alpha_to_coverage != 0) {
@@ -679,9 +788,6 @@ void main() {
 #endif
 #endif
 
-#ifdef WORLD_FINISH
-    base.rgb=worldSurface(base.rgb);
-#endif
 #ifdef USE_FOG
 	if ( acff == 1 ) {
 		base.rgb = base.rgb * (1.0 - fog.w);

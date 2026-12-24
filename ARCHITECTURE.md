@@ -174,7 +174,7 @@ The desktop preview uses an isolated SDL context and a GLSL 1.20 lighting pass w
 
 ## Cinema and material controls
 
-Keep the positional Custom slots stable. The empty map greyscale entry reserves its old index. Named profiles leave manual greyscale unchanged. Cinema uses a 704 unit focus distance, a 960 unit transition and strength 32. Its screen reflection strength is 76. Normal keeps the scene in focus. Screen reflections depend on visible ray hits. Material response and weapon highlights can remain visible even when no reflected object is on screen.
+Keep the positional Custom slots stable. The empty map greyscale entry reserves its old index. Named profiles leave manual greyscale unchanged. Cinema uses a 780 unit focus distance, a 1280 unit transition and strength 26. Its screen reflection strength is 56. Normal keeps the scene in focus. Screen reflections depend on visible ray hits. Material response and weapon highlights can remain visible even when no reflected object is on screen.
 
 The Vulkan HUD must resolve a fresh texture binding when switching from the scene to a solid drawing primitive. First person model parts share a camera light sample. Keep the analytic shoulder normals continuous across the barrel seam when regenerating local weapon caches. Gameplay and view offsets remain independent.
 
@@ -198,7 +198,7 @@ Vulkan Cinema requests model LOD bias -2, FP16, r_oqMaterials, r_normalMapping
 and r_specularMapping. Static world surfaces can use authored or derived
 material response. r_oqWeaponLight defaults to 0.58 in Cinema.
 
-Cinema uses a 704 unit focus distance. The Vulkan scene pass projects up to 28
+Cinema uses a 780 unit focus distance. The Vulkan scene pass projects up to 28
 lamp candidates and allocates up to 14 visible lights after the visibility test.
 Depth and edge coverage soften the glow. This is a bounded approximation.
 The cg_weaponLight control scales projectile and muzzle illumination from 0 to
@@ -285,3 +285,126 @@ The 1.1.0 score displays consume existing client score data. They do not request
 ## 1.1.1
 
 Competitive keeps nonzero Vulkan effect strengths and bloom intensity. The menu restores a zero legacy intensity when its effect is explicitly enabled. Contact shadows use a single combined strength and switch. Keep their zero setting to disable them.
+
+## Vulkan sky rendering
+
+The draw list can defer a leading group of up to 64 sky surfaces until
+immediately after the adjacent single-pass, depth-writing opaque world
+surfaces. This allows early depth rejection behind walls and beams. The
+rotation preserves order within both groups and stops at fog, remaps,
+entities or incompatible materials. Portal views, debug drawing and
+disabled sky rendering retain the previous order.
+
+The scene vertex shader groups independent sky depth reads in batches of
+eight. The solar aperture, flare and upper sky retain 384, 96 and 1152
+samples respectively, in their original spiral order. Offscreen taps
+contribute zero to both sums. No profile or network setting changes.
+
+## Competitive client hot paths
+
+The Vulkan front end keeps draw order stable for equal keys. It returns on
+ordered lists, uses insertion sort through 16 items and counts all radix
+digits in one pass for larger lists. Uniform digits require no scatter.
+Scratch storage belongs to the same single front end as the draw list.
+Snapshot export copies the validated ring in at most two spans after the
+existing entity limit. No wire layout, interpolation or tick rate changes.
+
+During a focused live client wait the default spin tail checks the clock
+on each iteration and polls sockets at 25 microsecond intervals. An explicit
+wait budget retains 50 microseconds. The deadline always drains once more.
+The command timing report excludes entries cleared by a map restart.
+
+## Vulkan frame slot scheduling
+
+Single-threaded Vulkan probes the slot needed by the next frame before
+input. If still pending it requests a 300 microsecond wait. This is a
+driver timeout, not a wall clock guarantee. The backend remains responsible
+for completion, trace retirement and fence reset. SMP, capture, pending
+swapchain replacement and minimization bypass the preflight. Adaptive
+pacing credits work since the last successful Present, independently of
+the driver interval and without changing the queue depth.
+
+## Frame deadlines and queue servicing
+
+Focused Windows gameplay with the default latency budget at 125 through
+500 FPS can wait on UDP readiness and a one-shot high-resolution timer
+together. IPv4 and IPv6 events follow the lifetime of the nonblocking
+sockets. A network restart releases the handles before closing the sockets.
+The guard starts at 800 microseconds, rises to at most 1000 on late wakes
+and recedes on timely wakes. The final slice checks sockets every 25
+microseconds and again at the deadline. Local send work is checked after
+network service. Pending fragments or downloads, Steam P2P, timer failure,
+explicit wait settings and capture retain the previous fallback paths.
+The client does not change the usercmd clock or add a worker thread.
+
+The server send queue computes a rate delay only for clients with unsent
+fragments or queued messages. Ordinary clients cannot schedule an empty
+fragment wake. The download scheduler remains independent.
+
+## Console and capture paths
+
+The console allocates history reflow storage only on a column change and
+retains the ring if allocation fails. A height change updates paging.
+The input cursor and chat field share the same scaled origin on wide
+displays. The desktop editor batches CFG changes, preserves UTF-8 signatures
+and refreshes its in-memory values after saving.
+
+Video capture reserves space for the output extension and collision suffix
+before truncating a long basename. Exhausting the candidate filenames
+stops capture before opening the encoder or the fallback AVI writer.
+
+## Linux version directories
+
+The Linux installer keeps application files in an XDG directory per client version. Its destination, existing-install diagnostic and desktop label use the same version as the updater. Personal profiles remain independent. OVA server policy and VM changes have no place in this protocol.
+
+## Linux installation verification
+
+The Linux desktop entry is written only after verifying the staged or existing client against the supplied inventory, including both executable bits and inventory equality. This is a local installation check. Network and HUD contracts remain unchanged.
+
+## First-person weapon reflections
+
+The Vulkan model finish uses the local prepared roughness and metal channels to distinguish bare steel, weathered alloy and paint. A brushed reflection follows the existing light direction. Brightness headroom protects highlights under QL overbright. The response requires the first-person marker, prepared maps and enabled specular lighting. Material eligibility, Pure decisions, server data, local asset generation and the HUD are unchanged.
+
+## Registration, profile selection and fragment continuity
+
+Keep graphics_profiles.def authoritative for the six presets. High uses ID 6, leaving Custom and existing slots in place. Balanced, High and Cinema enable r_legacyMaterials and r_legacyParticles in Vulkan. Both can be turned off in Custom. The new world material and lightmap paths require the local server flag sampled at BSP registration. On remote maps the legacy bake gate excludes everything except gib materials. Keep the dedicated local weapon preparation path and the existing Pure checks. Competitive and Visibility request picmip 3 and 2.
+
+During registration legacy_surface.inc filters by shader, image path, opacity and image statistics. The existing relief bake supplies surface detail from bilateral depressions supported at two scales. Lighting ramps, chroma boundaries, isolated highlights and UV padding are unreliable height cues. Unknown surfaces use a rough dielectric response. Exposed metal requires a material hint and local confirmation. Model colours stay unchanged in the generated albedo. A high pigment contrast, transparency or an emission stage suppresses reconstruction. Eligible 16 to 1024 pixel inputs share a budget of 384 images and 40 MiB, with a 32 MiB world threshold and a separate combined relief cap. The private lm3 cache binds content, dimensions and material group to the algorithm version. Rebuild an invalid entry from authorized input. Fall back to ordinary rendering if the input or budget is unsuitable. The weapon-rims-v11 key scopes the local rocket vent UV correction. No original storage is modified.
+
+OQ uses occlusion, roughness, metal and height in the packed texture. Model shading requires actual material companions. Prepared normals are the only fine slope source. The dominant broad metal reflection replaces the dielectric fallback as metal coverage rises. No model displacement is derived.
+
+The local weapon preparation job uses mesh roles and a diffuse-derived coverage mask. Dark padding, strong pigments and bright uncorroborated lines cannot promote material to metal. The tool digest invalidates earlier bakes, including the former non-rocket reuse shortcut. Weapon jobs run in the existing process pool. Vulkan map registration still builds missing surface maps synchronously during loading. No file processing is added to drawing. Keep authored maps and the original image fallback.
+
+The renderer uses the existing particle submission and depth test for near droplet meshes and layered mist, with a 128-detail budget per frame and a distance fallback. No second simulation or depth readback. code/cgame/gib_pose.inc snapshots the interpolated legs, torso, head and velocity of living players. cg_gibTransition is sampled at local entity initialization. An eligible event consumes one pose, at most 150 ms old and 48 units away, on the same side of a teleport. Model bounds, axes and tag_weapon approximate the body regions. The displacement follows the side of the physical launch point projected onto the animated lateral axis. A short solid trace limits the visual displacement. Generation-checked slots hold at most 256 bindings. A smooth 96 ms envelope blends offset, relative drift, scale and a small vertex tint into the simulated transform. Collision ends the fragment adjustment. Invalidation, time reversal and slot reuse fall back to ordinary drawing. The render copy never updates physical trajectories, rotation, hit detection, event payloads or the death camera.
+
+The software Doppler mixer advances aligned stereo frames. Widen intermediate gain arithmetic and respect the end of each sample chunk.
+
+### Vulkan visibility and surface continuity
+
+The sky mask compares each depth sample to the clear value before filtering. The direct path uses fractional texel coverage. The skylight path integrates 24 staggered depth gathers over a triangular aperture. Adjacent fragments exchange only the scalar scattering estimate with a depth-dependent weight. The phase remains fixed across frames. The angular footprint grows with path length and receiver distance. The direct aperture and its complement share one off-screen fade. Only the scattering estimate changes. No temporal history, colour blur or additional pass is required.
+
+The material path checks UV area relative to the squared footprint. Mirroring preserves the quality test. A collapsed chart cannot define tangent relief. The existing first-person metal lobe retains a bounded, skin-coloured ambient return on dark conductors with weak directional reflection. It uses the existing occlusion and material channels. No new texture, asset conversion, profile setting or network state is involved.
+
+The shaft integrator smooths its residual transmission to zero at the same optical depth that stops the row loop. This avoids a contour whenever one more row would otherwise be evaluated. The rim uses four contiguous 2x2 depth footprints. The 32 direct samples span the projected aperture in a stationary order. They converge at the receiving pixel. No frame history is needed.
+
+On prepared first-person materials a resolved metallic channel reduces the dependence of the finish classification on baked brightness. The chroma, smoothness and black rejection gates remain active. The existing bound on the finish and the local material and server controls remain in place.
+
+### Cinema lighting and display transfer
+
+Prepared opaque world MUL stages reuse the original lightmap sample in either bundle order. Its in-plane gradient and colour drive relief and reflections, preserving the vertex modulation. At a uniform lightmap the directional highlight vanishes. The prepared metal lobe and its headroom use the same dielectric-to-conductor interpolation. Grade 4 leaves the HDR shoulder to the final transfer. The float output applies a common gain based on the peak channel so saturated emission retains channel ratios before display gamma. No server, pure policy, asset or protocol changes.
+
+The existing material shader centres the broad first-person highlight on the dominant light. A bounded mip comparison only adjusts moderate dark dips on recognised steel. Colour discontinuities, deep cuts and black texels suppress the return. The reference supplies a scalar gain only. The cache format and imported files stay unchanged.
+
+The scene shader reuses the four neighbouring depths for contact normals and interleaves two sets of four contact samples across each quad. The bilateral filter shares the linear sum before the occlusion cap. It runs in uniform control flow and drops neighbour contributions at depth discontinuities. The independent solar visibility estimate is unchanged. Haze extinction still applies when the far focus makes the additional colour filter redundant. These changes add no pass or new texture binding.
+
+### Vulkan focus and receiver filtering
+
+The far-focus gather grows a single disk continuously with the circle of confusion. The fractional outer sample enters with its own area weight. Existing near-field rejection, lens controls and the 32-sample limit stay in place. Unclassified reflection receivers use a rough dielectric fallback with a view-dependent lobe and a wider depth-tested footprint. Explicit material channels still take precedence.
+
+## Independent desktop job lifetime
+
+The Tk desktop owns input while idle. A single wait surface hides interactive controls during update checks, public directory loading, local asset preparation and editor startup. Worker completion recomputes the active job. After the final job, idle dispatch restores focus and the previous control states. Installer dialogs and modal editors own separate windows. Hover probes continue in the background. No game module, protocol or installer permission changes.
+
+## 1.1.5 release scope
+
+The existing renderer, material preparation, fragment simulation and sound mixer remain in place. A new material pipeline, GPU particle simulation and spatial audio redesign are deferred. The client continues to use a local Quake Live installation. Keep server policies and the standalone arena projectile renderer outside the client.

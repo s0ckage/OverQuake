@@ -301,9 +301,8 @@ typedef struct {
     float asc;
 } conMetrics_t;
 
-static void Con_GetMetrics(conMetrics_t* m) {
-    float one[5], two[5];
-    const float s = Con_Scale();
+static void Con_MeasureFont(conMetrics_t* m, float s) {
+    float one[5] = {0}, two[5] = {0};
 
     m->cellW = CON_CELL_WIDTH * s;
     m->cellH = CON_CELL_HEIGHT * s;
@@ -317,6 +316,12 @@ static void Con_GetMetrics(conMetrics_t* m) {
     }
     m->asc = one[4] > 0.0f ? one[4] : m->cellH * 0.8f;
 }
+
+static void Con_GetMetrics(conMetrics_t* m) {
+    Con_MeasureFont(m, Con_Scale());
+}
+
+static conMetrics_t chatMetrics;
 
 static qboolean Con_LinkChar(int c) {
     return (c > ' ' && c < 127 && c != '"' && c != '\'' && c != '\\' && c != '<' && c != '>') ? qtrue : qfalse;
@@ -949,8 +954,8 @@ void Con_ClearNotify(void) {
 }
 
 void Con_CheckResize(void) {
-    int i, j, width, oldwidth, oldtotallines, numlines, numchars, oldcurrent;
-    short tbuf[CON_TEXTSIZE];
+    int i, width, oldwidth, oldtotallines, numlines, numchars, oldcurrent;
+    short* tbuf = NULL;
 
     con.xadjust = 0;
     if (con_scale) {
@@ -970,45 +975,29 @@ void Con_CheckResize(void) {
 
     oldcurrent = con.current;
 
-    if (width < 1)
-    {
-        con.linewidth = width;
-        con.totallines = CON_TEXTSIZE / con.linewidth;
-        for (i = 0; i < CON_TEXTSIZE; i++)
-
-            con.text[i] = (ColorIndex(COLOR_WHITE) << 8) | ' ';
-    } else {
-        oldwidth = con.linewidth;
-        con.linewidth = width;
-        oldtotallines = con.totallines;
-        con.totallines = CON_TEXTSIZE / con.linewidth;
-        numlines = oldtotallines;
-
-        if (con.totallines < numlines)
-            numlines = con.totallines;
-
-        numchars = oldwidth;
-
-        if (con.linewidth < numchars)
-            numchars = con.linewidth;
-
-        Com_Memcpy(tbuf, con.text, CON_TEXTSIZE * sizeof(short));
-        for (i = 0; i < CON_TEXTSIZE; i++)
-
-            con.text[i] = (ColorIndex(COLOR_WHITE) << 8) | ' ';
-
+    // The frame loop checks this on every draw. Keep the one MiB history
+    // scratch buffer off that stack and allocate it only for a real resize.
+    oldwidth = con.linewidth;
+    oldtotallines = con.totallines;
+    numlines = oldwidth > 0 ? MIN(oldtotallines, CON_TEXTSIZE / width) : 0;
+    numchars = MIN(oldwidth, width);
+    if (numlines > 0) {
+        tbuf = malloc(numlines * numchars * sizeof(*tbuf));
+        if (!tbuf)
+            return;
         for (i = 0; i < numlines; i++) {
-            for (j = 0; j < numchars; j++) {
-                con.text[(con.totallines - 1 - i) * con.linewidth + j] =
-                    tbuf[((con.current - i + oldtotallines) %
-                          oldtotallines) *
-                             oldwidth +
-                         j];
-            }
+            int row = (oldcurrent - i + oldtotallines) % oldtotallines;
+            Com_Memcpy(tbuf + i * numchars, con.text + row * oldwidth, numchars * sizeof(*tbuf));
         }
-
-        Con_ClearNotify();
     }
+    con.linewidth = width;
+    con.totallines = CON_TEXTSIZE / width;
+    for (i = 0; i < CON_TEXTSIZE; i++)
+        con.text[i] = (ColorIndex(COLOR_WHITE) << 8) | ' ';
+    for (i = 0; i < numlines; i++)
+        Com_Memcpy(con.text + (con.totallines - 1 - i) * width, tbuf + i * numchars, numchars * sizeof(*tbuf));
+    free(tbuf);
+    Con_ClearNotify();
 
     con.current = con.totallines - 1;
     con.display = con.current;
@@ -1025,6 +1014,8 @@ void Con_CheckResize(void) {
             con.avatars[i].icon[0] = 0;
         }
     }
+    if (con.x >= width)
+        Con_Linefeed(qtrue);
     Com_Memset(con.lineBorn, 0, sizeof(con.lineBorn));
     con.scrollPos = con.display;
 
@@ -1183,6 +1174,7 @@ static void Con_ColorList_f(void) {
 
 void Con_Init(void) {
     int i;
+    chatMetrics.adv = 0;
 
     con_background = Cvar_Get("con_background", "0", CVAR_ARCHIVE);
     Cvar_CheckRange(con_background, 0, 1, qtrue);
@@ -1561,7 +1553,7 @@ void Con_DrawNotify(void) {
     float barWidth = SCREEN_WIDTH;
     floatint_t fi;
     const char* label;
-    int skip;
+    int skip, fieldX, available;
 
     if (Key_GetCatcher() & KEYCATCH_UI) {
         return;
@@ -1587,7 +1579,7 @@ void Con_DrawNotify(void) {
 
     if (chat_playerNum != -1) {
         label = "reply:";
-        skip = 7;
+        skip = 8;
     } else if (chat_team) {
         label = "say team:";
         skip = 11;
@@ -1597,7 +1589,14 @@ void Con_DrawNotify(void) {
     }
 
     Con_DrawStringTTF((int)x, (int)y, label, textColor, CON_CELL_WIDTH, CON_CELL_HEIGHT, 1);
-    Con_DrawFieldTTF(&chatField, (int)(CON_CELL_WIDTH * skip + con.xadjust), (int)y,
+    // Labels and typed text share a native-pixel origin. Keep the cursor
+    // inside the narrower intermission panel even on low resolutions.
+    if (chatMetrics.adv <= 0)
+        Con_MeasureFont(&chatMetrics, 1.0f);
+    fieldX = (int)(x + (skip - 1) * chatMetrics.adv + 0.5f);
+    available = (int)(((barWidth - 6) * cls.glconfig.vidWidth / SCREEN_WIDTH - fieldX) / chatMetrics.adv) - 1;
+    chatField.widthInChars = MAX(1, MIN(chatField.widthInChars, available));
+    Con_DrawFieldTTF(&chatField, fieldX, (int)y,
                      CON_CELL_WIDTH, CON_CELL_HEIGHT, qtrue, textColor);
 }
 

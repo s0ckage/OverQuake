@@ -29,6 +29,7 @@ localEntity_t* cg_freeLocalEntities;
 void CG_InitLocalEntities(void) {
     int i;
 
+    CG_ClearGibPoses();
     OQ_ResetGibs();
     memset(cg_localEntities, 0, sizeof(cg_localEntities));
     cg_activeLocalEntities.next = &cg_activeLocalEntities;
@@ -290,7 +291,8 @@ static void CG_AddMoveScaleFade(localEntity_t* le) {
         return;
     }
 
-    trap_R_AddRefEntityToScene(re);
+    if(le->gibPoseToken)CG_DrawGibPose(le->gibPoseToken,re);
+    else trap_R_AddRefEntityToScene(re);
 }
 
 static void CG_AddScaleFade(localEntity_t* le) {

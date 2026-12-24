@@ -216,7 +216,7 @@ static void S_PaintChannelFrom16_scalar(channel_t* ch, const sfx_t* sc, int coun
     short* samples;
     float ooff, fdata[2], fdiv, fleftvol, frightvol;
 
-    if (sc->soundChannels <= 0) {
+    if ((sc->soundChannels != 1 && sc->soundChannels != 2) || !sc->soundData) {
         return;
     }
 
@@ -243,21 +243,21 @@ static void S_PaintChannelFrom16_scalar(channel_t* ch, const sfx_t* sc, int coun
         }
     }
 
-    if (!ch->doppler || ch->dopplerScale == 1.0f) {
+    if (!ch->doppler || !(ch->dopplerScale > 1.0f)) {
         leftvol = ch->leftvol * snd_vol;
         rightvol = ch->rightvol * snd_vol;
         samples = chunk->sndChunk;
         for (i = 0; i < count; i++) {
             data = samples[sampleOffset++];
-            samp[i].left += (data * leftvol) >> 8;
+            samp[i].left += (int)(((long long)data * leftvol) >> 8);
 
             if (sc->soundChannels == 2) {
                 data = samples[sampleOffset++];
             }
-            samp[i].right += (data * rightvol) >> 8;
+            samp[i].right += (int)(((long long)data * rightvol) >> 8);
 
             if (sampleOffset == SND_CHUNK_SIZE) {
-                chunk = chunk->next;
+                chunk = chunk->next ? chunk->next : sc->soundData;
                 samples = chunk->sndChunk;
                 sampleOffset = 0;
             }
@@ -266,13 +266,14 @@ static void S_PaintChannelFrom16_scalar(channel_t* ch, const sfx_t* sc, int coun
         fleftvol = ch->leftvol * snd_vol;
         frightvol = ch->rightvol * snd_vol;
 
-        ooff = sampleOffset;
+        ooff = (float)sampleOffset / sc->soundChannels;
         samples = chunk->sndChunk;
 
         for (i = 0; i < count; i++) {
-            aoff = ooff;
-            ooff = ooff + ch->dopplerScale * sc->soundChannels;
-            boff = ooff;
+            // A fractional advance must never start a stereo pair on its right channel.
+            aoff = (int)ooff * sc->soundChannels;
+            ooff += ch->dopplerScale;
+            boff = (int)ooff * sc->soundChannels;
             fdata[0] = fdata[1] = 0;
             for (j = aoff; j < boff; j += sc->soundChannels) {
                 if (j == SND_CHUNK_SIZE) {
@@ -281,7 +282,7 @@ static void S_PaintChannelFrom16_scalar(channel_t* ch, const sfx_t* sc, int coun
                         chunk = sc->soundData;
                     }
                     samples = chunk->sndChunk;
-                    ooff -= SND_CHUNK_SIZE;
+                    ooff -= SND_CHUNK_SIZE / sc->soundChannels;
                 }
                 if (sc->soundChannels == 2) {
                     fdata[0] += samples[j & (SND_CHUNK_SIZE - 1)];

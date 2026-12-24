@@ -1312,6 +1312,85 @@ static qboolean NET_GetCvars(void) {
     return modified ? qtrue : qfalse;
 }
 
+#ifdef _WIN32
+// The main thread owns both nonblocking sockets. Keep their readiness
+// events for the lifetime of this network configuration, including restarts.
+static struct {
+    SOCKET socket[2];
+    HANDLE handle[3]; // FD_READ events followed by the high resolution timer
+    DWORD count;
+    qboolean failed;
+} packetWait;
+
+static void NET_ClosePacketWait(void) {
+    if (packetWait.handle[packetWait.count])
+        CloseHandle(packetWait.handle[packetWait.count]);
+    while (packetWait.count) {
+        DWORD i = --packetWait.count;
+        WSAEventSelect(packetWait.socket[i], NULL, 0);
+        WSACloseEvent(packetWait.handle[i]);
+    }
+    memset(&packetWait, 0, sizeof(packetWait));
+}
+
+static qboolean NET_AddPacketEvent(SOCKET socket) {
+    DWORD i = packetWait.count;
+    WSAEVENT event;
+    if (socket == INVALID_SOCKET)
+        return qtrue;
+    event = WSACreateEvent();
+    if (event == WSA_INVALID_EVENT)
+        return qfalse;
+    if (WSAEventSelect(socket, event, FD_READ) == SOCKET_ERROR) {
+        WSACloseEvent(event);
+        return qfalse;
+    }
+    packetWait.socket[i] = socket;
+    packetWait.handle[i] = event;
+    packetWait.count++;
+    return qtrue;
+}
+
+qboolean NET_WaitForPacketUs(int64_t usec) {
+#ifndef CREATE_WAITABLE_TIMER_HIGH_RESOLUTION
+#define CREATE_WAITABLE_TIMER_HIGH_RESOLUTION 0x00000002
+#endif
+    LARGE_INTEGER due;
+    DWORD index;
+    HANDLE timer;
+    WSANETWORKEVENTS events;
+
+    if (packetWait.failed || usec <= 0 || !networkingEnabled || Steam_NetActive() ||
+        (com_sv_running->integer && sv_p2p && sv_p2p->integer > 0))
+        return qfalse;
+    timer = packetWait.handle[packetWait.count];
+    if (!timer) {
+        if (!NET_AddPacketEvent(ip_socket) || !NET_AddPacketEvent(ip6_socket))
+            goto failed;
+        timer = CreateWaitableTimerExW(NULL, NULL, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION,
+                                       TIMER_MODIFY_STATE | SYNCHRONIZE);
+        if (!timer)
+            goto failed;
+        packetWait.handle[packetWait.count] = timer;
+    }
+    due.QuadPart = -usec * 10;
+    if (!SetWaitableTimer(timer, &due, 0, NULL, NULL, FALSE))
+        goto failed;
+    index = WaitForMultipleObjects(packetWait.count + 1, packetWait.handle, FALSE, INFINITE) - WAIT_OBJECT_0;
+    if (index == packetWait.count)
+        return qtrue;
+    if (index < packetWait.count &&
+        WSAEnumNetworkEvents(packetWait.socket[index], packetWait.handle[index], &events) == 0) {
+        NET_Sleep(0);
+        return qtrue;
+    }
+failed:
+    NET_ClosePacketWait();
+    packetWait.failed = qtrue;
+    return qfalse;
+}
+#endif
+
 void NET_Config(qboolean enableNetworking) {
     qboolean modified;
     qboolean stop;
@@ -1347,6 +1426,9 @@ void NET_Config(qboolean enableNetworking) {
     }
 
     if (stop) {
+#ifdef _WIN32
+        NET_ClosePacketWait();
+#endif
         if (ip_socket != INVALID_SOCKET) {
             closesocket(ip_socket);
             ip_socket = INVALID_SOCKET;

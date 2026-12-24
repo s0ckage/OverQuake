@@ -947,6 +947,7 @@ void CG_NewClientInfo(int clientNum) {
     const char* configstring;
     qboolean lowMemory;
 
+    CG_ForgetGibPose(clientNum);
     ci = &cgs.clientinfo[clientNum];
 
     configstring = CG_ConfigString(clientNum + CS_PLAYERS);
@@ -2778,6 +2779,7 @@ void CG_Player(centity_t* cent) {
 
     CG_AddRefEntityWithPowerups(&head, &cent->currentState, ci->team);
     CG_AddPlayerOutline(&head, cent, enemy);
+    CG_RecordGibPose(cent,&legs,&torso,&head);
 
     CG_DustTrail(cent);
 

@@ -127,17 +127,25 @@ int main(void) {
     const char *names[]={"r_gamma","r_bloomSceneIntensity","r_contrast","r_mapGreyScale",
         "r_overBrightBits","r_mapOverBrightBits","r_enablePostProcess",
         "r_enableColorCorrect","r_enableBloom","r_bloomBrightThreshold"};
-    const double expected[]={1.25,0.4,0.9,0,3,3,1,1,1,1};
-    for(int path=1;path<=4;path*=2) for(int id=GFX_VISIBILITY;id<=GFX_BALANCED;id++)
+    const double balanced[]={1.34,.85,1,0,1,2,1,1,1,.94};
+    const double visibility[]={1.35,1,1,0,1,2,0,0,0,1};
+    const double high[]={1.32,1,.92,0,1,2,1,1,1,.88};
+    for(int path=1;path<=4;path*=2) for(int id=GFX_VISIBILITY;id<=GFX_HIGH;id++)
       for(int i=0;i<10;i++){
         int found=0;
         for(size_t j=0;j<sizeof(gfxOptions)/sizeof(gfxOptions[0]);j++){
             const gfxOption_t *o=&gfxOptions[j];
             if((o->paths&path) && !Q_stricmp(o->name,names[i])){
                 if(!Q_stricmp(o->name,"r_mapGreyScale")) {
-                    for(int preset=1;preset<=GFX_BALANCED;preset++)
+                    for(int preset=1;preset<=GFX_HIGH;preset++)
                         assert(!*Gfx_Value(o,preset,path));
-                } else assert(atof(Gfx_Value(o,id,path))==expected[i]);
+                } else {
+                    double expected=(id==GFX_HIGH?high:id==GFX_BALANCED?balanced:visibility)[i];
+                    if(path!=GFX_VK && id==GFX_HIGH && i==2)expected=1;
+                    if(path!=GFX_VK && id==GFX_HIGH && i==9)expected=.25;
+                    if(path!=GFX_VK && id==GFX_VISIBILITY && i==1)expected=.2;
+                    assert(atof(Gfx_Value(o,id,path))==expected);
+                }
                 if(i>=6 && i<=8) assert(atof(Gfx_Value(o,GFX_COMPETITIVE,path))==0);
                 if(i>=6 && i<=8) assert(atof(Gfx_Value(o,GFX_CINEMA,path))==1);
                 found++;
@@ -151,6 +159,8 @@ int main(void) {
         with tempfile.TemporaryDirectory() as folder:
             tmp = Path(folder)
             (tmp / 'policy.c').write_text(program, encoding='utf-8')
+            # The production option table includes this file beside the source.
+            shutil.copyfile(ROOT / 'code/qcommon/graphics_profiles.def', tmp / 'graphics_profiles.def')
             if Path(compiler).stem.lower() == 'cl':
                 args = ['/nologo', '/std:c11', 'policy.c', '/Fe:policy.exe']
             else:

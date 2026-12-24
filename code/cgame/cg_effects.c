@@ -1108,6 +1108,7 @@ void CG_SpawnParticleEffect(vec3_t origin, vec3_t vel, float size, float r, floa
     re->shaderRGBA[3] = 255;
 }
 
+#include "gib_pose.inc"
 #include "oq_gibs.inc"
 
 void CG_GibPlayer(vec3_t playerOrigin, vec3_t dir) {

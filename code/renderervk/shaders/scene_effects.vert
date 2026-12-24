@@ -1,4 +1,5 @@
 #version 450
+#extension GL_EXT_control_flow_attributes : require
 #extension GL_GOOGLE_include_directive : require
 #include "scene_effects_params.glsl"
 
@@ -16,19 +17,28 @@ float eyeDepth(float raw) {
 
 // Visibility is constant over the view. Sample at the fullscreen vertices.
 // A narrow bar can hide the lens source while sky on both sides still scatters.
+vec2 skyTap(vec2 anchor, vec2 radius, float farDepth, int samples, int k) {
+    float a = 2.39996323 * float(k);
+    float r2 = (float(k) + 0.5) / float(samples);
+    vec2 p = anchor + radius * vec2(cos(a), sin(a)) * sqrt(r2);
+    bool inside = all(greaterThan(p, vec2(0.0))) && all(lessThan(p, vec2(1.0)));
+    float w = inside ? 1.0 - smoothstep(.15, 1.0, r2) : 0.0;
+    return vec2(w * float(textureLod(sceneDepth, p, 0.0).r == farDepth), w);
+}
+
 float skyCoverage(vec2 anchor, vec2 radius, float farDepth, int samples) {
-    float visible = 0.0, weight = 0.0;
-    for (int k = 0; k < samples; ++k) {
-        float a = 2.39996323 * float(k);
-        float r2 = (float(k) + 0.5) / float(samples);
-        vec2 p = anchor + radius * vec2(cos(a), sin(a)) * sqrt(r2);
-        if (any(lessThanEqual(p, vec2(0.0))) || any(greaterThanEqual(p, vec2(1.0))))
-            continue;
-        float w = 1.0 - smoothstep(.15, 1.0, r2);
-        visible += w * float(textureLod(sceneDepth, p, 0.0).r == farDepth);
-        weight += w;
+    // Issue independent depth reads before consuming their results. Keep the
+    // original spiral, border weights and accumulation order for thin beams.
+    vec2 sum = vec2(0.0);
+    const int batch = 16;
+    for (int k = 0; k < samples; k += batch) {
+        vec2 taps[batch];
+        [[unroll]] for (int i = 0; i < batch; ++i)
+            taps[i] = skyTap(anchor, radius, farDepth, samples, k + i);
+        [[unroll]] for (int i = 0; i < batch; ++i)
+            sum += taps[i];
     }
-    return visible / max(weight, 0.001);
+    return sum.x / max(sum.y, 0.001);
 }
 
 vec2 solarCoverage() {
@@ -54,7 +64,12 @@ vec2 solarCoverage() {
         coverage.x = skyCoverage(anchor, aspect * 0.105, farDepth, 384);
     if (flare)
         coverage.y = skyCoverage(anchor, disc, farDepth, 96);
-    return coverage;
+    // Both direct light and its share of the skylight must reach zero
+    // before the off-screen and behind-camera sampling cutoffs.
+    float edge = min(margin.x, margin.y);
+    float viewFade = smoothstep(-.18,.045,edge) * smoothstep(.12,.36,z);
+    return smoothstep(vec2(0.), vec2(1.), coverage) * viewFade
+         * vec2(1., smoothstep(-.025,.065,edge));
 }
 
 void main() {
@@ -86,7 +101,7 @@ void main() {
         vec3 light = vec3(0.0);
         float seen = 0.0;
         const int samples = 36;
-        for (int j = 0; j < samples; ++j) {
+        [[unroll]] for (int j = 0; j < samples; ++j) {
             float angle = 2.39996323 * float(j);
             vec2 offset = vec2(cos(angle),sin(angle))*sqrt((float(j)+.5)/float(samples));
             vec2 p = src.xy + stepUV*offset;

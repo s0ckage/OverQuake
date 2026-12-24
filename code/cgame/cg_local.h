@@ -220,7 +220,13 @@ typedef struct {
     float clearance[3];
 } blastSupport_t;
 
+void CG_ClearGibPoses(void);
+void CG_ForgetGibPose(int id);
+void CG_RecordGibPose(const centity_t *cent,const refEntity_t *legs,const refEntity_t *torso,const refEntity_t *head);
+void CG_DrawGibPose(unsigned token,const refEntity_t *physical);
+
 typedef struct localEntity_s {
+    unsigned gibPoseToken;
     struct localEntity_s *prev, *next;
     leType_t leType;
     int leFlags;

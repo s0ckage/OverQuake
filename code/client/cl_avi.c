@@ -753,7 +753,7 @@ qboolean CL_VideoRecording(void) {
     return afd.fileOpen;
 }
 
-static void CL_VideoFileName(char* out, int size, const char* arg, const char* ext) {
+static qboolean CL_VideoFileName(char* out, int size, const char* arg, const char* ext) {
     char name[64];
     int i = 0, n = 0;
 
@@ -772,10 +772,22 @@ static void CL_VideoFileName(char* out, int size, const char* arg, const char* e
         Com_sprintf(name, sizeof(name), "%04d-%02d-%02d_%02d-%02d-%02d", 1900 + t.tm_year, 1 + t.tm_mon, t.tm_mday,
                     t.tm_hour, t.tm_min, t.tm_sec);
     }
-    Com_sprintf(out, size, "videos/%s.%s", name, ext);
-    for (i = 2; i < 1000 && FS_FileExists(out); i++) {
-        Com_sprintf(out, size, "videos/%s_%i.%s", name, i, ext);
+    // Truncate only the stem. A full name must leave room for both
+    // the collision suffix and extension on every retry.
+    for (i = 1; i < 1000; i++) {
+        char suffix[8] = "";
+        int room;
+        if (i > 1)
+            Com_sprintf(suffix, sizeof(suffix), "_%i", i);
+        room = size - (int)(sizeof("videos/.") + strlen(ext) + strlen(suffix));
+        if (room < 1)
+            break;
+        Com_sprintf(out, size, "videos/%.*s%s.%s", room, name, suffix, ext);
+        if (!FS_FileExists(out))
+            return qtrue;
     }
+    Com_Printf(S_COLOR_RED "No available video filename. Choose another name.\n");
+    return qfalse;
 }
 
 static qboolean CL_VideoExeAt(char* exe, int size, const char* dir, int dirLen) {
@@ -902,7 +914,8 @@ void CL_Video_f(void) {
         Com_Printf("Already recording %s\n", afd.fileName);
         return;
     }
-    CL_VideoFileName(file, sizeof(file), Cmd_Argc() > 1 ? Cmd_Argv(1) : "", "mp4");
+    if (!CL_VideoFileName(file, sizeof(file), Cmd_Argc() > 1 ? Cmd_Argv(1) : "", "mp4"))
+        return;
     if (CL_VideoOpenEncoder(file)) {
         Com_Printf("Recording %s at %i fps. stopvideo ends it, and so does the end of the demo.\n", file,
                    afd.frameRate);
@@ -911,7 +924,8 @@ void CL_Video_f(void) {
     pipe = CL_VideoOpenFfmpeg(file);
     if (!pipe) {
         Com_Printf(S_COLOR_YELLOW "ffmpeg not found: recording a large .avi instead. Put ffmpeg next to the game for .mp4\n");
-        CL_VideoFileName(file, sizeof(file), Cmd_Argc() > 1 ? Cmd_Argv(1) : "", "avi");
+        if (!CL_VideoFileName(file, sizeof(file), Cmd_Argc() > 1 ? Cmd_Argv(1) : "", "avi"))
+            return;
     }
     if (!CL_OpenAVIForWriting(file, pipe)) {
         if (pipe) {

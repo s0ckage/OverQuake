@@ -1141,7 +1141,8 @@ void CL_SendCmd(void) {
 
 /* Read the existing command history only when explicitly requested. */
 static void CL_OqUsercmdStats_f(void) {
-    int count = MIN(cl.cmdNumber, CMD_BACKUP);
+    // map_restart preserves the sequence but clears all earlier timestamps.
+    int count = MIN(cl.cmdNumber - cl.cmdPacketFloor, CMD_BACKUP);
     int first = cl.cmdNumber - count + 1;
     int intervals = 0;
     int fixed = 0;

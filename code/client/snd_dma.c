@@ -565,7 +565,9 @@ void S_Base_AddLoopingSound(int entityNum, const vec3_t origin, const vec3_t vel
         VectorAdd(loop->origin, loop->velocity, out);
         lenb = DistanceSquared(loopSounds[listener_number].origin, out);
         loop->oldDopplerScale = 1.0f;
-        loop->dopplerScale = lenb / (lena * 100);
+        loop->dopplerScale = lena > 0.f ? lenb / (lena * 100.f) : 1.f;
+        if (!(loop->dopplerScale > 1.f)) loop->dopplerScale = 1.f;
+        if (loop->dopplerScale > 50.f) loop->dopplerScale = 50.f;
         if (loop->dopplerScale <= 1.0f) {
             loop->doppler = qfalse;
         }

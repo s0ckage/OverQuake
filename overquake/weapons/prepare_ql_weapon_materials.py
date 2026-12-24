@@ -336,30 +336,49 @@ def surface_detail(src, image):
     require(entry.file_size <= 8 * 1024 * 1024, "Weapon texture too large")
     with Image.open(BytesIO(src.read(entry))) as im:
         require(max(im.size) <= 2048, "Unsupported weapon texture dimensions")
-        luminance = im.convert("L")
-        alpha = im.convert("RGBA").getchannel("A").tobytes()
-    smooth = luminance.filter(ImageFilter.GaussianBlur(1.65)).tobytes()
-    w, h = luminance.size
+        rgba = im.convert("RGBA")
+        luminance = rgba.convert("L")
+    w,h = rgba.size
+    pixels = rgba.tobytes()
     source = luminance.tobytes()
+    mid = luminance.filter(ImageFilter.GaussianBlur(.85)).tobytes()
+    broad = luminance.filter(ImageFilter.GaussianBlur(2.3)).tobytes()
     field = bytearray([128]) * (w*h)
-    for y in range(1,h-1):
-        for i in range(y*w+1, y*w+w-1):
-            nearby = (i-1,i+1,i-w,i+w,i)
-            if min(alpha[k] for k in nearby) < 224:
+    mask = bytearray(w*h)
+    for y in range(2,h-2):
+        for i in range(y*w+2,y*w+w-2):
+            r,g,b,a = pixels[4*i:4*i+4]
+            if a < 240:
                 continue
-            jump = max(abs(source[k]-source[i]) for k in nearby)
-            gain = min(1., max(0., (72-jump)/44))
-            field[i] += round(gain * max(-24, min(24, source[i]-smooth[i])))
-    detail = Image.frombytes("L", (w,h), bytes(field))
-    # The diffuse contains painted scuffs and baked highlights. Reusing
-    # them unfiltered as height produces subpixel ridges at grazing angles.
-    if "/shotgun/" in image.lower() or "/railgun/railgun1." in image.lower():
-        detail = detail.filter(ImageFilter.GaussianBlur(1.05))
-    return detail.resize(
-        (SIZE,SIZE), Image.Resampling.BILINEAR).tobytes()
+            # Substrate comes from the mesh. Pigment, glowing accents and
+            # unlit padding can only reduce the local exposed metal fraction.
+            chroma = max(r,g,b)-min(r,g,b)
+            coverage = min(1.,max(0.,(95-chroma)/67.),max(0.,(source[i]-14)/43.))
+            mask[i] = round(coverage*255)
+            if not 22 < source[i] < 224 or chroma > 74:
+                continue
+            support=max(min(source[i-2],source[i+2]),min(source[i-2*w],source[i+2*w]))
+            if support<=source[i]+2:
+                continue
+            neighbours=(i-1,i+1,i-w,i+w,i-2,i+2,i-2*w,i+2*w)
+            if min(pixels[4*k+3] for k in neighbours)<240:
+                continue
+            jump=max(abs(source[k]-source[i]) for k in neighbours)
+            if jump>=48:
+                continue
+            # Only resolved depressions at two scales can modulate the
+            # geometry-derived normals. Do not raise painted specular bands.
+            valley=min(mid[i]-source[i],broad[i]-source[i])
+            if valley>1:
+                field[i] -= round(min(14,valley)*min(1.,(48-jump)/27.)*coverage)
+    def filtered(plane, sigma):
+        return Image.frombytes("L",(w,h),bytes(plane)).filter(
+            ImageFilter.GaussianBlur(sigma)).resize((SIZE,SIZE),Image.Resampling.BILINEAR).tobytes()
+    return filtered(field,.75),filtered(mask,.85)
 
 
 def bake(parts, name, finish, detail=None):
+    detail,substrate = detail if detail is not None else (None,None)
     shotgun = "/shotgun/" in name.lower()
     rail_body = name.lower().endswith("/railgun/railgun1")
     contact = resample_contact(contact_visibility(parts, name), SIZE)
@@ -420,8 +439,6 @@ def bake(parts, name, finish, detail=None):
 
     # Stock UVs are expressed on a 256-unit atlas. Resolve the broad
     # painted seams independently from the filtered fine grain.
-    machine = "/machinegun/" in name
-    launcher = "/grenadel/" in name
     normals, specular, packed, ambient = bytearray(), bytearray(), bytearray(), bytearray()
     def byte(value):
         return round(255 * min(1, max(0, value)))
@@ -442,15 +459,7 @@ def bake(parts, name, finish, detail=None):
             dx = (detail[slot-1] - detail[slot+1]) / 128.
             dy = (detail[slot-SIZE] - detail[slot+SIZE]) / 128.
             grain = (detail[slot]-128)/24.
-            if machine or launcher:
-                # Broad shallow scuffs survive minification better than sharp
-                # single-texel pits. Never emboss the underlying colour.
-                dx *= 1.42
-                dy *= 1.42
-                rough += .045*grain
-                reflect *= 1.-.19*grain
-            rough += .085*abs(grain) - .032*grain
-            reflect *= 1. + .16*grain
+            rough += .055*abs(grain)
         exposed = finishes[slot] == "cut"
         metal *= 1. - .24 * cavity
         rough = min(.90, max(.35, rough + (.015 if exposed else .044) - (.14 * cavity if exposed else 0.)))
@@ -532,11 +541,17 @@ def bake(parts, name, finish, detail=None):
                     reflect *= 1.+.4*lip-.58*cavity
         reflect = min(.096, reflect) * (1. - (.16 if exposed else .36) * cavity)
         # The strongest contrast on a chart boundary is usually UV padding.
-        fine = min(.76, relief*3.15) * (1.-.8*min(1.,seam))
+        bare = 1. if substrate is None else substrate[slot]/255.
+        if finishes[slot] == "cut":
+            bare = max(.70,bare)
+        metal *= bare
+        rough = min(.92,max(.425,rough+.095*(1.-bare)))
+        reflect = .04 + (min(.070,reflect)-.04)*bare
+        fine = min(.46, relief*1.8) * (1.-.9*min(1.,seam))
         nx, ny = nx * relief * .76 + dx*fine, ny * relief * .76 + dy*fine
         inv = 1 / sqrt(1 + nx * nx + ny * ny)
         normals.extend((byte(inv), byte(.5 + .5 * ny * inv), byte(.5 + .5 * nx * inv)))
-        occluded = (1 - min(.54, cavity * .66)) * (1 - .81*next(contact))
+        occluded = (1 - min(.36, cavity * .48)) * (1 - .61*next(contact))
         smooth = 1 - rough - .045 * seam
         color = byte(reflect * (1 - .12 * seam))
         specular.extend((color, color, color, byte(smooth)))

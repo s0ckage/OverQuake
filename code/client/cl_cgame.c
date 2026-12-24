@@ -77,7 +77,7 @@ void CL_GetCurrentSnapshotNumber(int* snapshotNumber, int* serverTime) {
 
 qboolean CL_GetSnapshot(int snapshotNumber, snapshot_t* snapshot) {
     clSnapshot_t* clSnap;
-    int i, count;
+    int count;
 
     if (snapshotNumber > cl.snap.messageNum) {
         Com_Error(ERR_DROP, "CL_GetSnapshot: snapshotNumber > cl.snapshot.messageNum");
@@ -108,9 +108,13 @@ qboolean CL_GetSnapshot(int snapshotNumber, snapshot_t* snapshot) {
         count = MAX_ENTITIES_IN_SNAPSHOT;
     }
     snapshot->numEntities = count;
-    for (i = 0; i < count; i++) {
-        snapshot->entities[i] =
-            cl.parseEntities[(clSnap->parseEntitiesNum + i) & (MAX_PARSE_ENTITIES - 1)];
+    if (count > 0) {
+        // A snapshot spans at most two contiguous runs in the parse ring.
+        const int start = clSnap->parseEntitiesNum & (MAX_PARSE_ENTITIES - 1);
+        const int first = MIN(count, MAX_PARSE_ENTITIES - start);
+        Com_Memcpy(snapshot->entities, cl.parseEntities + start, first * sizeof(entityState_t));
+        if (first < count)
+            Com_Memcpy(snapshot->entities + first, cl.parseEntities, (count - first) * sizeof(entityState_t));
     }
 
     return qtrue;
